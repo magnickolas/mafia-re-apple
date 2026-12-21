@@ -1,6 +1,9 @@
 #include "files.h"
 #include <windows.h>
 #include <algorithm>
+#include <mutex>
+#include <string>
+#include <unordered_map>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -19,11 +22,43 @@ fs::path write_path(const char *name) {
     return relative;
 }
 
+// The game names its files as Windows does, in any case. A case-sensitive volume (an
+// iPhone's, or such a Mac volume) then needs each component matched without case.
+static std::string lower(std::string s) {
+    for (auto &c : s) c = char(tolower((unsigned char)c));
+    return s;
+}
+
+static fs::path fold(const fs::path &base, const fs::path &relative) {
+    static std::mutex lock;
+    static std::unordered_map<std::string, std::unordered_map<std::string, std::string>> listings;
+    std::lock_guard<std::mutex> hold(lock);
+    fs::path at = base;
+    std::error_code ec;
+    for (const auto &part : relative) {
+        if (fs::exists(at / part, ec)) { at /= part; continue; }
+        auto &names = listings[at.string()];
+        if (names.empty())
+            for (auto it = fs::directory_iterator(at, ec); !ec && it != fs::directory_iterator(); it.increment(ec))
+                names.emplace(lower(it->path().filename().string()), it->path().filename().string());
+        auto found = names.find(lower(part.string()));
+        if (found == names.end()) return {};
+        at /= found->second;
+    }
+    return at;
+}
+
 fs::path read_path(const char *name) {
     auto path = write_path(name);
     std::error_code ec;
-    if (path.empty() || asset_root.empty() || fs::exists(path, ec)) return path;
-    return asset_root / path;
+    if (path.empty() || fs::exists(path, ec)) return path;
+    if (!asset_root.empty() && fs::exists(asset_root / path, ec)) return asset_root / path;
+    if (auto local = fold(".", path); !local.empty()) return local;
+    if (!asset_root.empty()) {
+        if (auto asset = fold(asset_root, path); !asset.empty()) return asset;
+        return asset_root / path;
+    }
+    return path;
 }
 }
 
@@ -135,7 +170,11 @@ HANDLE FindFirstFile(const char *name, WIN32_FIND_DATA *out) {
         return new Search;
     }
     std::error_code ec;
-    auto search = new Search{fs::directory_iterator(mafia::read_path(name).parent_path(), ec)};
+    std::string dir(name);
+    std::replace(dir.begin(), dir.end(), '\\', '/');
+    auto slash = dir.rfind('/');
+    dir = slash == std::string::npos ? "." : dir.substr(0, slash);
+    auto search = new Search{fs::directory_iterator(mafia::read_path(dir.c_str()), ec)};
     if (!ec && next_entry(search, out)) return search;
     delete search;
     return INVALID_HANDLE_VALUE;
