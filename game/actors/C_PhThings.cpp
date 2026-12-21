@@ -29,6 +29,10 @@ C_PhThing::C_PhThing()
     velocity.Zero();
     rot_velocity.Zero();
     contact_normal = S_vector(0.0f, 1.0f, 0.0f);
+#ifdef __APPLE__
+    // MoveBox toggles this before testing the first debris contacts.
+    test_all_points = false;
+#endif
     has_center_offset = false;
     hit_sound = -1;
     material = -1;
