@@ -55,3 +55,12 @@ target_sources(Mafia PRIVATE show.cpp)
 set_source_files_properties(show.cpp PROPERTIES COMPILE_DEFINITIONS LS3DF_ENGINE)
 target_link_libraries(Mafia PRIVATE PkgConfig::FFMPEG)
 target_sources(game PRIVATE collision.cpp diagnostics.cpp)
+
+# A Finder app around the same executable: cmake --build build/macos --target app
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/Mafia.app/Contents/MacOS/Mafia"
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/make_app.py"
+        "$<TARGET_FILE:Mafia>" "${CMAKE_BINARY_DIR}/Mafia.app"
+    DEPENDS Mafia make_app.py
+    COMMENT "Assembling Mafia.app")
+add_custom_target(app DEPENDS "${CMAKE_BINARY_DIR}/Mafia.app/Contents/MacOS/Mafia")

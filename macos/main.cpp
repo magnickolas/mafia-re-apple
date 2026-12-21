@@ -6,11 +6,13 @@
 #include <cstdlib>
 #include <fstream>
 #include <string_view>
+#include <vector>
 
 static bool noSound;
 static int renderWidth, renderHeight;
 static int samples = 4;
 static bool fullscreen;
+static bool inBundle;
 namespace fs = std::filesystem;
 void StartEngine();
 namespace mafia { Options options; unsigned frame; }
@@ -32,7 +34,51 @@ static bool resolution(const char *value) {
         positive(x.ptr + 1, renderHeight) && validSize(renderWidth, renderHeight);
 }
 
+// Report a startup problem in the terminal and, when started from Finder, in a dialog.
+static int fail(const std::string &message, int code = 2) {
+    fprintf(stderr, "%s\n", message.c_str());
+    if (inBundle && !mafia::options.headless)
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Mafia", message.c_str(), nullptr);
+    return code;
+}
+
+// An installation folder holds a1.dta. Accept its parent too when it has a Mafia folder.
+static bool installation(fs::path &dir) {
+    std::error_code ec;
+    if (dir.empty()) return false;
+    for (const fs::path &candidate : {dir, dir / "Mafia"}) {
+        if (fs::is_regular_file(candidate / "a1.dta", ec)) {
+            dir = fs::weakly_canonical(candidate, ec);
+            return !ec;
+        }
+    }
+    return false;
+}
+
+// Ask once for the installation. The choice is kept in the profile.
+static fs::path chooseInstallation() {
+    struct Pick { bool done = false; fs::path dir; } pick;
+    auto picked = [](void *data, const char *const *files, int) {
+        auto *p = static_cast<Pick *>(data);
+        if (files && files[0]) p->dir = files[0];
+        p->done = true;
+    };
+    for (;;) {
+        pick = Pick();
+        const char *home = getenv("HOME");
+        SDL_ShowOpenFolderDialog(picked, &pick, nullptr, home, false);
+        while (!pick.done) SDL_WaitEventTimeout(nullptr, 100);
+        if (pick.dir.empty()) return {};
+        if (installation(pick.dir)) return pick.dir;
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Mafia",
+            "That folder has no a1.dta. Choose the folder of your Mafia installation.", nullptr);
+    }
+}
+
 int main(int argc, char **argv) {
+    if (const char *base = SDL_GetBasePath())
+        inBundle = std::string_view(base).find(".app/Contents/") != std::string_view::npos;
+    bool windowed = false;
     auto &opts = mafia::options;
     fs::path data, profile;
     std::string capture, replay;
@@ -42,6 +88,7 @@ int main(int argc, char **argv) {
         else if (flag == "--no-sound") noSound = true;
         else if (flag == "--no-movies") opts.noMovies = true;
         else if (flag == "--fullscreen") fullscreen = true;
+        else if (flag == "--windowed") windowed = true;
         else if (flag == "--stats") opts.stats = true;
         else if (flag == "--trace") opts.trace = true;
         else if (flag == "--msaa") {
@@ -65,7 +112,7 @@ int main(int argc, char **argv) {
         else if (i+1 < argc && flag == "--step-ms" && positive(argv[++i], opts.step)) {}
         else {
             fprintf(stderr, "Usage: %s [--assets DIR] [--profile DIR] [--no-movies] [--tutorial] [--no-sound] [--headless]"
-                " [--resolution WIDTHxHEIGHT] [--fullscreen] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]\n", argv[0]);
+                " [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]\n", argv[0]);
             return flag == "--help" ? 0 : 2;
         }
     }
@@ -75,34 +122,69 @@ int main(int argc, char **argv) {
     }
     if (!capture.empty()) opts.capture = capture.c_str();
     if (!replay.empty()) opts.replay = replay.c_str();
-    if (data.empty()) data = "assets/Mafia";
-    if (!fs::is_regular_file(data / "a1.dta")) {
-        fprintf(stderr, "Missing a1.dta. Use --assets /path/to/Mafia\n");
-        return 2;
-    }
+    // Finder launches the app without arguments, so play fullscreen unless asked otherwise.
+    if (inBundle && !windowed && !opts.headless) fullscreen = true;
+    if (windowed) fullscreen = false;
     if (profile.empty()) {
         const char *home = getenv("HOME");
-        if (!home) return 2;
+        if (!home) return fail("HOME is not set.");
         profile = fs::path(home) / "Library/Application Support/mafia-re";
+    }
+    SDL_SetAppMetadata("Mafia", nullptr, "org.mafia-re.Mafia");
+    if (opts.headless) SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
+    if (!SDL_Init(opts.headless ? SDL_INIT_EVENTS : SDL_INIT_VIDEO))
+        return fail(std::string("SDL initialization failed: ") + SDL_GetError(), 1);
+    const fs::path remembered = profile / "game-folder.txt";
+    if (!data.empty()) {
+        if (!installation(data)) {
+            SDL_Quit();
+            return fail("Missing a1.dta in " + data.string() + ". Use --assets /path/to/Mafia");
+        }
+    } else {
+        std::vector<fs::path> candidates;
+        if (const char *env = getenv("MAFIA_ASSETS")) candidates.emplace_back(env);
+        {
+            std::ifstream saved(remembered);
+            std::string line;
+            if (std::getline(saved, line)) candidates.emplace_back(line);
+        }
+        if (inBundle) {
+            // SDL's base path is Mafia.app/Contents/Resources/. Look beside the app.
+            fs::path beside = fs::path(SDL_GetBasePath()).parent_path().parent_path().parent_path().parent_path();
+            candidates.push_back(beside / "Mafia");
+            candidates.push_back(beside / "assets/Mafia");
+        }
+        candidates.emplace_back("assets/Mafia");
+        for (auto &candidate : candidates)
+            if (installation(candidate)) { data = candidate; break; }
+        bool chosen = false;
+        if (data.empty() && !opts.headless) {
+            data = chooseInstallation();
+            chosen = !data.empty();
+        }
+        if (data.empty()) {
+            SDL_Quit();
+            return fail("Missing a1.dta. Use --assets /path/to/Mafia");
+        }
+        data = fs::absolute(data);
+        if (chosen) {
+            std::error_code ec;
+            fs::create_directories(profile, ec);
+            std::ofstream(remembered) << data.string() << "\n";
+        }
     }
     auto relative = fs::weakly_canonical(profile).lexically_relative(fs::canonical(data));
     if (relative.empty() || *relative.begin() != "..") {
-        fprintf(stderr, "Choose a profile outside the installation.\n");
-        return 2;
+        SDL_Quit();
+        return fail("Choose a profile outside the installation.");
     }
     mafia::set_asset_root(data);
     std::error_code ec;
     fs::create_directories(profile, ec);
     if (!ec) fs::current_path(profile, ec);
     if (ec) {
-        fprintf(stderr, "Cannot use profile %s: %s\n", profile.c_str(), ec.message().c_str());
-        return 2;
-    }
-    SDL_SetAppMetadata("Mafia", nullptr, "org.mafia-re.Mafia");
-    if (opts.headless) SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
-    if (!SDL_Init(opts.headless ? SDL_INIT_EVENTS : SDL_INIT_VIDEO)) {
-        fprintf(stderr, "SDL initialization failed: %s\n", SDL_GetError());
-        return 1;
+        SDL_Quit();
+        return fail("Cannot use profile " + profile.string() + ": " + ec.message());
     }
     StartEngine();
     int result = MafiaMain(nullptr);
