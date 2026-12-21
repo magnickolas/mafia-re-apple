@@ -1307,8 +1307,8 @@ void C_driver::PredvidaciKolize(float time)
         float best = 1000.0f;
         if (curve.size() >= 2)
         {
-            const g_collision::gcol_CurveSphereStruct *a1 = curve.begin(), *a = a1++;
-            while (a1 < curve.end())
+            const g_collision::gcol_CurveSphereStruct *a1 = VectorData(curve), *a = a1++;
+            while (a1 < VectorEnd(curve))
             {
                 float dt = a1->t - a->t;
                 S_vector seg = a1->pos - a->pos;

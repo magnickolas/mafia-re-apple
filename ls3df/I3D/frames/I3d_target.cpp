@@ -25,7 +25,7 @@ I3D_target::I3D_target()
 // FUNCTION: LS3DF11 0x10056c70
 I3D_target::~I3D_target()
 {
-    I3D_frame **p = &frames[0];
+    I3D_frame **p = frames.begin();
     for (int i = frames.size(); i--; p++)
         (*p)->m_FrmFlags &= ~FRMFLAGS_TARGET;
     globalTargetList.fast_pop(this);
@@ -81,9 +81,9 @@ LS3D_RESULT I3D_target::DeleteFromTarget(I3D_frame *frame)
 // FUNCTION: LS3DF11 0x10056f40
 I3D_target *I3D_target::GetTarget(I3D_frame *frame)
 {
-    I3D_target **tp = &globalTargetList[0];
+    I3D_target **tp = globalTargetList.begin();
     for (int i = globalTargetList.size(); i--; tp++) {
-        I3D_frame **fp = &(*tp)->frames[0];
+        I3D_frame **fp = (*tp)->frames.begin();
         for (int j = (*tp)->frames.size(); j--; fp++) {
             if (*fp == frame)
                 return *tp;
@@ -97,9 +97,9 @@ I3D_target *I3D_target::GetTarget(I3D_frame *frame)
 // FUNCTION: LS3DF11 0x10056f90
 void I3D_target::DeleteFromAnyTarget(I3D_frame *frame)
 {
-    I3D_target **tp = &globalTargetList[0];
+    I3D_target **tp = globalTargetList.begin();
     for (int i = globalTargetList.size(); i--; tp++) {
-        I3D_frame **fp = &(*tp)->frames[0];
+        I3D_frame **fp = (*tp)->frames.begin();
         for (int j = (*tp)->frames.size(); j--; fp++) {
             if (*fp == frame) {
                 (*tp)->DeleteFromTarget(*fp);
@@ -129,7 +129,7 @@ void I3D_target::UpdateFrames()
     if (!frames.size())
         return;
     S_vector pos = GetWorldPos();
-    I3D_frame **p = &frames[0];
+    I3D_frame **p = frames.begin();
     for (int i = frames.size(); i--; p++) {
         if (target_flags & TARGETF_LOOKAT) {
             S_vector dir;
@@ -179,7 +179,7 @@ void I3D_target::LoadImage()
             int index = 0;
             dtaRead(LoadImageHandle, &index, 2);
             if (index)
-                frames.push_back((I3D_frame *)index);
+                frames.push_back((I3D_frame *)(ptr_int)index);
         }
     }
 }

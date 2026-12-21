@@ -21,7 +21,7 @@ endif()
 # for clipper.cpp's split (3.76 had one clipping.obj) and clipping2.cpp. The top folders follow C:\MyProjects\engine8,
 # where the original was built: I3D and IGraph are in its __FILE__ strings, the sound files' folder is named here.
 # I3D's subfolders are ours: the original's I3D was flat (C:\MyProjects\engine8\I3D\IBManager.cpp).
-add_library(${engine} SHARED
+set(engine_sources
     I3D/render/clipper.cpp
     I3D/render/clipper2.cpp
     I3D/render/clipping.cpp
@@ -85,6 +85,14 @@ add_library(${engine} SHARED
     ISound/IS_sound.cpp
     ISound/IS_source.cpp
 )
+if(APPLE)
+    list(REMOVE_ITEM engine_sources IGraph/cpuid.c IGraph/IShow.cpp IGraph/IShowAC3.cpp)
+    add_library(ls3df STATIC ${engine_sources})
+    target_include_directories(ls3df BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_definitions(ls3df PRIVATE LS3DF_ENGINE)
+    return()
+endif()
+add_library(${engine} SHARED ${engine_sources})
 # The engine's own copy of the headers the game includes too: LS3DF_ENGINE in both targets for CMake's default, each
 # target's own (ls3df_EXPORTS, ls3df_1_1_EXPORTS). The game was compiled against the engine's interface as it
 # shipped, which differs from the engine's own in a few inline functions and lacks the statics and accessors that

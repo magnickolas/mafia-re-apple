@@ -43,8 +43,13 @@ I3D_shadow::I3D_shadow()
     frames = NULL;
     num_frames = 0;
     texture = NULL;
+#ifdef __APPLE__
+    // The software rasterizer supersamples into a 256 x 256 mask.
+    size_x = size_y = 128;
+#else
     size_y = 64;
     size_x = 64;
+#endif
     range = 8.0f;
     reverse_factor = 0.5f;
     light_matrix.Identity();
@@ -175,7 +180,7 @@ void I3D_shadow::SetTo(I3D_frame *const frame)
     FoundFrames.reset();
     SetToNumVerts = 0;
     SetToNumFaces = 0;
-    SetToParts = &def->parts[0];
+    SetToParts = def->parts.begin();
     SetToNumParts = def->parts.size();
     FindParts(frame);
     if (!SetToNumFaces)
@@ -201,7 +206,7 @@ void I3D_shadow::SetTo(I3D_frame *const frame)
     num_verts = SetToNumVerts;
     num_faces = SetToNumFaces;
     num_frames = FoundFrames.size();
-    S_shadow_match *m = &FoundFrames[0];
+    S_shadow_match *m = FoundFrames.begin();
     S_vector *v = verts;
     ushort *f = faces;
     sf = frames;
@@ -295,7 +300,7 @@ void I3D_shadow::UpdateV()
 // FUNCTION: LS3DF11 0x1004f300
 void I3D_shadow::DeleteFromAnyShadow(I3D_frame *frame)
 {
-    I3D_shadow **sp = &globalShadowList[0];
+    I3D_shadow **sp = globalShadowList.begin();
     for (int i = globalShadowList.size(); i--; sp++) {
         S_shadow_frame *sf = (*sp)->frames;
         for (int j = (*sp)->num_frames; j--; sf++) {
@@ -527,7 +532,7 @@ bool I3D_shadow::UpdateShadowBox()
             }
             const S_vector &wpos = GetWorldPos();
             if (!(shd_flags & SHDF_LIGHT_VALID)) {
-                I3D_light **lp = &sector->lights[0];
+                I3D_light **lp = sector->lights.begin();
                 float best = 0.0f, second = 0.0f, sum = 0.0f;
                 I3D_light *light = NULL;
                 for (int i = sector->lights.size(); i--; lp++) {
@@ -771,7 +776,7 @@ hide:
 // FUNCTION: LS3DF11 0x10050af0
 ShadowDef::~ShadowDef()
 {
-    SHADOWOBJDEF *p = &parts[0];
+    SHADOWOBJDEF *p = parts.begin();
     for (int i = parts.size(); i--; p++)
         delete[] p->name;
 }
@@ -872,7 +877,7 @@ void ShadowVisual::AddToRenderList()
 // FUNCTION: LS3DF11 0x100510d0
 void ProcessShadows()
 {
-    ShadowVisual **vp = &ShadowVisualQueue[0];
+    ShadowVisual **vp = ShadowVisualQueue.begin();
     int i = ShadowVisualQueue.size();
     if (i) {
         do {
@@ -902,7 +907,7 @@ void ShadowVisual::ProcessShadow()
     I3D_visual **rp = ShadowReceivers;
     const I3D_bvolume &bvol = GetWBoundVolume();
     uint bits = shadow->sector->group_bits;
-    RENDER_FG_HELP_STRUCT *fg = &AddFGHlpStruct.fgroups[0];
+    RENDER_FG_HELP_STRUCT *fg = AddFGHlpStruct.fgroups.begin();
     int i;
     for (i = AddFGHlpStruct.fgroups.size(); i--; fg++) {
         if (last == fg->vis)

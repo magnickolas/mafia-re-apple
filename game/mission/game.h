@@ -51,7 +51,11 @@ struct S_semaphore
 
 // The shadows' types, which AddFrameForShadow and DelFrameForShadow take (PS2's E_shadow_type, a global enum; the
 // humans' value, which FRM_SETON passes as 0; the name is a guess: the cars' are cast from numbers)
-enum E_shadow_type { SHADOW_TYPE_HUMAN };
+enum E_shadow_type
+#ifdef __APPLE__
+    : int  // Also carries the car and pedestrian shadow model indices.
+#endif
+{ SHADOW_TYPE_HUMAN };
 
 // C_game::race6_state, RACING_MISSION6_START's states (the names are ours): the command starts the race at
 // RACE6_STATE_NONE and goes on at RACE6_STATE_END
@@ -210,7 +214,7 @@ public:
         bool active;
         // 0x4, the block's cars, policemen and enemies (C_shvestky::CreateRoadBlock's; Tick hands them to
         // AddDoRiciActor once the block goes)
-        std::vector<uint> actors;
+        std::vector<ptr_uint> actors;
     };
     // A telephone, a model of alarm01.i3d (the police's alarm boxes) or PHbox01.i3d (the phone boxes), in the scene or
     // in the base blocks (PS2 name; the members' names are ours)
@@ -457,7 +461,7 @@ public:
     std::vector<C_actor *> inactive_actors;  // 0xfc (PS2 0x164)
     bool act_state_changed;             // 0x10c, an actor's state changed (C_actor::SetActState's; the name is ours)
     // 0x110 (PS2 0x174), the humans TickDeadHumanForTick ticks (PS2's AddDeadHumanForTick adds to it; the name is ours)
-    std::vector<uint> dead_humans;
+    std::vector<ptr_uint> dead_humans;
     std::vector<C_actor *> temporary_actors;  // 0x120 (PS2 0x180, its Temporary functions')
     // 0x130 (PS2 0x18c), the temporary actors being removed (RemoveTemporaryActor's; the name is ours)
     std::vector<C_actor *> removed_actors;
@@ -610,7 +614,7 @@ public:
     int race6_state;                    // 0x2edc
     float *race6_result;                // 0x2ee0
     // 0x2ee4 (PS2 0x130c), the actors DeathActorProcess processes (PS2's DeathActorAdd adds to it; the name is ours)
-    std::vector<uint> death_actors;
+    std::vector<ptr_uint> death_actors;
     // The cheats (CheatKey takes the keys typed; the names are ours): the letters typed so far,
     // upper case and complemented as the table of the cheats' words (0x637000: BOXER, PARNIK, JIZDA, KREFJEZIVOT,
     // MUNICAK, POLIFUCK, CORNUFSE, ROZMAZ, CUMDAL), empty from Init, and the bits the words toggle (BOXER 0x10,
@@ -893,7 +897,7 @@ public:
     void WFall_Player();
     // A shadow for the frame, type2 one of the shadow models (shadow_temp), type1 choosing the list (the cars' if not
     // 0), replaced_frame the frame it turns off: the shadow (an I3D_shadow *), 0 if it fails (the human keeps it)
-    int AddFrameForShadow(I3D_frame *frm, E_shadow_type type1, E_shadow_type type2, I3D_frame *replaced_frame,
+    ptr_int AddFrameForShadow(I3D_frame *frm, E_shadow_type type1, E_shadow_type type2, I3D_frame *replaced_frame,
         char *name);
     // The frame's shadow taken away: false if it has none
     bool DelFrameForShadow(I3D_frame *frm, E_shadow_type type);
@@ -903,7 +907,7 @@ public:
     void InvalidateColl(uint *coll);
     // The actor's lightness taken at its frame, offset by pos, and forgotten (PS2 names; the parameters' names
     // are ours): C_human::Death has its "base" frame's taken away
-    void LightnessAdd(C_actor *act, I3D_frame *frm, ushort flags, S_vector &pos);
+    void LightnessAdd(C_actor *act, I3D_frame *frm, ushort flags, const S_vector &pos);
     void LightnessDel(I3D_frame *frm);
     // The city's music (the IShow of city_music) faded out and forgotten, or paused
     void CityMusicOff();
@@ -1186,12 +1190,12 @@ public:
         // An animation's .tck
         static void PreloadAnim(const char *name);
         // The frame enumerations' callbacks of the Load functions (PS2 names but cbFindSemaphores's)
-        static I3DENUMRET __stdcall cbFindSemaphores(I3D_frame *frm, uint user);
-        static I3DENUMRET __stdcall cbCityMusic(I3D_frame *frm, uint user);
-        static I3DENUMRET __stdcall cbRoadBlock(I3D_frame *frm, uint user);
-        static I3DENUMRET __stdcall cbFindTaxiPoints(I3D_frame *frm, uint user);
-        static I3DENUMRET __stdcall cbTelephones(I3D_frame *frm, uint user);
-        static I3DENUMRET __stdcall cbScreamArea(I3D_frame *frm, uint user);
+        static I3DENUMRET __stdcall cbFindSemaphores(I3D_frame *frm, ptr_uint user);
+        static I3DENUMRET __stdcall cbCityMusic(I3D_frame *frm, ptr_uint user);
+        static I3DENUMRET __stdcall cbRoadBlock(I3D_frame *frm, ptr_uint user);
+        static I3DENUMRET __stdcall cbFindTaxiPoints(I3D_frame *frm, ptr_uint user);
+        static I3DENUMRET __stdcall cbTelephones(I3D_frame *frm, ptr_uint user);
+        static I3DENUMRET __stdcall cbScreamArea(I3D_frame *frm, ptr_uint user);
         // The walks of LightnessTick and PauseAllSounds (the names are ours) and of a subtree's lights (PS2 name)
         static void cbLightness(I3D_frame *frm, float lightness);
         static void cbLight(I3D_frame *frm, std::vector<I3D_light *> &lights);

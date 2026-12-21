@@ -224,10 +224,10 @@ inline void C_game::PreloadAnims()
     timeGetTime(); // the original calls it, the result unused
     for (int i = 0; _anim_info_[i].id != 0xffff; i++)
     {
+        char buf[128];
         const char *name;
         if (strchr(_anim_info_[i].name, '?'))
         {
-            char buf[128];
             strcpy(buf, _anim_info_[i].name);
             char *side = strchr(buf, '?');
             *side = 'L';
@@ -3271,7 +3271,7 @@ static void _explosion(C_actor *act, float dist2, C_actor *exploder, S_vector &p
 {
     S_vector dir = act->GetFrame()->GetWorldPos() - pos;
     S_vector hit_pos, hit_normal;
-    int col = gifCollision.TestLineHStatic(pos, dir, &hit_pos, &hit_normal, 0);
+    ptr_int col = gifCollision.TestLineHStatic(pos, dir, &hit_pos, &hit_normal, 0);
     if (col)
     {
         I3D_frame *frm = act->GetFrame();
@@ -3683,7 +3683,7 @@ inline void C_game::SetupShadow(S_shadow_item *item)
 // of the spare buffers where one is left and it fits. The shadow (the human keeps it), 0 if the frame has one in that
 // list already, or for no frame or a model that isn't there
 // FUNCTION: GAME 0x5ad2a0
-int C_game::AddFrameForShadow(I3D_frame *frm, E_shadow_type type1, E_shadow_type type2, I3D_frame *replaced_frame,
+ptr_int C_game::AddFrameForShadow(I3D_frame *frm, E_shadow_type type1, E_shadow_type type2, I3D_frame *replaced_frame,
     char *name)
 {
     if ((uint)type2 >= shadow_temp.size())
@@ -3727,7 +3727,7 @@ int C_game::AddFrameForShadow(I3D_frame *frm, E_shadow_type type1, E_shadow_type
         car_shadow_items.push_back(item);
     if (item.replaced_frame)
         item.replaced_frame->SetOn(true);
-    return (int)item.model;
+    return (ptr_int)item.model;
 }
 
 // The frame's shadow made a copy of the shadow model of type2's index (PC only, PS2's is empty): put on the frame again at
@@ -3799,7 +3799,7 @@ bool C_game::DelFrameForShadow(I3D_frame *frm, E_shadow_type type)
 
 // The semaphores: the models of semafor.i3d, with their lights; the direction the model faces chooses its phase
 // FUNCTION: GAME 0x5ad900
-I3DENUMRET __stdcall C_game::S_hlp::cbFindSemaphores(I3D_frame *frm, uint user)
+I3DENUMRET __stdcall C_game::S_hlp::cbFindSemaphores(I3D_frame *frm, ptr_uint user)
 {
     if (frm->GetType() != FRAME_MODEL)
         return I3DENUMRET_OK;
@@ -3830,7 +3830,7 @@ I3DENUMRET __stdcall C_game::S_hlp::cbFindSemaphores(I3D_frame *frm, uint user)
 void C_game::LoadSemaphores()
 {
     semaphores.clear();
-    act_mission->GetScene()->GetPrimarySector()->EnumFrames(S_hlp::cbFindSemaphores, (uint)&semaphores, ENUMF_MODEL,
+    act_mission->GetScene()->GetPrimarySector()->EnumFrames(S_hlp::cbFindSemaphores, (ptr_uint)&semaphores, ENUMF_MODEL,
         NULL);
 }
 
@@ -3870,13 +3870,13 @@ void C_game::TickSemaphores()
 void C_game::LoadCityMusicAreas()
 {
     city_music_areas.clear();
-    act_mission->GetScene()->GetPrimarySector()->EnumFrames(S_hlp::cbCityMusic, (uint)&city_music_areas, ENUMF_AREA,
+    act_mission->GetScene()->GetPrimarySector()->EnumFrames(S_hlp::cbCityMusic, (ptr_uint)&city_music_areas, ENUMF_AREA,
         NULL);
 }
 
 // The areas named city_music_ and more
 // FUNCTION: GAME 0x5adf30
-I3DENUMRET __stdcall C_game::S_hlp::cbCityMusic(I3D_frame *frm, uint user)
+I3DENUMRET __stdcall C_game::S_hlp::cbCityMusic(I3D_frame *frm, ptr_uint user)
 {
     if (frm->GetType() == FRAME_AREA)
     {
@@ -4215,7 +4215,7 @@ static C_actor **NewFrameActor(I3D_frame *frm)
     if (!p)
     {
         p = new C_actor *;
-        frm->m_UserData = (uint)p;
+        frm->m_UserData = (ptr_uint)p;
     }
     return p;
 }
@@ -5490,10 +5490,10 @@ int C_game::BoxPlacementPoPiciNaZkurvenemAute(C_car *car, int id)
 void C_game::DeathActorAdd(C_actor *act)
 {
     for (int i = death_actors.size(); i--;)
-        if (death_actors[i] == (uint)act)
+        if (death_actors[i] == (ptr_uint)act)
             return;
     // the parameter itself pushed, no temporary: a reference cast
-    death_actors.push_back((uint &)act);
+    death_actors.push_back((ptr_uint)act);
 }
 
 // The actors DeathActorAdd added killed, the humans among them (ACTOR_PLAYER, ACTOR_ENTITY), and the list emptied (PS2
@@ -5772,7 +5772,7 @@ bool C_game::SaveGameLoadBefore(void **buf)
 // An actor's frame whose lightness LightnessTick keeps up (PS2 name; PS2's is empty), once: a visual of a type that has
 // SetLightness, or with LIGHTNESSF_SUBTREE any frame
 // FUNCTION: GAME 0x5b5450
-void C_game::LightnessAdd(C_actor *act, I3D_frame *frm, ushort flags, S_vector &pos)
+void C_game::LightnessAdd(C_actor *act, I3D_frame *frm, ushort flags, const S_vector &pos)
 {
     if (!frm)
         return;
@@ -6191,14 +6191,14 @@ void C_game::IShowFade(int id, float from, float to, int time)
 void C_game::LoadRoadBlocks()
 {
     road_blocks.clear();
-    act_mission->GetScene()->GetPrimarySector()->EnumFrames(S_hlp::cbRoadBlock, (uint)&road_blocks,
+    act_mission->GetScene()->GetPrimarySector()->EnumFrames(S_hlp::cbRoadBlock, (ptr_uint)&road_blocks,
         // STRING: GAME 0x6377c0
         ENUMF_WILDMASK | ENUMF_DUMMY, "ROADBLOCK*");
 }
 
 // A road block at the roads' node nearest to the dummy, where there is one
 // FUNCTION: GAME 0x5b6a50
-I3DENUMRET __stdcall C_game::S_hlp::cbRoadBlock(I3D_frame *frm, uint user)
+I3DENUMRET __stdcall C_game::S_hlp::cbRoadBlock(I3D_frame *frm, ptr_uint user)
 {
     S_RoadBlock rb;
     rb.active = false;
@@ -6214,14 +6214,14 @@ I3DENUMRET __stdcall C_game::S_hlp::cbRoadBlock(I3D_frame *frm, uint user)
 void C_game::LoadTaxiPoints()
 {
     taxi_points.clear();
-    act_mission->GetScene()->GetPrimarySector()->EnumFrames(S_hlp::cbFindTaxiPoints, (uint)&taxi_points,
+    act_mission->GetScene()->GetPrimarySector()->EnumFrames(S_hlp::cbFindTaxiPoints, (ptr_uint)&taxi_points,
         ENUMF_WILDMASK | ENUMF_DUMMY,
         // STRING: GAME 0x6377cc
         "taxi_point*");
 }
 
 // FUNCTION: GAME 0x5b6b60
-I3DENUMRET __stdcall C_game::S_hlp::cbFindTaxiPoints(I3D_frame *frm, uint user)
+I3DENUMRET __stdcall C_game::S_hlp::cbFindTaxiPoints(I3D_frame *frm, ptr_uint user)
 {
     ((std::vector<I3D_frame *> *)user)->push_back(frm);
     return I3DENUMRET_OK;
@@ -6262,7 +6262,7 @@ void C_game::DelSemaphore(I3D_frame *frm)
 void C_game::LoadTelephones()
 {
     telephones.clear();
-    act_mission->GetScene()->GetPrimarySector()->EnumFrames(S_hlp::cbTelephones, (uint)&telephones, ENUMF_MODEL, NULL);
+    act_mission->GetScene()->GetPrimarySector()->EnumFrames(S_hlp::cbTelephones, (ptr_uint)&telephones, ENUMF_MODEL, NULL);
     if (!base_cache.IsOpen())
         return;
     ushort alarm = 0xffff, box = 0xffff;
@@ -6301,7 +6301,7 @@ void C_game::LoadTelephones()
 }
 
 // FUNCTION: GAME 0x5b71b0
-I3DENUMRET __stdcall C_game::S_hlp::cbTelephones(I3D_frame *frm, uint user)
+I3DENUMRET __stdcall C_game::S_hlp::cbTelephones(I3D_frame *frm, ptr_uint user)
 {
     const char *name = ((I3D_model *)frm)->GetFileName();
     const char *file = strrchr(name, '\\');
@@ -6487,8 +6487,8 @@ void C_game::DestroyControlSignal(uint *coll, S_vector &pos, S_vector &from, S_v
         I3D_frame *frm = base_cache.FindModel(found->model, found->instance);
         if (frm)
         {
-            char *name = ((I3D_model *)frm)->file_name ? ((I3D_model *)frm)->file_name : "";
-            char *file = strrchr(name, '\\');
+            const char *name = ((I3D_model *)frm)->file_name ? ((I3D_model *)frm)->file_name : "";
+            const char *file = strrchr(name, '\\');
             if (file)
                 name = file + 1;
             CreateCrashActors(frm, pos, dir, dir.Magnitude(), name, false, 0, 0, true, true);
@@ -6859,12 +6859,12 @@ bool C_game::DelCreatedFrameToVector(I3D_frame *frm)
 void C_game::LoadScreamAreas()
 {
     scream_areas.clear();
-    act_mission->GetScene()->GetPrimarySector()->EnumFrames(S_hlp::cbScreamArea, (uint)&scream_areas, ENUMF_AREA, NULL);
+    act_mission->GetScene()->GetPrimarySector()->EnumFrames(S_hlp::cbScreamArea, (ptr_uint)&scream_areas, ENUMF_AREA, NULL);
 }
 
 // The areas named enm_scrm_ and more, each with the hexadecimal number in its name's parentheses, 0 without one
 // FUNCTION: GAME 0x5b9110
-I3DENUMRET __stdcall C_game::S_hlp::cbScreamArea(I3D_frame *frm, uint user)
+I3DENUMRET __stdcall C_game::S_hlp::cbScreamArea(I3D_frame *frm, ptr_uint user)
 {
     if (frm->GetType() == FRAME_AREA)
     {
@@ -6981,10 +6981,10 @@ void C_game::OsefujPocasi(bool read, uint param)
 void C_game::AddDeadHumanForTick(C_human *human)
 {
     for (int i = dead_humans.size(); i--;)
-        if (dead_humans[i] == (uint)human)
+        if (dead_humans[i] == (ptr_uint)human)
             return;
     // the parameter itself pushed, no temporary: a reference cast
-    dead_humans.push_back((uint &)human);
+    dead_humans.push_back((ptr_uint)human);
 }
 
 // The human taken from dead_humans, the last one put in his place (PS2 name)
@@ -6993,7 +6993,7 @@ void C_game::DelDeadHumanForTick(C_human *human)
 {
     for (int i = dead_humans.size(); i--;)
     {
-        if (dead_humans[i] == (uint)human)
+        if (dead_humans[i] == (ptr_uint)human)
         {
             dead_humans[i] = dead_humans.back();
             dead_humans.pop_back();
@@ -7180,7 +7180,7 @@ void C_game::TickCarSoundManager()
             cars.push_back(s);
         }
     }
-    qsort(cars.begin(), cars.size(), sizeof(S_car_snd), compare_car_snd);
+    qsort(VectorData(cars), cars.size(), sizeof(S_car_snd), compare_car_snd);
     if (car_sounds_short)
     {
         int n = car_sounds;

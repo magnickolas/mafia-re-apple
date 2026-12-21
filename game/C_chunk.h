@@ -19,6 +19,7 @@
 // The stack's allocator (the name is ours): std::allocator with allocate and deallocate virtual, so the vector calls
 // them through the vtable (0x6233dc). The empty base sits at +4, over the vector's first pointer: the implicit copy
 // constructor, which the vector's default argument calls, copies its byte there before the vector clears it.
+#ifndef __APPLE__
 template<class T>
 class C_chunk_allocator : public std::allocator<T> {
 public:
@@ -32,6 +33,7 @@ public:
         operator delete(p);
     }
 };
+#endif
 
 #pragma pack(push, 2)
 // A chunk's header, as the file has it (PS2 reads the size unaligned; the names are ours)
@@ -43,7 +45,11 @@ struct S_chunk_header {
 
 class C_chunk {
 private:
-    std::vector<uint, C_chunk_allocator<int> > stack; // 0x0, the file positions where the open chunks end
+#ifdef __APPLE__
+    std::vector<int> stack;
+#else
+    std::vector<uint, C_chunk_allocator<int> > stack;
+#endif // 0x0, the file positions where the open chunks end
     bool open;                          // 0x10
     int handle;                         // 0x14
     bool write;                         // 0x18

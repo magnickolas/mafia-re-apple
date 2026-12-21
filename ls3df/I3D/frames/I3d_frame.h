@@ -27,7 +27,7 @@ public:
     virtual LS3D_RESULT __stdcall SetName(const char *new_name);
     virtual LS3D_RESULT __stdcall LinkTo(I3D_frame *frame, uint flags);
     virtual I3D_frame *__stdcall GetChild(int index) const;
-    virtual LS3D_RESULT __stdcall EnumFrames(I3D_ENUMPROC *proc, uint user, uint flags, const char *mask) const;
+    virtual LS3D_RESULT __stdcall EnumFrames(I3D_ENUMPROC *proc, ptr_uint user, uint flags, const char *mask) const;
     virtual I3D_frame *__stdcall FindChildFrame(const char *frame_name, uint flags) const;
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame);
 protected:
@@ -86,7 +86,7 @@ protected:
     }
 
 public:
-#ifdef LS3DF_ENGINE
+#if defined(LS3DF_ENGINE) || defined(__APPLE__)
     I3D_FRAME_TYPE GetType() const
     {
         return m_Type;
@@ -279,7 +279,7 @@ public:
 
     // Insanity3D's name. The single meshes' proxies reach their visual through it; written as the member, VC6 inlines
     // more of I3D_singlemesh::UpdateLod's calls than the original.
-    uint GetData() const
+    ptr_uint GetData() const
     {
         return m_UserData;
     }
@@ -370,7 +370,7 @@ public:
 private:
     I3D_frame *AddChild(I3D_frame *frame);
     I3D_frame *RemoveChild(I3D_frame *frame);
-    LS3D_RESULT EnumSubtree(I3D_ENUMPROC *proc, uint user, uint flags, const char *mask) const;
+    LS3D_RESULT EnumSubtree(I3D_ENUMPROC *proc, ptr_uint user, uint flags, const char *mask) const;
 public:
     I3D_frame *GetChildFrame(const char *frame_name, uint flags);
 private:
@@ -385,7 +385,7 @@ private:
 
 public:
     int m_RefCount;                     // 0x04
-    uint m_UserData;                    // 0x08
+    ptr_uint m_UserData;                    // 0x08
     char *m_pProperty;                  // 0x0c, SetProperty's
     S_matrix m_Matrix;                  // 0x10, the world matrix
     S_matrix m_LocalMatrix;             // 0x50, the local one

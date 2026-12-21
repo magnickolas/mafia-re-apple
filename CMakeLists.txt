@@ -4,6 +4,13 @@ project(mafia)
 
 include_directories(common)
 
+if(APPLE)
+    enable_language(OBJCXX)
+    include(CTest)
+    add_subdirectory(macos)
+    return()
+endif()
+
 # VC6 has no /showIncludes, so Ninja can't learn from the compiler which headers a source includes. tools/vc6deps.py,
 # put first among the target's compiler launchers, writes the depfile Ninja reads for each C and C++ object from the
 # include lines of its source and of the headers they name. Resource scripts get none (cmake/vc6.cmake): they depend

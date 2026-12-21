@@ -30,13 +30,13 @@ C_ParticleType::~C_ParticleType()
 // FUNCTION: GAME 0x44c200
 void C_ParticleType::Reset()
 {
-    for (S_particle_subpart **subpart = subparts.begin(); subpart < subparts.end(); subpart++)
+    for (S_particle_subpart **subpart = VectorData(subparts); subpart < VectorEnd(subparts); subpart++)
     {
         (*subpart)->Reset();
         particle_subparts.push_back(*subpart);
     }
     subparts.clear();
-    for (C_Particle **particle = particles.begin(); particle < particles.end(); particle++)
+    for (C_Particle **particle = VectorData(particles); particle < VectorEnd(particles); particle++)
     {
         (*particle)->Reset();
         particle_pool.push_back(*particle);

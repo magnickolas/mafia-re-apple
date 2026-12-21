@@ -381,7 +381,7 @@ void C_PhThing::MoveWheel(float time)
     bool car;
     S_vector from = pos;
     gifCollision.DynSetNextCollOwner(&coll, NULL);
-    int hit = gifCollision.TestLineV(from, down, &hitpos, &contact_normal, DYNCOLLF_UPPER, 0);
+    ptr_int hit = gifCollision.TestLineV(from, down, &hitpos, &contact_normal, DYNCOLLF_UPPER, 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (hit)
     {
@@ -584,7 +584,7 @@ void C_PhThing::MoveBox(float time)
         n.Normalize();
         v += n * 0.3f;
         gifCollision.DynSetNextCollOwner(&coll, 0);
-        int hit = gifCollision.TestLineV(old_center, v, &hit_pos[i], &contact_normal, DYNCOLLF_UPPER, 0);
+        ptr_int hit = gifCollision.TestLineV(old_center, v, &hit_pos[i], &contact_normal, DYNCOLLF_UPPER, 0);
         gifCollision.DynSetNextCollOwner(0, 0);
         if (!hit)
             continue;

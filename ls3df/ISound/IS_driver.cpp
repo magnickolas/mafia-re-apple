@@ -74,18 +74,22 @@ void ISND_driver::Close()
             delete streams;
             streams = NULL;
         }
+#ifndef __APPLE__
         if (module) {
             FreeLibrary(module);
             module = NULL;
         }
+#endif
         if (ds_listener8) {
             ds_listener8->Release();
             ds_listener8 = NULL;
         }
+#ifndef __APPLE__
         if (eax_property_set) {
             eax_property_set->Release();
             eax_property_set = NULL;
         }
+#endif
         if (ds_property) {
             ds_property->Release();
             ds_property = NULL;
@@ -113,7 +117,11 @@ LS3D_RESULT ISND_driver::InitBuffer(int mix_freq, int num_chan, int bps)
     format.cbSize = 0;
     format.nBlockAlign = format.wBitsPerSample / 8 * format.nChannels;
     format.nAvgBytesPerSec = format.nBlockAlign * format.nSamplesPerSec;
+    #ifdef __APPLE__
+    return I3DERR_UNSUPPORTED;
+#else
     return FAILED(lpDSP->SetFormat(&format)) ? I3DERR_INVALIDPARAMS : I3D_OK;
+#endif
 }
 
 // FUNCTION: LS3DF 0x1007b8a0
@@ -215,6 +223,22 @@ LS3D_RESULT ISND_driver::CreateListener(ISND_3Dlistener **listener)
 // original releases the two buffer pointers without having set them.
 // FUNCTION: LS3DF 0x1007bc10
 // FUNCTION: LS3DF11 0x10078a40
+#ifdef __APPLE__
+bool ISND_driver::InitDSound(void *, int, int, int, uint flags)
+{
+    create_flags = flags | ISNDINIT_NOEAX | ISNDINIT_NOHWCHANNELS;
+    min_freq = 100;
+    max_freq = 200000;
+    lpDS8 = new IDirectSound8;
+    if (!lpDS8->start()) {
+        lpDS8->Release();
+        lpDS8 = NULL;
+        return false;
+    }
+    ds_listener8 = new IDirectSound3DListener;
+    return true;
+}
+#else
 int ISND_driver::InitEAX()
 {
     if (!lpDS8)
@@ -387,6 +411,7 @@ bool ISND_driver::InitDSound(void *hwnd, int mix_freq, int num_chan, int bps, ui
         dbgPrintf("*** Speaker configuration: CURRENT WINDOWS SPEAKER CONFIGURATION");
     return true;
 }
+#endif
 
 // FUNCTION: LS3DF 0x1007c1f0
 // FUNCTION: LS3DF11 0x10079020

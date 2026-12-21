@@ -139,7 +139,7 @@ public:
     void ClampMatrix(S_matrix *m);
     // EnumFrames' callback of GameInit: the dummy frames named dynA, dynB and dynS (the object's box or sphere) make the
     // object's collision (the frame's matrix and inverse, the bounding box and sphere)
-    static I3DENUMRET __stdcall cbEnumColl(I3D_frame *frm, uint user);
+    static I3DENUMRET __stdcall cbEnumColl(I3D_frame *frm, ptr_uint user);
 
 private:
     S_vector half_size;                 // 0x70, the frame's box's half extents, scaled (InitMass)

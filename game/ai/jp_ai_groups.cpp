@@ -473,27 +473,27 @@ void ai_groups::InvalidateActor(C_actor *act)
         for (j = groups[i].members.size() - 1; j >= 0; j--)
         {
             if ((C_actor *)groups[i].members[j].entity == act)
-                groups[i].members.erase(&groups[i].members[j]);
+                groups[i].members.erase(groups[i].members.begin() + j);
             if (!groups[i].members.size())
                 empty_group = i;
         }
         for (j = groups[i].attackers.size() - 1; j >= 0; j--)
         {
             if (groups[i].attackers[j] == act)
-                groups[i].attackers.erase(&groups[i].attackers[j]);
+                groups[i].attackers.erase(groups[i].attackers.begin() + j);
         }
         for (j = groups[i].events.size() - 1; j >= 0; j--)
         {
             if (groups[i].events[j].entity == (C_entity *)act || groups[i].events[j].attacker == act)
-                groups[i].events.erase(&groups[i].events[j]);
+                groups[i].events.erase(groups[i].events.begin() + j);
         }
     }
     if (empty_group != -1)
-        groups.erase(&groups[empty_group]);
+        groups.erase(groups.begin() + empty_group);
     for (int k = free_actors.size() - 1; k >= 0; k--)
     {
         if (free_actors[k] == act)
-            free_actors.erase(&free_actors[k]);
+            free_actors.erase(free_actors.begin() + k);
     }
 }
 
@@ -567,7 +567,7 @@ void ai_follow_manager::DelFollower(C_actor *act)
         {
             if (g.followers[j] == act)
             {
-                g.followers.erase(&g.followers[j]);
+                g.followers.erase(g.followers.begin() + j);
                 if (!g.followers.size())
                     groups.erase(groups.begin() + i);
             }
@@ -990,7 +990,7 @@ void ai_follow_manager::Invalidate(C_actor *act)
         for (int j = g.followers.size() - 1; j >= 0; j--)
         {
             if (g.followers[j] == act)
-                g.followers.erase(&g.followers[j]);
+                g.followers.erase(g.followers.begin() + j);
         }
     }
     check_time = 0;
@@ -2163,7 +2163,7 @@ void ai_fight_manager::Invalidate(C_actor *act)
             for (int j = party.members.size() - 1; j >= 0; j--)
             {
                 if ((C_actor *)party.members[j].entity == act)
-                    party.members.erase(&party.members[j]);
+                    party.members.erase(party.members.begin() + j);
             }
             if (!party.members.size())
             {

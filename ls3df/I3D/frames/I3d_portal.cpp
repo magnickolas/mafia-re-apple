@@ -197,6 +197,26 @@ inline const float &I3D_camera::GetFCP() const
 // assigned from a temporary into one plane, copied into two local arrays as the camera's.
 // FUNCTION: LS3DF 0x10041df0
 // FUNCTION: LS3DF11 0x1003fe70
+#ifdef __APPLE__
+// A box lies entirely outside a plane if even its farthest corner in
+// the direction of the normal is outside. Skip planes cleared by the sphere.
+static bool BoxVisible(I3D_frame *frame, float radius, float d1, float d2, float d3, float d4)
+{
+    const float distances[] = {d1, d2, d3, d4};
+    for (int i = 0; i < 4; ++i) {
+        if (radius <= distances[i])
+            continue;
+        const auto &box = frame->GetHRBoundVolumeW().bbox;
+        const auto &n = CTP_VFnormals[i + 1];
+        S_vector corner(n.x < 0 ? box.min.x : box.max.x,
+                        n.y < 0 ? box.min.y : box.max.y,
+                        n.z < 0 ? box.min.z : box.max.z);
+        if (CTP_VFds[i + 1] + n.Dot(corner) < 0)
+            return false;
+    }
+    return true;
+}
+#endif
 void CTP_EnumProcFirst(I3D_frame *root)
 {
     for (I3D_frame *frm = root->m_pChild; frm; frm = frm->m_pNext) {
@@ -239,6 +259,9 @@ void CTP_EnumProcFirst(I3D_frame *root)
                 CTP_VFds[4];
             if (!(d4 > -r))
                 continue;
+#ifdef __APPLE__
+            bool visible = BoxVisible(frm, r, d1, d2, d3, d4);
+#else
             bool visible = false;
             {
                 // The planes the sphere crosses
@@ -619,12 +642,17 @@ void CTP_EnumProcFirst(I3D_frame *root)
                 } else
                     visible = true;
             }
+#endif
             if (!visible)
                 continue;
             // Clipped where the sphere crosses a side plane: the portal's, through a portal
             uint clip = 0;
             if (!CTP_pPortalW) {
                 float f;
+#ifdef __APPLE__
+                if (r > d1 || r > d2 || r > d3 || r > d4)
+                    clip |= FRMFLAGS_CLIP;
+#else
                 __asm {
                     fld r
                     fcom d1
@@ -655,6 +683,7 @@ void CTP_EnumProcFirst(I3D_frame *root)
                     fstp f
                     mov clip, ebx
                 }
+#endif
             } else {
                 // The camera's planes, read past its arrays: VFnormals[5], [10], [15], [20], VFds[5] to VFds[20]
                 // (PS2 reads the same elements): a pointer to the array where a pointer to its elements was meant. A
@@ -674,6 +703,14 @@ void CTP_EnumProcFirst(I3D_frame *root)
                     vfn = &pCurrentCamera->VFnormals;
                     vfd = &pCurrentCamera->VFds;
                 }
+#ifdef __APPLE__
+                // Index the planes within the selected camera array.
+                for (int plane = 1; plane <= 4; ++plane) {
+                    const D3DVECTOR &n = (*vfn)[plane];
+                    if (pos.x*n.x + pos.y*n.y + pos.z*n.z + (*vfd)[plane] < r)
+                        clip |= FRMFLAGS_CLIP;
+                }
+#else
                 if (pos.x * (*vfn[1]).x + pos.y * (*vfn[1]).y + pos.z * (*vfn[1]).z + *vfd[1] < r)
                     clip = FRMFLAGS_CLIP;
                 if (pos.x * (*vfn[2]).x + pos.y * (*vfn[2]).y + pos.z * (*vfn[2]).z + *vfd[2] < r)
@@ -682,6 +719,7 @@ void CTP_EnumProcFirst(I3D_frame *root)
                     clip |= FRMFLAGS_CLIP;
                 if (pos.x * (*vfn[4]).x + pos.y * (*vfn[4]).y + pos.z * (*vfn[4]).z + *vfd[4] < r)
                     clip |= FRMFLAGS_CLIP;
+#endif
             }
             frm->m_FrmFlags |= clip;
             frm->m_RenderNumber = RenderNumber;
@@ -770,6 +808,9 @@ void CTP_EnumProc(I3D_frame *root)
             if (!(d4 > -r))
                 continue;
             float f;
+#ifdef __APPLE__
+            bool visible = BoxVisible(frm, r, d1, d2, d3, d4);
+#else
             bool visible = false;
             {
                 uint bits = 0;
@@ -1147,10 +1188,15 @@ void CTP_EnumProc(I3D_frame *root)
                 } else
                     visible = true;
             }
+#endif
             if (!visible)
                 continue;
             uint clip = 0;
             if (!CTP_pPortalW) {
+#ifdef __APPLE__
+                if (r > d1 || r > d2 || r > d3 || r > d4)
+                    clip |= FRMFLAGS_CLIP;
+#else
                 __asm {
                     fld r
                     fcom d1
@@ -1181,6 +1227,7 @@ void CTP_EnumProc(I3D_frame *root)
                     fstp f
                     mov clip, ebx
                 }
+#endif
             } else {
                 const D3DVECTOR (*vfn)[5];
                 const float (*vfd)[5];
@@ -1197,6 +1244,14 @@ void CTP_EnumProc(I3D_frame *root)
                     vfn = &pCurrentCamera->VFnormals;
                     vfd = &pCurrentCamera->VFds;
                 }
+#ifdef __APPLE__
+                // Index the planes within the selected camera array.
+                for (int plane = 1; plane <= 4; ++plane) {
+                    const D3DVECTOR &n = (*vfn)[plane];
+                    if (pos.x*n.x + pos.y*n.y + pos.z*n.z + (*vfd)[plane] < r)
+                        clip |= FRMFLAGS_CLIP;
+                }
+#else
                 if (pos.Dot((const S_vector &)*vfn[1]) + *vfd[1] < r)
                     clip = FRMFLAGS_CLIP;
                 if (pos.Dot((const S_vector &)*vfn[2]) + *vfd[2] < r)
@@ -1205,6 +1260,7 @@ void CTP_EnumProc(I3D_frame *root)
                     clip |= FRMFLAGS_CLIP;
                 if (pos.Dot((const S_vector &)*vfn[4]) + *vfd[4] < r)
                     clip |= FRMFLAGS_CLIP;
+#endif
             }
             frm->m_FrmFlags |= clip;
             frm->m_RenderNumber = RenderNumber;
@@ -1249,6 +1305,13 @@ void CullThruPortal(I3D_frame *frm, I3D_portal *portal, uint flags)
             m = pCurrentCamera->view_inv;
         // c = m(2) * z + m(3) into v0, a = m(0) * x and b = m(1) * y on the stack (bz on top, ax at the bottom); v1 =
         // c - b - a, v2 = c + b + a, v3 = c - b + a, v0 = c + b - a (z first). The matrix's rows are at 0x10 apart.
+#ifdef __APPLE__
+        S_vector c = m(2)*z + m(3), a = m(0)*x, b = m(1)*y;
+        v1 = c - b - a;
+        v2 = c + b + a;
+        v3 = c - b + a;
+        v0 = c + b - a;
+#else
         __asm {
             fld dword ptr m[0x20]
             fmul z
@@ -1328,6 +1391,7 @@ void CullThruPortal(I3D_frame *frm, I3D_portal *portal, uint flags)
             fcompp
             fstp st
         }
+#endif
         switch (flags) {
         case SCTF_BACKDROP:
             cpos = S_vector(0.0f, 0.0f, 0.0f);
@@ -1365,6 +1429,13 @@ void CullThruPortal(I3D_frame *frm, I3D_portal *portal, uint flags)
         float x1 = portal->clip_max.x, y1 = portal->clip_max.y;
         // c, a and b as above; v1 = c + y0 * b + x0 * a, v2 = c + y1 * b + x1 * a, v3 = c + y0 * b + x1 * a, v0 = c + y1
         // * b + x0 * a (z first)
+#ifdef __APPLE__
+        S_vector c = m(2)*z + m(3), a = m(0)*x, b = m(1)*y;
+        v1 = c + b*y0 + a*x0;
+        v2 = c + b*y1 + a*x1;
+        v3 = c + b*y0 + a*x1;
+        v0 = c + b*y1 + a*x0;
+#else
         __asm {
             fld dword ptr m[0x20]
             fmul z
@@ -1490,6 +1561,7 @@ void CullThruPortal(I3D_frame *frm, I3D_portal *portal, uint flags)
             fcompp
             fcompp
         }
+#endif
         switch (flags) {
         case SCTF_BACKDROP:
             cpos = S_vector(0.0f, 0.0f, 0.0f);
@@ -1794,14 +1866,14 @@ void ParsePortalsInSector(I3D_sector *sct, I3D_portal *p)
         CullThruPortal(sct, p, 0);
     }
     S_vector cpos = pCurrentCamera->GetWorldPos();
-    I3D_portal **pp = &sct->portals[0];
+    I3D_portal **pp = sct->portals.begin();
     int i;
     for (i = sct->portals.size(); i--; pp++) {
         I3D_portal *pt = *pp;
         if (cpos.Dot(pt->plane.normal) + pt->plane.d > 0.0f && !(pt->portal_flags & PORTALF_OCCLUDED))
             ParsePortal(p, pt, false);
     }
-    pp = &sct->portals_in[0];
+    pp = sct->portals_in.begin();
     for (i = sct->portals_in.size(); i--; pp++) {
         I3D_portal *pt = *pp;
         if (!pt->twin) {

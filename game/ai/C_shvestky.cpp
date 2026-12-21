@@ -1642,7 +1642,7 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
                     C_car *car = CreateCar(pos, d, false);
                     if (car)
                     {
-                        game->GetRoadBlocks()[index].actors.push_back((uint)car);
+                        game->GetRoadBlocks()[index].actors.push_back((ptr_uint)car);
                         cars++;
                         along *= -1.0f;
                     }
@@ -1658,7 +1658,7 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
                     C_actor *iris = CreateIris(pos, d);
                     if (iris)
                     {
-                        game->GetRoadBlocks()[index].actors.push_back((uint)iris);
+                        game->GetRoadBlocks()[index].actors.push_back((ptr_uint)iris);
                         along *= -1.0f;
                     }
                     break;
@@ -1669,7 +1669,7 @@ void C_shvestky::CreateRoadBlock(int index, C_human *human)
                 C_entity *enemy = CreateEnemy(pos, dir);
                 if (enemy)
                 {
-                    game->GetRoadBlocks()[index].actors.push_back((uint)enemy);
+                    game->GetRoadBlocks()[index].actors.push_back((ptr_uint)enemy);
                     enemies.push_back(enemy);
                     AddNasrany(human, enemy);
                 }
@@ -1989,8 +1989,8 @@ void C_shvestky::TickDoRiciActors(bool all)
                         }
                         if (remove)
                         {
-                            for (C_actor **p = C_actor::GetGlobalActors().begin();
-                                p < C_actor::GetGlobalActors().end(); p++)
+                            for (C_actor **p = VectorData(C_actor::GetGlobalActors());
+                                p < VectorEnd(C_actor::GetGlobalActors()); p++)
                             {
                                 if (p && ((*p)->GetType() == ACTOR_PLAYER || (*p)->GetType() == ACTOR_ENTITY) &&
                                     (((C_human *)*p)->GetCar() == car || ((C_human *)*p)->GetUsingCar() == car))

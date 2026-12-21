@@ -69,6 +69,7 @@ LS3D_RESULT I3D_animation_set::Open(const char *file_name, uint flags, I3D_LOAD_
     LS3D_RESULT r = LoadAnimation(file_name, flags, cb, context, this);
     if (r < 0)
         return r;
+#ifndef __APPLE__
     uint *p = (uint *)data->anims;
     for (int i = data->num_anims * 2; i--; p++)
         *p += (uint)data;
@@ -106,6 +107,7 @@ LS3D_RESULT I3D_animation_set::Open(const char *file_name, uint flags, I3D_LOAD_
         while (n--)
             *s++ += strings;
     }
+#endif
     return I3D_OK;
 }
 
@@ -403,9 +405,17 @@ LS3D_RESULT I3D_animation_set::GetNoteKeyStr(uint link, uint key, int &time, con
     }
     k++;
     time = k[key] * ANIM_TIME_UNIT;
+#ifdef __APPLE__
+    k += n;
+    if (!(n & 1))
+        k++;
+    const uint *offsets = (const uint *)k;
+    note = (const char *)(offsets + n) + offsets[key];
+#else
     k += n + key * (sizeof(const char *) / sizeof(ushort));
     if (!(n & 1))
         k++;
     note = *(const char *const *)k;
+#endif
     return I3D_OK;
 }

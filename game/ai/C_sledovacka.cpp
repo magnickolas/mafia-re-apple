@@ -2123,9 +2123,9 @@ int C_sledovacka::SaveGameGetSize()
             continue;
         if (e.driver->GetLaneBlocker() && e.driver->GetLaneBlocker()->IsNotSaved())
             continue;
-        if ((uint)e.driver->GetIgnoredTarget() > 1 && e.driver->GetIgnoredTarget()->IsNotSaved())
+        if ((ptr_uint)e.driver->GetIgnoredTarget() > 1 && e.driver->GetIgnoredTarget()->IsNotSaved())
             continue;
-        if ((uint)e.driver->GetIgnoredChased() > 1 && e.driver->GetIgnoredChased()->IsNotSaved())
+        if ((ptr_uint)e.driver->GetIgnoredChased() > 1 && e.driver->GetIgnoredChased()->IsNotSaved())
             continue;
         num++;
         nodes += e.driver->GetPath().size() * sizeof(S_car_node);
@@ -2158,9 +2158,9 @@ bool C_sledovacka::SaveGameSave(void **buf)
             continue;
         if (elements[i].driver->GetLaneBlocker() && elements[i].driver->GetLaneBlocker()->IsNotSaved())
             continue;
-        if ((uint)elements[i].driver->GetIgnoredTarget() > 1 && elements[i].driver->GetIgnoredTarget()->IsNotSaved())
+        if ((ptr_uint)elements[i].driver->GetIgnoredTarget() > 1 && elements[i].driver->GetIgnoredTarget()->IsNotSaved())
             continue;
-        if ((uint)elements[i].driver->GetIgnoredChased() > 1 && elements[i].driver->GetIgnoredChased()->IsNotSaved())
+        if ((ptr_uint)elements[i].driver->GetIgnoredChased() > 1 && elements[i].driver->GetIgnoredChased()->IsNotSaved())
             continue;
         memset(rec, 0, sizeof(*rec));
         rec->car = elements[i].car->GetNumber();
@@ -2196,9 +2196,9 @@ bool C_sledovacka::SaveGameSave(void **buf)
         rec->driver_flags = elements[i].driver->GetFlags();
         rec->driver_steer = elements[i].driver->GetSteer();
         rec->driver_end_speed = elements[i].driver->GetEndSpeed();
-        if ((uint)elements[i].driver->GetIgnoredTarget() > 1)
+        if ((ptr_uint)elements[i].driver->GetIgnoredTarget() > 1)
             rec->driver_ignored_target = elements[i].driver->GetIgnoredTarget()->GetNumber();
-        if ((uint)elements[i].driver->GetIgnoredChased() > 1)
+        if ((ptr_uint)elements[i].driver->GetIgnoredChased() > 1)
             rec->driver_ignored_chased = elements[i].driver->GetIgnoredChased()->GetNumber();
         rec->driver_mode = elements[i].driver->GetMode();
         rec->num_nodes = elements[i].driver->GetPath().size();
@@ -2221,11 +2221,11 @@ bool C_sledovacka::SaveGameSave(void **buf)
             continue;
         if (elements[i].driver->GetLaneBlocker() && elements[i].driver->GetLaneBlocker()->IsNotSaved())
             continue;
-        if ((uint)elements[i].driver->GetIgnoredTarget() > 1 && elements[i].driver->GetIgnoredTarget()->IsNotSaved())
+        if ((ptr_uint)elements[i].driver->GetIgnoredTarget() > 1 && elements[i].driver->GetIgnoredTarget()->IsNotSaved())
             continue;
-        if ((uint)elements[i].driver->GetIgnoredChased() > 1 && elements[i].driver->GetIgnoredChased()->IsNotSaved())
+        if ((ptr_uint)elements[i].driver->GetIgnoredChased() > 1 && elements[i].driver->GetIgnoredChased()->IsNotSaved())
             continue;
-        memcpy(*buf, elements[i].driver->GetPath().begin(), elements[i].driver->GetPath().size() * sizeof(S_car_node));
+        memcpy(*buf, VectorData(elements[i].driver->GetPath()), elements[i].driver->GetPath().size() * sizeof(S_car_node));
         *buf = (uchar *)*buf + elements[i].driver->GetPath().size() * sizeof(S_car_node);
     }
     return true;
@@ -2304,7 +2304,7 @@ bool C_sledovacka::SaveGameLoad(void **buf)
     for (i = head->num; i--;)
     {
         elements[i].driver->GetPath().resize(nodes[i]);
-        memcpy(elements[i].driver->GetPath().begin(), *buf, nodes[i] * sizeof(S_car_node));
+        memcpy(VectorData(elements[i].driver->GetPath()), *buf, nodes[i] * sizeof(S_car_node));
         *buf = (uchar *)*buf + nodes[i] * sizeof(S_car_node);
     }
     if (!road_net)

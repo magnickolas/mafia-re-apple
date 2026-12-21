@@ -139,7 +139,7 @@ public:
 
 private:
     // The loader's callback: passes the errors on to the caller's (the name is ours)
-    static void __stdcall LoadCallback(LS3D_CALLBACK_MESSAGE msg, uint prm1, uint prm2, void *context)
+    static void __stdcall LoadCallback(LS3D_CALLBACK_MESSAGE msg, ptr_uint prm1, uint prm2, void *context)
     {
         if (msg == CBM_ERROR) {
             S_cache_cb_context *c = (S_cache_cb_context *)context;
@@ -268,7 +268,7 @@ LS3D_RESULT C_I3D_cache<T>::Open(T *obj, const char *name, uint flags, I3D_CACHE
         }
         items.push_back(S_itm());
         items.back().name = name;
-        T *copy = CreateNew();
+        T *copy = this->CreateNew();
         Duplicate(copy, obj);
         items.back().obj = copy;
         return ret;
@@ -296,7 +296,7 @@ LS3D_RESULT C_I3D_cache<T>::Create(const char *name, T **obj, I3D_CACHE_CB_PROC 
         return I3D_OK;
     }
     LS3D_RESULT ret = I3DERR_NOFILE;
-    T *o = CreateNew();
+    T *o = this->CreateNew();
     if (!o)
         return I3D_OK;
     S_cache_cb_context c;
@@ -395,7 +395,7 @@ public:
     }
 
     // FUNCTION: GAME 0x5c23d0
-    static I3DENUMRET __stdcall cbClearData(I3D_frame *frm, uint context)
+    static I3DENUMRET __stdcall cbClearData(I3D_frame *frm, ptr_uint context)
     {
         frm->m_UserData = 0;
         return I3DENUMRET_OK;

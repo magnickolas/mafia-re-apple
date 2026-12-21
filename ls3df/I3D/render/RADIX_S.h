@@ -9,7 +9,7 @@
 // earlier relative of)
 struct sort_entry_32 {
     uint sort_value;
-    uint data;
+    ptr_uint data;
 };
 
 // Sorts the entries by their keys, ascending, as unsigned (PS2 name)

@@ -39,6 +39,29 @@ bool G_TextDatabase::LoadDatabase(char *name)
     num_texts = 0;
     int size = dtaSeek(file, 0, SEEK_END);
     dtaSeek(file, 0, SEEK_SET);
+#ifdef __APPLE__
+    static_assert(sizeof(S_text) == 8);
+    if (size < TEXTDB_HEAD_SIZE) {
+        dtaClose(file);
+        return false;
+    }
+    data = new char[size + 1];
+    uint read = dtaRead(file, data, size);
+    dtaClose(file);
+    data[size] = 0;
+    if (read != (uint)size || *(uint *)data > (size - TEXTDB_HEAD_SIZE) / sizeof(S_text)) {
+        Unload();
+        return false;
+    }
+    num_texts = *(uint *)data;
+    texts = (S_text *)(data + TEXTDB_HEAD_SIZE);
+    for (uint i = 0; i < num_texts; ++i) {
+        if (texts[i].offset >= (uint)size) {
+            Unload();
+            return false;
+        }
+    }
+#else
     data = new char[size + 1];
     dtaRead(file, data, size);
     dtaClose(file);
@@ -46,6 +69,7 @@ bool G_TextDatabase::LoadDatabase(char *name)
     texts = (S_text *)(data + TEXTDB_HEAD_SIZE);
     for (uint i = 0; i < num_texts; i++)
         texts[i].text += (uint)data;
+#endif
     return true;
 }
 
@@ -64,7 +88,7 @@ void G_TextDatabase::Unload()
 char *G_TextDatabase::GetText(uint id)
 {
     uint step = 0x1000;
-    while (step && step > num_texts)
+    while (step && step >= num_texts)
         step >>= 1;
     if (step)
     {
@@ -78,7 +102,11 @@ char *G_TextDatabase::GetText(uint id)
                 pos = i;
         }
         if (texts[pos + step].id == id)
+#ifdef __APPLE__
+            return data + texts[pos + step].offset;
+#else
             return texts[pos + step].text;
+#endif
     }
     // STRING: GAME 0x638390
     return " ";
@@ -89,7 +117,7 @@ char *G_TextDatabase::GetText(uint id)
 char *G_TextDatabase::GetTextOrNULL(uint id)
 {
     uint step = 0x1000;
-    while (step && step > num_texts)
+    while (step && step >= num_texts)
         step >>= 1;
     if (step)
     {
@@ -103,7 +131,11 @@ char *G_TextDatabase::GetTextOrNULL(uint id)
                 pos = i;
         }
         if (texts[pos + step].id == id)
+#ifdef __APPLE__
+            return data + texts[pos + step].offset;
+#else
             return texts[pos + step].text;
+#endif
     }
     return NULL;
 }

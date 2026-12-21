@@ -201,7 +201,11 @@ struct S_FILEHANDLE
     uint block_size; // 4 bytes of padding follow, key is 8 byte aligned
     __int64 key;
     bool is_block_in_memory;
+#ifdef __APPLE__
+    bool encrypted = false;
+#else
     bool encrypted;
+#endif
     char *tmp_file_name;
     uchar *block_content;
 }; // sizeof = 0x58

@@ -45,7 +45,7 @@ void DabingDone()
             dabingChanel[i].sound->Release();
         dabingChanel[i].sound = NULL;
         if (dabingChanel[i].data)
-            delete dabingChanel[i].data;
+            delete[] (char *)dabingChanel[i].data;
     }
     memset(dabingChanel, 0, sizeof(dabingChanel));
     G_DabingMorphActive.clear();
@@ -142,7 +142,7 @@ void DabingReset()
             dabingChanel[i].face->SetWeight(2, 4, 0.0f);
         }
         if (dabingChanel[i].data)
-            delete dabingChanel[i].data;
+            delete[] (char *)dabingChanel[i].data;
         if (dabingChanel[i].sound && dabingChanel[i].state != DABING_STATE_SCENE_SOUND)
             dabingChanel[i].sound->Release();
         dabingChanel[i].sound = NULL;
@@ -216,7 +216,7 @@ void DabingInvalidate(C_human *human)
             dabingChanel[i].face->SetWeight(2, 4, 0.0f);
         }
         if (dabingChanel[i].data)
-            delete dabingChanel[i].data;
+            delete[] (char *)dabingChanel[i].data;
         if (dabingChanel[i].sound && dabingChanel[i].state != DABING_STATE_SCENE_SOUND)
             dabingChanel[i].sound->Release();
         dabingChanel[i].sound = NULL;
@@ -238,7 +238,7 @@ void DabingSpeak(int chanel, uint speech, bool subtitle, uint kind)
     // the square of the subtitle's distance
     float range = 12.0f * 12.0f;
     if (ch->data)
-        delete ch->data;
+        delete[] (char *)ch->data;
     ch->data = NULL;
     // STRING: GAME 0x638ba0
     sprintf(name, "tables\\dat\\%08d.dat", speech);
@@ -637,7 +637,7 @@ void DabingTick(uint time)
 
     if (G_DabingMorphActive.size())
     {
-        for (G_DabingMorphObj *obj = G_DabingMorphActive.begin(); obj < G_DabingMorphActive.end(); obj++)
+        for (G_DabingMorphObj *obj = VectorData(G_DabingMorphActive); obj < VectorEnd(G_DabingMorphActive); obj++)
         {
             for (int j = 0; j < DABING_MORPH_LEVELS; j++)
             {
@@ -649,7 +649,7 @@ void DabingTick(uint time)
             {
                 obj->visual->SetWeight(0, obj->level[0][1], 1.0f);
                 obj->visual->SetWeight(1, obj->level[1][1], 1.0f);
-                G_DabingMorphActive.erase(obj);
+                G_DabingMorphActive.erase(G_DabingMorphActive.begin() + (obj - VectorData(G_DabingMorphActive)));
                 obj--;
             }
             else

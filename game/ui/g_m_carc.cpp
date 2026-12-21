@@ -35,7 +35,7 @@ int GM_Carcyclopedia::OnCreate()
     mafiaCarDatabase.LoadDetails();
     mafiaCarDatabase.GetCarsByCarcyclopediaMask(mafiaLoadSave.FreerideGetEnabledCars() | CARC_ALWAYS, &cars);
     names.clear();
-    for (uint *p = cars.begin(); p < cars.end(); p++)
+    for (uint *p = VectorData(cars); p < VectorEnd(cars); p++)
         names.push_back((uchar *)mafiaCarDatabase.GetCarName(*p));
     SetPointer(CARC_LIST, &names);
     show_mode = false;

@@ -1847,15 +1847,15 @@ int GM_ItemPickUp::OnCreate()
 {
     S_GameItem *item;
     if (items->size())
-        for (item = items->begin(); item < items->end(); item++)
+        for (item = VectorData(*items); item < VectorEnd(*items); item++)
             menu_items.push_back(item);
     std::vector<S_GameItem *> list;
     if (inventories->size())
-        for (G_Inventory **inv = inventories->begin(); inv < inventories->end(); inv++)
+        for (G_Inventory **inv = VectorData(*inventories); inv < VectorEnd(*inventories); inv++)
         {
             list.clear();
             (*inv)->EnemyToList(&list);
-            for (S_GameItem **it = list.begin(); it < list.end(); it++)
+            for (S_GameItem **it = VectorData(list); it < VectorEnd(list); it++)
                 menu_items.push_back(*it);
         }
     if (menu_items.size() == 1 && !(bool)(act_mission->GetGame()->GetCheats() & GAMEF_NO_AUTO_PICKUP))
@@ -1880,7 +1880,7 @@ int GM_ItemPickUp::OnCreate()
     if (menu_items.size())
     {
         char text[256];
-        S_GameItem **it = menu_items.begin();
+        S_GameItem **it = VectorData(menu_items);
         uint id = ITEMPICKUP_LIST;
         int item_id = (*it)->id;
         if (item_id == PICKUP_TEXT)
@@ -1890,7 +1890,7 @@ int GM_ItemPickUp::OnCreate()
             sprintf(text, "%d. %s", 1, textDatabase.GetText(TEXT_ITEM_NAMES + item_id));
         SetText(ITEMPICKUP_LIST, (uchar *)text);
         int count = 1;
-        for (it++; it < menu_items.end(); it++)
+        for (it++; it < VectorEnd(menu_items); it++)
         {
             PridejComponentPod(id, id + 1, ITEMPICKUP_WINDOW, 0, 0, 0);
             id++;
@@ -2022,7 +2022,7 @@ void GM_ItemPickUp::PickUp(uint idx, bool drop)
 {
     S_GameItem *item = menu_items[idx];
     if (items->size())
-        for (S_GameItem *it = items->begin(); it < items->end(); it++)
+        for (S_GameItem *it = VectorData(*items); it < VectorEnd(*items); it++)
             if (it == item)
             {
                 picked->push_back(*it);
@@ -2031,7 +2031,7 @@ void GM_ItemPickUp::PickUp(uint idx, bool drop)
                 return;
             }
     if (inventories->size())
-        for (G_Inventory **inv = inventories->begin(); inv < inventories->end(); inv++)
+        for (G_Inventory **inv = VectorData(*inventories); inv < VectorEnd(*inventories); inv++)
             (*inv)->RemoveByPtr(item);
 }
 
@@ -2174,6 +2174,9 @@ GM_LoadProgress::GM_LoadProgress(uint title, float mission_part, uchar *mission_
     title(title),
     mission_name(mission_name)
 {
+#ifdef __APPLE__
+    menuScreenScale = mafiaIndicators.GetScreenScale();
+#else
     switch (parheliaIndex)
     {
     case PARHELIA_DUAL:
@@ -2186,6 +2189,7 @@ GM_LoadProgress::GM_LoadProgress(uint title, float mission_part, uchar *mission_
         menuScreenScale.x = igraph->Scrn_sx() / 800.0f;
     }
     menuScreenScale.y = igraph->Scrn_sy() / 600.0f;
+#endif
 }
 
 // FUNCTION: GAME 0x5e3b80
@@ -2297,12 +2301,12 @@ int GM_GarageEndOfMission::OnCreate()
     for (uint j = 0; j < items->size(); j++)
     {
         uint *d;
-        for (d = discard->begin(); d < discard->end(); d++)
+        for (d = VectorData(*discard); d < VectorEnd(*discard); d++)
         {
             if (*d == j)
                 break;
         }
-        if (d < discard->end())
+        if (d < VectorEnd(*discard))
             continue;
         GM_Component *component = FindComponentByID(GARAGEENDOFMISSION_ITEM + shown);
         if (component)
@@ -2319,7 +2323,7 @@ int GM_GarageEndOfMission::OnCreate()
         shown++;
         if (cars)
         {
-            for (C_car **c = cars->begin(); c < cars->end(); c++)
+            for (C_car **c = VectorData(*cars); c < VectorEnd(*cars); c++)
             {
                 if (*c == (*items)[j].actor)
                 {
@@ -2378,11 +2382,11 @@ int GM_GarageManager::OnCreate()
         SetDisabled(GARAGEMANAGER_CAR, false);
     }
     uint i = 0;
-    for (S_garage_item *p = items->begin(); p < items->end(); p++)
+    for (S_garage_item *p = VectorData(*items); p < VectorEnd(*items); p++)
     {
         char text[256];
         text[0] = 0;
-        for (uint *d = destroy->begin(); d < destroy->end(); d++)
+        for (uint *d = VectorData(*destroy); d < VectorEnd(*destroy); d++)
         {
             if (*d == i)
             {
@@ -2440,13 +2444,13 @@ int GM_GarageManager::OnClick(uint id)
         if (id >= GARAGEMANAGER_CAR && id < GARAGEMANAGER_CAR_END)
         {
             uint *d;
-            for (d = destroy->begin(); d < destroy->end(); d++)
+            for (d = VectorData(*destroy); d < VectorEnd(*destroy); d++)
             {
                 if (*d == id - GARAGEMANAGER_CAR)
                     break;
             }
-            if (d < destroy->end())
-                destroy->erase(d);
+            if (d < VectorEnd(*destroy))
+                destroy->erase(destroy->begin() + (d - VectorData(*destroy)));
             else
                 destroy->push_back(id - GARAGEMANAGER_CAR);
             if (active)

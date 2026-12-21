@@ -66,7 +66,7 @@ void cbEnumProp(I3D_frame *frm, C_car_ex *car)
             car->GetExhTops().push_back(exh);
         }
         // STRING: GAME 0x632410
-        char *p = strstr(prop, "~C");
+        char *p = strstr(str, "~C");
         if (p)
         {
             S_clap clap;

@@ -62,6 +62,10 @@ class C_string {
         // length (C_str.h)
         // FUNCTION: LS3DF 0x1006fed0
         // FUNCTION: LS3DF11 0x1006cf60
+#ifdef __APPLE__
+        // Keep ordinary delete distinct from the placement deallocation function.
+        static void operator delete(void *p) { delete[] (char *)p; }
+#endif
         static void operator delete(void *p, size_t)
         {
             delete[] (char *)p;

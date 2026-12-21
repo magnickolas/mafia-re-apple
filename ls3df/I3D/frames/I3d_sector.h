@@ -112,8 +112,8 @@ public:
     virtual LS3D_RESULT __stdcall DeleteLight(I3D_light *light);
     virtual void __stdcall AddSound(I3D_sound *sound);
     virtual LS3D_RESULT __stdcall DeleteSound(I3D_sound *sound);
-    virtual LS3D_RESULT __stdcall SetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index, uint data);
-    virtual uint __stdcall GetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index) const;
+    virtual LS3D_RESULT __stdcall SetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index, ptr_uint data);
+    virtual ptr_uint __stdcall GetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index) const;
     // Whether the point is inside the sector: its world box and its hull
     virtual bool __stdcall CheckPoint(const S_vector &pos);
 

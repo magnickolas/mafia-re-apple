@@ -72,11 +72,11 @@ I3D_sound::I3D_sound()
 I3D_sound::~I3D_sound()
 {
     SetOn(false);
-    I3D_sector **sp = &sectors[0];
+    I3D_sector **sp = sectors.begin();
     int i;
     for (i = sectors.size(); i--; sp++)
         (*sp)->DeleteSound(this);
-    I3D_area **ap = &areas[0];
+    I3D_area **ap = areas.begin();
     for (i = areas.size(); i--; ap++)
         (*ap)->DeleteSound(this);
     pI3DDriver->sounds.fast_pop(this);
@@ -362,7 +362,7 @@ void I3D_sound::SetOn(bool on, bool update)
         // The size tested apart from the loop's count: the sectors' search then tests its count after the loop (no
         // threading), the areas' keeps its loop guard and its flag in a register
         if (sectors.size() > 0) {
-            I3D_sector **sp = &sectors[0];
+            I3D_sector **sp = sectors.begin();
             int i;
             for (i = sectors.size(); i--; sp++) {
                 if (pCurrentCamera->sector == *sp)
@@ -375,7 +375,7 @@ void I3D_sound::SetOn(bool on, bool update)
             snd_flags |= SOUNDF_CAMERA_SECTOR;
         }
         if (areas.size() > 0) {
-            I3D_area **ap = &areas[0];
+            I3D_area **ap = areas.begin();
             bool found = false;
             for (int n = areas.size(); n--; ap++) {
                 if (CurrentActiveAreaList.exist(*ap)) {

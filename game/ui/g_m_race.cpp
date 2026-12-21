@@ -290,7 +290,7 @@ GM_Menu *GM_Racing::OpenMenuForChampionship(int mode)
     if (mode)
     {
         uint index = 0;
-        for (C_championship **champ = CRacing->GetChamps().begin(); champ < CRacing->GetChamps().end(); champ++)
+        for (C_championship **champ = VectorData(CRacing->GetChamps()); champ < VectorEnd(CRacing->GetChamps()); champ++)
         {
             if (*champ == CRacing->GetCurrentChamp())
                 break;
@@ -750,7 +750,7 @@ int GM_SingleRaceSecond::OnCreate()
     std::vector<C_best_time *> &times = circuit->GetBestTimes();
     C_best_time best_time;  // nothing reads it; PS2 constructs it too
     uint n = 1;
-    C_best_time **it = times.begin();
+    C_best_time **it = VectorData(times);
     if (times.size())
     {
         SetDword(SINGLERACESECOND_TIMES, n++);
@@ -780,7 +780,7 @@ int GM_SingleRaceSecond::OnCreate()
         uint id_number = SINGLERACESECOND_TIMES;
         uint id_name = SINGLERACESECOND_TIME_NAMES;
         uint id_time = SINGLERACESECOND_TIME_VALUES;
-        for (it++; it < times.end(); it++)
+        for (it++; it < VectorEnd(times); it++)
         {
             PridejComponentPod(id_number, id_number + 1, 0, 0, 0, 0);
             PridejComponentPod(id_name, id_name + 1, 0, 0, 0, 0);
@@ -937,7 +937,7 @@ int GM_SingleRaceResults::OnCreate()
         SetHidden(SINGLERACERESULTS_RECORD_LAP, false);
         SetHidden(SINGLERACERESULTS_RECORD_TIME, false);
     }
-    C_best_time **it = times.begin();
+    C_best_time **it = VectorData(times);
     if (times.size())
     {
         uint n = 1;
@@ -958,7 +958,7 @@ int GM_SingleRaceResults::OnCreate()
         uint id_name = SINGLERACERESULTS_TIME_NAMES;
         uint id_time = SINGLERACERESULTS_TIME_VALUES;
         i = 1;
-        for (it++; it < times.end() && i < CRacing->NumOpponents(); it++, i++)
+        for (it++; it < VectorEnd(times) && i < CRacing->NumOpponents(); it++, i++)
         {
             PridejComponentPod(id_number, id_number + 1, 0, 0, 0, 0);
             PridejComponentPod(id_name, id_name + 1, 0, 0, 0, 0);
@@ -1345,7 +1345,7 @@ int GM_ChampionshipRace::OnCreate()
     std::vector<C_best_time *> &times = CRacing->GetCurrentChampCircuit()->GetBestTimes();
     C_best_time best_time;  // nothing reads it; PS2 constructs it too
     uint n = 1;
-    C_best_time **it = times.begin();
+    C_best_time **it = VectorData(times);
     if (times.size())
     {
         SetDword(CHAMPIONSHIPRACE_TIMES, n++);
@@ -1374,7 +1374,7 @@ int GM_ChampionshipRace::OnCreate()
         uint id = CHAMPIONSHIPRACE_TIMES;
         uint id_name = CHAMPIONSHIPRACE_TIME_NAMES;
         uint id_time = CHAMPIONSHIPRACE_TIME_VALUES;
-        for (it++; it < times.end(); it++)
+        for (it++; it < VectorEnd(times); it++)
         {
             PridejComponentPod(id, id + 1, 0, 0, 0, 0);
             PridejComponentPod(id_name, id_name + 1, 0, 0, 0, 0);

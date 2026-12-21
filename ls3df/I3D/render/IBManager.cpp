@@ -58,7 +58,7 @@ C_IBuffer::C_IBuffer()
 C_IBuffer::~C_IBuffer()
 {
 #if ENGINE_VERSION >= 3950
-    IBBlock **p = &used_blocks[0];
+    IBBlock **p = used_blocks.begin();
     for (int i = used_blocks.size(); i--; p++) {
         memset((*p)->owner, 0, sizeof(COMPLETE_IB_STRUCT));
         delete *p;
@@ -101,7 +101,7 @@ C_IBuffer::~C_IBuffer()
 bool C_IBuffer::m_Init(uint usage, uint count)
 {
     this->usage = usage;
-    uint num = max(RB_MANAGER_MEM_SIZE / sizeof(ushort), count);
+    uint num = max((uint)(RB_MANAGER_MEM_SIZE / sizeof(ushort)), count);
     num_indices = num;
     num_free = num;
     if (!(usage & D3DUSAGE_DYNAMIC) && (usage & D3DUSAGE_SOFTWAREPROCESSING))
@@ -172,7 +172,7 @@ int C_IBuffer::m_Alloc(uint count, COMPLETE_IB_STRUCT *owner)
 bool C_IBuffer::m_Free(uint index)
 {
 #if ENGINE_VERSION >= 3950
-    IBBlock **p = &used_blocks[0];
+    IBBlock **p = used_blocks.begin();
     for (int i = 0; i < used_blocks.size(); i++, p++) {
         IBBlock *block = *p;
 #else
@@ -293,7 +293,7 @@ void C_IBManager::m_Free(COMPLETE_IB_STRUCT &ib)
 void C_IBManager::m_UnlockAllIBuffers()
 {
 #if ENGINE_VERSION >= 3950
-    C_IBuffer **p = &locked_buffers[0];
+    C_IBuffer **p = locked_buffers.begin();
     for (int i = locked_buffers.size(); i--; p++) {
         (*p)->ib->Unlock();
         if (!((*p)->flags & D3DLOCK_READONLY)) {

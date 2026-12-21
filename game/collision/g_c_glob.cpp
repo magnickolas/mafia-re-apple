@@ -8,6 +8,9 @@
 
 #include "mission/Mission.h"
 #include "rw_data.h"
+#ifdef __APPLE__
+#include "collision.h"
+#endif
 
 // GLOBAL: GAME 0x647f48
 g_collision gifCollision;
@@ -24,9 +27,13 @@ void g_collision::DeleteCollsLevel()
 {
     if (level)
     {
+#ifdef __APPLE__
+        mafia::freeCollision(level);
+#else
         if (level->cells)
             delete[] level->cells;
         delete level;
+#endif
         level = NULL;
     }
     if (dyn_grid)
@@ -102,11 +109,14 @@ void GrantCoherence(tCollisionLevel *level)
     }
 }
 
+#ifndef __APPLE__
 // A face's vertex from the file's reference: the vertex of the array the face's frame names (the name is ours)
 static inline void SetVertex(S_vector *&v, I3D_vertex *verts)
 {
     v = &verts[(uint)v & KLZ_VERTEX_INDEX].pos;
 }
+
+#endif
 
 // Bounds widened to hold a value (the name is ours; LoadCollision's box of a face)
 static inline void MinMax(float v, float &min, float &max)
@@ -130,6 +140,10 @@ void g_collision::LoadCollision(const char *name, bool dyn)
     int file = dtaOpen(name, false);
     if (file < 0)
         return;
+#ifdef __APPLE__
+    level = mafia::loadCollision(file, level_size);
+    LoadedLevel = true;
+#else
     uint size = dtaSeek(file, 0, SEEK_END);
     dtaSeek(file, 0, SEEK_SET);
     S_klz_header header;
@@ -293,6 +307,7 @@ void g_collision::LoadCollision(const char *name, bool dyn)
     }
     delete[] frames;
     delete[] names;
+#endif
     if (dyn)
     {
         if (dyn_grid)
@@ -376,11 +391,11 @@ void g_collision::DynErase(tDynamicCollObject *obj)
 {
     if (dyn_grid && obj->cell)
     {
-        for (tDynamicCollObject **it = obj->cell->objects.begin(); it < obj->cell->objects.end(); it++)
+        for (tDynamicCollObject **it = VectorData(obj->cell->objects); it < VectorEnd(obj->cell->objects); it++)
         {
             if (*it == obj)
             {
-                obj->cell->objects.erase(it);
+                obj->cell->objects.erase(obj->cell->objects.begin() + (it - VectorData(obj->cell->objects)));
                 if (!obj->cell->objects.size())
                     dyn_queue.push_back(obj->cell);
                 break;
@@ -407,11 +422,11 @@ void g_collision::DynUpdate(tDynamicCollObject *obj)
         return;
     if (obj->cell)
     {
-        for (tDynamicCollObject **it = obj->cell->objects.begin(); it < obj->cell->objects.end(); it++)
+        for (tDynamicCollObject **it = VectorData(obj->cell->objects); it < VectorEnd(obj->cell->objects); it++)
         {
             if (*it == obj)
             {
-                obj->cell->objects.erase(it);
+                obj->cell->objects.erase(obj->cell->objects.begin() + (it - VectorData(obj->cell->objects)));
                 if (!obj->cell->objects.size())
                     dyn_queue.push_back(obj->cell);
                 break;
@@ -487,29 +502,29 @@ void g_collision::DynWipeOut()
         }
         std::vector<tDynamicPolicko *> cells;
         tDynamicPolicko **it, **c;
-        for (it = free_cells.begin(); it < free_cells.end(); it++)
+        for (it = VectorData(free_cells); it < VectorEnd(free_cells); it++)
         {
-            for (c = cells.begin(); c < cells.end(); c++)
+            for (c = VectorData(cells); c < VectorEnd(cells); c++)
             {
                 if (*it == *c)
                     break;
             }
-            if (c >= cells.end())
+            if (c >= VectorEnd(cells))
                 cells.push_back(*it);
         }
         free_cells.clear();
-        for (it = dyn_queue.begin(); it < dyn_queue.end(); it++)
+        for (it = VectorData(dyn_queue); it < VectorEnd(dyn_queue); it++)
         {
-            for (c = cells.begin(); c < cells.end(); c++)
+            for (c = VectorData(cells); c < VectorEnd(cells); c++)
             {
                 if (*it == *c)
                     break;
             }
-            if (c >= cells.end())
+            if (c >= VectorEnd(cells))
                 cells.push_back(*it);
         }
         dyn_queue.clear();
-        for (it = cells.begin(); it < cells.end(); it++)
+        for (it = VectorData(cells); it < VectorEnd(cells); it++)
         {
             (*it)->objects.clear();
             delete *it;
@@ -531,11 +546,11 @@ void g_collision::DynGetIn(tDynamicCollObject *obj, std::vector<tDynamicCollObje
 // FUNCTION: GAME 0x5c41d0
 void g_collision::DynGetOut(tDynamicCollObject *obj, std::vector<tDynamicCollObject *> *colls)
 {
-    for (tDynamicCollObject **it = colls->begin(); it < colls->end(); it++)
+    for (tDynamicCollObject **it = VectorData(*colls); it < VectorEnd(*colls); it++)
     {
         if (*it == obj)
         {
-            colls->erase(it);
+            colls->erase(colls->begin() + (it - VectorData(*colls)));
             break;
         }
     }
@@ -568,7 +583,7 @@ bool g_collision::BoxInDynamic(tCBoxParam &p)
             tDynamicPolicko *cell = dyn_grid->cells[x + z * dyn_grid->width];
             if (!cell)
                 continue;
-            for (tDynamicCollObject **it = cell->objects.begin(); it < cell->objects.end(); it++)
+            for (tDynamicCollObject **it = VectorData(cell->objects); it < VectorEnd(cell->objects); it++)
             {
                 tDynamicCollObject *obj = *it;
                 if (obj->flags & p.flags)

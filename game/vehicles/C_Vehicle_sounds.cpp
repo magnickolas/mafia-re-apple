@@ -946,7 +946,7 @@ void C_Vehicle::SkidSnd(float time)
             skid = skid * sq * 0.25f;
 
         if (w->flags & WHEELF_SPINNING) {
-            float a = rotations / gear_ratios[gear] * drive_wheel_circumference;
+            float a = rotations / GearRatio(gear) * drive_wheel_circumference;
             float b = skid_spin_speed + speed;
             if (a > b) {
                 float t;

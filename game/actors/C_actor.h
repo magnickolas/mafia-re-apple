@@ -555,7 +555,7 @@ inline void SetFrameActor(I3D_frame *frm, C_actor **actor)
         delete actor;
         actor = NULL;
     }
-    frm->m_UserData = (uint)actor;
+    frm->m_UserData = (ptr_uint)actor;
 }
 
 // An animation's file and its id (PS2 S_anim_info, 8 bytes): _anim_info_'s entries, and the animations a human replaces

@@ -118,6 +118,12 @@ void I3D_camera::UpdateProjMatrix()
     } else {
         float a = fov_a * .5f;
         float w = (float)cos(a) / (float)sin(a);
+#ifdef __APPLE__
+        // Keep the 4:3 camera's vertical framing on wide displays. Derive
+        // both frusta from the projection so picking and culling agree.
+        const float scale = aspect_ratio > 4.0f/3.0f ? (4.0f/3.0f) / aspect_ratio : 1.0f;
+        w *= scale;
+#endif
         float h = w * aspect_ratio;
         m_proj(0, 0) = w;
         m_proj(1, 1) = h;
@@ -141,6 +147,9 @@ void I3D_camera::UpdateProjMatrix()
         memset(&m_near_proj, 0, sizeof(m_near_proj));
         a = near_fov_a * .5f;
         w = (float)cos(a) / (float)sin(a);
+#ifdef __APPLE__
+        w *= scale;
+#endif
         h = w * aspect_ratio;
         m_near_proj(0, 0) = w;
         m_near_proj(1, 1) = h;

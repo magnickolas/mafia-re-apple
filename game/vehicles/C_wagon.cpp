@@ -503,13 +503,13 @@ void C_wagon::AI(uint time)
             node_dir = d;
         if (d.AngleTo(node_dir) >= PI / 2 || d.Magnitude() < .1f)
         {
-            uint *first = back_nodes.begin();
+            uint *first = VectorData(back_nodes);
             if (IsStopPoint(*first))
                 safe_speed = 0.0f;
             C_web_node *node = &act_mission->web_path->nodes[*first];
             if (!forward_nodes.empty())
             {
-                back_nodes.insert(first, forward_nodes.front());
+                back_nodes.insert(back_nodes.begin() + (first - VectorData(back_nodes)), forward_nodes.front());
                 forward_nodes.erase(forward_nodes.begin());
             }
             else
@@ -520,7 +520,7 @@ void C_wagon::AI(uint time)
                         continue;
                     if (back_nodes.size() >= 2 && first[back_nodes.size() - 2] == node->GetConn(i)->GetNode())
                         continue;
-                    back_nodes.insert(first, node->GetConn(i)->GetNode());
+                    back_nodes.insert(back_nodes.begin() + (first - VectorData(back_nodes)), node->GetConn(i)->GetNode());
                     break;
                 }
             }

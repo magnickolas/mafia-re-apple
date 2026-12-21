@@ -1136,7 +1136,11 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
     {
         float best = 3.14159f, second = 3.14159f;
         ushort cross[4];
+#ifdef __APPLE__
+        S_vector to[ROAD_CROSSING_CONNS];
+#else
         S_vector to[3];
+#endif
         int count = 0;
         if (roads->GetCrossings()[crossing].lanes[0].cross != NEARNODE_NONE)
         {
@@ -1796,7 +1800,7 @@ void C_traffic_car::AI(uint time)
             continue;
         }
         if (elems[i]->active && elems[i]->frame && !elems[i]->driver_out &&
-            ((uint)elems[i]->car->GetOwner(0) < 2 || elems[i]->external))
+            ((ptr_uint)elems[i]->car->GetOwner(0) < 2 || elems[i]->external))
         {
             if (elems[i]->door_anim_on)
             {

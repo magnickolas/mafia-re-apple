@@ -129,6 +129,12 @@ void S_matrix::Identity()
 S_matrix S_matrix::RotateByMatrix(const S_matrix &mat) const
 {
     S_matrix r;
+#ifdef __APPLE__
+    for (int i = 0; i < 4; ++i) {
+        r(i) = (*this)(i).RotateByMatrix(mat);
+        r(i, 3) = (i == 3);
+    }
+#else
     __asm {
         mov eax, this
         mov ebx, mat
@@ -246,6 +252,7 @@ S_matrix S_matrix::RotateByMatrix(const S_matrix &mat) const
         faddp st(1), st
         fstp dword ptr [edi + 0x38]
     }
+#endif
     return r;
 }
 
@@ -306,6 +313,16 @@ S_matrix S_matrix::operator*(const S_matrix &mat) const
 // assembly.
 S_matrix &S_matrix::Make(const S_matrix &m1, const S_matrix &m2)
 {
+#ifdef __APPLE__
+    S_matrix result;
+    for (int i = 0; i < 3; ++i) {
+        result(i) = m1(i).RotateByMatrix(m2);
+        result(i, 3) = 0;
+    }
+    result(3) = m1(3) * m2;
+    result(3, 3) = 1;
+    *this = result;
+#else
     __asm {
         mov eax, m1
         mov ebx, m2
@@ -426,6 +443,7 @@ S_matrix &S_matrix::Make(const S_matrix &m1, const S_matrix &m2)
         faddp st(1), st
         fstp dword ptr [edi + 0x38]
     }
+#endif
     return *this;
 }
 
@@ -443,6 +461,13 @@ S_matrix S_matrix::Mult4X4(const S_matrix &mat) const
 // FUNCTION: LS3DF11 0x1002ca80
 S_matrix &S_matrix::Make4X4(const S_matrix &m1, const S_matrix &m2)
 {
+#ifdef __APPLE__
+    S_matrix result;
+    for (int i = 0; i < 4; ++i)
+        for (int j = 0; j < 4; ++j)
+            result(i,j) = m1(i,0)*m2(0,j) + m1(i,1)*m2(1,j) + (m1(i,2)*m2(2,j) + m1(i,3)*m2(3,j));
+    *this = result;
+#else
     __asm {
         mov esi, m1
         mov edi, m2
@@ -656,6 +681,7 @@ S_matrix &S_matrix::Make4X4(const S_matrix &m1, const S_matrix &m2)
         faddp st(1), st
         fstp dword ptr [eax + 0x3c]
     }
+#endif
     return *this;
 }
 
@@ -861,6 +887,11 @@ S_vector &S_vector::operator*=(const S_matrix &m)
 S_vector S_vector::operator*(const S_matrix &m) const
 {
     S_vector rtn;
+#ifdef __APPLE__
+    rtn.x = x*m._11 + m._41 + y*m._21 + z*m._31;
+    rtn.y = x*m._12 + m._42 + y*m._22 + z*m._32;
+    rtn.z = x*m._13 + m._43 + y*m._23 + z*m._33;
+#else
     __asm {
         mov eax, this
         mov edx, m
@@ -896,6 +927,7 @@ S_vector S_vector::operator*(const S_matrix &m) const
         faddp st(1), st
         fstp dword ptr [esi + 0x8]
     }
+#endif
     return rtn;
 }
 
@@ -904,6 +936,11 @@ S_vector S_vector::operator*(const S_matrix &m) const
 S_vector S_vector::RotateByMatrix(const S_matrix &m) const
 {
     S_vector rtn;
+#ifdef __APPLE__
+    rtn.x = x*m._11 + y*m._21 + z*m._31;
+    rtn.y = x*m._12 + y*m._22 + z*m._32;
+    rtn.z = x*m._13 + y*m._23 + z*m._33;
+#else
     __asm {
         mov eax, this
         mov edx, m
@@ -936,6 +973,7 @@ S_vector S_vector::RotateByMatrix(const S_matrix &m) const
         faddp st(1), st
         fstp dword ptr [esi + 0x8]
     }
+#endif
     return rtn;
 }
 
@@ -945,6 +983,9 @@ S_vector S_vector::RotateByMatrix(const S_matrix &m) const
 S_vector S_vector::RotateByNormMatrix(const S_matrix &m) const
 {
     S_vector rtn;
+#ifdef __APPLE__
+    rtn = RotateByMatrix(m);
+#else
     __asm {
         mov eax, this
         mov edx, m
@@ -977,6 +1018,7 @@ S_vector S_vector::RotateByNormMatrix(const S_matrix &m) const
         faddp st(1), st
         fstp dword ptr [esi + 0x8]
     }
+#endif
     float sq = m.m[0][0] * m.m[0][0] + m.m[1][0] * m.m[1][0] + m.m[2][0] * m.m[2][0];
     if (fabs(sq - 1.0f) > MRG_ZERO)
         rtn.x /= (float)sqrt(sq);

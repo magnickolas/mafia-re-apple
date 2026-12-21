@@ -349,7 +349,7 @@ I3D_emitor::I3D_emitor() : elements(0x20)
 // FUNCTION: LS3DF11 0x1003c210
 I3D_emitor::~I3D_emitor()
 {
-    I3D_part_element **p = &elements[0];
+    I3D_part_element **p = elements.begin();
     for (int i = elements.size(); i--; p++)
         (*p)->emitor = NULL;
     if (mesh)
@@ -373,7 +373,7 @@ void I3D_emitor::SetMesh(I3D_mesh_object *const m)
 // values.
 // FUNCTION: LS3DF 0x1003dff0
 // FUNCTION: LS3DF11 0x1003c2e0
-LS3D_RESULT I3D_emitor::SetParam(PARTICLE_PARAM param, uint value)
+LS3D_RESULT I3D_emitor::SetParam(PARTICLE_PARAM param, ptr_uint value)
 {
     if (param >= PP_LAST) {
         dbgPrintf("!! Invalid index:%u  I3D_emitor::SetParam()", param);
@@ -528,7 +528,7 @@ static uint I3DByteAsInt(const uchar &b)
 // SetParam's order; PP_UNUSED_27 gives PP_BILLBOARD's.
 // FUNCTION: LS3DF 0x1003e660
 // FUNCTION: LS3DF11 0x1003c950
-uint I3D_emitor::GetParam(PARTICLE_PARAM param)
+ptr_uint I3D_emitor::GetParam(PARTICLE_PARAM param)
 {
     if (param >= PP_LAST) {
         dbgPrintf("!! Invalid index:%u  I3D_emitor::GetParam()", param);
@@ -595,9 +595,9 @@ uint I3D_emitor::GetParam(PARTICLE_PARAM param)
     case PP_AXIS_MODE:
         return p_axis_mode;
     case PP_COLOR:
-        return (uint)&p_color;
+        return (ptr_uint)&p_color;
     case PP_COLOR_END:
-        return (uint)&p_color_end;
+        return (ptr_uint)&p_color_end;
     case PP_OMNI_SECTOR:
         return p_omni_sector;
     case PP_FLAGS:
@@ -840,7 +840,7 @@ LS3D_RESULT I3D_emitor::Duplicate(I3D_frame *const frame)
 // FUNCTION: LS3DF11 0x1003dc00
 void I3D_emitor::KillElements()
 {
-    I3D_part_element **p = &elements[0];
+    I3D_part_element **p = elements.begin();
     for (int i = elements.size(); i--; p++) {
         (*p)->emitor = NULL;
         (*p)->LinkTo(NULL, 0);
@@ -854,7 +854,7 @@ void I3D_emitor::KillElements()
 // FUNCTION: LS3DF11 0x1003dc50
 void I3D_emitor::TickElements(int t)
 {
-    I3D_part_element **p = &elements[0];
+    I3D_part_element **p = elements.begin();
     int i = elements.size();
     while (i--) {
         I3D_part_element *e = *p;
@@ -872,7 +872,7 @@ void I3D_emitor::TickElements(int t)
 // FUNCTION: LS3DF11 0x1003dca0
 void I3D_emitor::SetOnElements(bool on)
 {
-    I3D_part_element **p = &elements[0];
+    I3D_part_element **p = elements.begin();
     for (int i = elements.size(); i--; p++)
         (*p)->SetOn(on);
 }

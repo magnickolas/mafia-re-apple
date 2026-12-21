@@ -116,7 +116,7 @@ bool g_collision::SphereInDynamics(tCSphereParam &p)
             tDynamicPolicko *cell = dyn_grid->cells[x + z * dyn_grid->width];
             if (!cell)
                 continue;
-            for (tDynamicCollObject **it = cell->objects.begin(); it < cell->objects.end(); it++)
+            for (tDynamicCollObject **it = VectorData(cell->objects); it < VectorEnd(cell->objects); it++)
             {
                 bool owner = false;
                 for (uint i = num_next_coll_owners; i--;)
@@ -1395,7 +1395,7 @@ bool g_collision::SphereInTreeLevel(tCollTreeLevel *cell, tCSphereParam &p)
 // cells under the move's bounds whose volumes reach above its lowest point. The collision hit, NULL for none; where
 // it hit into pos, the surface's normal into normal, the square of the distance moved into lastSphereDistance.
 // FUNCTION: GAME 0x5d39a0
-int g_collision::_TestSphereB(const S_vector &from, const S_vector &dir, float radius, S_vector *pos,
+ptr_int g_collision::_TestSphereB(const S_vector &from, const S_vector &dir, float radius, S_vector *pos,
     S_vector *normal, uint flags, uint flags2)
 {
     if (!level)
@@ -1497,9 +1497,9 @@ int g_collision::_TestSphereB(const S_vector &from, const S_vector &dir, float r
     if (pos)
         *pos = p.pos;
     if (!normal)
-        return (int)p.hit;
+        return (ptr_int)p.hit;
     *normal = -p.normal;
-    return (int)p.hit;
+    return (ptr_int)p.hit;
 }
 
 // A sphere slid along what it hits (PC only, the name is ours; TestSphereSlide's, for C_dyn_object::AI): from a
@@ -1512,12 +1512,12 @@ int g_collision::_TestSphereB(const S_vector &from, const S_vector &dir, float r
 // and the plane's constructor use up the inline budget as in the original: the later constructors and the final sum
 // stay out of line. hp.Dot(cp.normal) gives the loop's dot products the original's term order.
 // FUNCTION: GAME 0x5d4570
-int g_collision::_TestSphereSlide(const S_vector &from, const S_vector &dir, float radius, S_vector *pos,
+ptr_int g_collision::_TestSphereSlide(const S_vector &from, const S_vector &dir, float radius, S_vector *pos,
     S_vector *normal, uint flags, uint flags2)
 {
     S_vector n, hp, dst, f, d;
     int i = 10;   // i and ret are set before the vectors: the start's schedule and its one zero register
-    int ret = 0;
+    ptr_int ret = 0;
     n = S_vector(0.0f, 1.0f, 0.0f);
     f = from + S_vector(0.0f, .01f, 0.0f);
     d = dir - S_vector(0.0f, .02f, 0.0f);
@@ -1525,7 +1525,7 @@ int g_collision::_TestSphereSlide(const S_vector &from, const S_vector &dir, flo
     do
     {
         i--;
-        int hit = _TestSphereB(f, d, radius, &hp, &n, flags, flags2);
+        ptr_int hit = _TestSphereB(f, d, radius, &hp, &n, flags, flags2);
         if (!hit)
             break;
         ret = hit;
@@ -1573,11 +1573,11 @@ float g_collision::TestCurveCurve(const std::vector<gcol_CurveSphereStruct> *c0,
         return best;
     if (c1->size() < 2)
         return best;
-    const gcol_CurveSphereStruct *a1 = c0->begin();
+    const gcol_CurveSphereStruct *a1 = VectorData(*c0);
     const gcol_CurveSphereStruct *a = a1++;
-    const gcol_CurveSphereStruct *b1 = c1->begin();
+    const gcol_CurveSphereStruct *b1 = VectorData(*c1);
     const gcol_CurveSphereStruct *b = b1++;
-    while (a1 < c0->end() && b1 < c1->end())
+    while (a1 < VectorEnd(*c0) && b1 < VectorEnd(*c1))
     {
         float f0 = 1.0f / (a1->t - a->t);
         float f1 = 1.0f / (b1->t - b->t);
@@ -1752,7 +1752,7 @@ bool g_collision::SphereInVehicle(std::vector<tDynamicCollObject *> *colls, tCSp
 // into vehicle_hit_pos and pos and its normal, normalized and negated, into normal where they aren't NULL. PS2's adds a
 // flag of its own to flags2.
 // FUNCTION: GAME 0x5d5490
-int g_collision::TestSphereInVehicle(std::vector<tDynamicCollObject *> *colls, const S_vector &from,
+ptr_int g_collision::TestSphereInVehicle(std::vector<tDynamicCollObject *> *colls, const S_vector &from,
     const S_vector &dir, float radius, S_vector *pos, S_vector *normal, uint flags, uint flags2)
 {
     tCSphereParam p;
@@ -1777,7 +1777,7 @@ int g_collision::TestSphereInVehicle(std::vector<tDynamicCollObject *> *colls, c
         *pos = p.pos;
     if (normal)
         *normal = -p.normal;
-    return (int)p.hit;
+    return (ptr_int)p.hit;
 }
 
 // The file's initializers by their compiler names, which reccmp pairs only by name: the original's

@@ -218,7 +218,7 @@ void I3D_scene::m_freeOwnedFrames()
 {
     delete ipol_set;
     ipol_set = NULL;
-    I3D_frame **p = &owned_frames[0];
+    I3D_frame **p = owned_frames.begin();
     for (int k = owned_frames.size(); k--; p++) {
         (*p)->m_pOwner = NULL;
         (*p)->Release();
@@ -251,7 +251,7 @@ LS3D_RESULT I3D_scene::Render()
 // The primary sector's frames, then the other sectors' the flags ask for
 // FUNCTION: LS3DF 0x10049180
 // FUNCTION: LS3DF11 0x100470e0
-LS3D_RESULT I3D_scene::EnumFrames(I3D_ENUMPROC *proc, uint user, uint flags, const char *mask) const
+LS3D_RESULT I3D_scene::EnumFrames(I3D_ENUMPROC *proc, ptr_uint user, uint flags, const char *mask) const
 {
     LS3D_RESULT ret = primary_sector->EnumFrames(proc, user, flags, mask);
     if (ret < 0)
@@ -309,7 +309,7 @@ void I3D_scene::AddFrame(I3D_frame *const frame)
     owned_frames.push_back(frame);
     if (frame->GetType() != FRAME_EMITOR)
         return;
-    I3D_frame **p = &tick_frames[0];
+    I3D_frame **p = tick_frames.begin();
     for (int i = tick_frames.size(); i--; p++) {
         if (*p == frame)
             return;
@@ -340,7 +340,7 @@ LS3D_RESULT I3D_scene::DeleteFrame(I3D_frame *const frame)
 void I3D_scene::SetGlobalColor(const S_vector &color)
 {
     int i = primary_sector->lights.size();
-    I3D_light **lights = &primary_sector->lights[0];
+    I3D_light **lights = primary_sector->lights.begin();
     while (i--)
         lights[i]->SetDiffuse(color);
 }
@@ -358,7 +358,7 @@ float I3D_scene::GetLightness(const S_vector &pos, I3D_sector *sector, uint flag
     }
     float ambient = 0.0f;
     float lightness = 0.0f;
-    I3D_light **lights = &sector->lights[0];
+    I3D_light **lights = sector->lights.begin();
     for (int i = sector->lights.size(); i--; ) {
         I3D_light *lt = lights[i];
         if (!lt->IsOn())
@@ -624,7 +624,7 @@ void I3D_scene::Close()
     m_pD3DDevice8->ResourceManagerDiscardBytes(0);
     cVBMan.m_FreeAllUnusedVBuffers(NULL);
     cIBMan.m_FreeAllUnusedIBuffers();
-    I3D_shadow **s = &shadows[0];
+    I3D_shadow **s = shadows.begin();
     for (int l = shadows.size(); l--; s++)
         (*s)->scene = NULL;
     shadows.reset();
@@ -689,7 +689,7 @@ void I3D_scene::MakeReadySectors()
     struct EnumHelp {
         // FUNCTION: LS3DF 0x1004a8c0
         // FUNCTION: LS3DF11 0x10048820
-        static I3DENUMRET __stdcall I3D_EnumProc(I3D_frame *frm, uint context)
+        static I3DENUMRET __stdcall I3D_EnumProc(I3D_frame *frm, ptr_uint context)
         {
             ((I3D_sector *)frm)->MakeReady();
             return I3DENUMRET_OK;
@@ -772,6 +772,19 @@ void I3D_scene::SetWorldMatrix(const S_matrix *world)
 void I3D_scene::TransformVertsNonClipped(const S_vector *src, uint src_stride, uint num, S_vector4 *dst,
     uint dst_stride) const
 {
+#ifdef __APPLE__
+    const S_matrix &m = m_world_view_proj_screen;
+    for (uint i = 0; i < num; ++i) {
+        float w = 1.0f / (src->x*m._14 + m._44 + src->y*m._24 + src->z*m._34);
+        S_vector v = (*src * m) * w;
+        dst->x = v.x + viewport_center[0];
+        dst->y = v.y + viewport_center[1];
+        dst->z = v.z;
+        dst->w = w;
+        src = (const S_vector *)((const uchar *)src + src_stride);
+        dst = (S_vector4 *)((uchar *)dst + dst_stride);
+    }
+#else
     __asm {
         push ecx
         mov edi, this
@@ -843,6 +856,7 @@ void I3D_scene::TransformVertsNonClipped(const S_vector *src, uint src_stride, u
         pop eax
         pop ecx
     }
+#endif
 }
 
 // Gives the listener the sound environment of the sector, blended from the previous sector's, as EAX 3.0 listener
@@ -1104,7 +1118,7 @@ I3D_interpolator *const *I3D_scene::GetInterpolators() const
 {
     if (!ipol_set)
         return NULL;
-    return &ipol_set->interpolators[0];
+    return ipol_set->interpolators.begin();
 }
 
 inline float I3D_scene::GetWSRangeX() const
@@ -1218,7 +1232,7 @@ uint I3D_scene::WeatherSystemGetDummyCnt()
 // FUNCTION: LS3DF11 0x10049c30
 DUMMY_STRUCT *I3D_scene::WeatherSystemGetDumies()
 {
-    return &ws_dummies[0];
+    return ws_dummies.begin();
 }
 
 // Both particle colors with each channel doubled and clamped, the alpha kept, for a color op that can't modulate by 2
@@ -1352,7 +1366,7 @@ void I3D_scene::SetWeatherSystemParam(WS_PARAM param, uint value)
     case 2: {
         int i = ws_elements.size();
         if (i) {
-            WE_STRUCT *e = &ws_elements[0];
+            WE_STRUCT *e = ws_elements.begin();
             for (; i--; e++) {
                 S_matrix m = RotateZMatrix(e->angle);
                 e->v[1] = S_vector(-ws_speed, 0.0f, 0.0f) * m;
@@ -1611,7 +1625,7 @@ void I3D_scene::m_UpdateWeatherSystem()
                 WSNearSectorList.push_back(sct);
         }
     }
-    WE_STRUCT *e = &ws_elements[0];
+    WE_STRUCT *e = ws_elements.begin();
     uint count = ws_count;
     for (uint i = count; i--; e++) {
         S_vector pos = e->pos + ws_wind * (float)time * density;
@@ -1638,12 +1652,12 @@ void I3D_scene::m_UpdateWeatherSystem()
         // A hidden particle's min_y above any position: it starts again at a random place next frame
         int num_near = WSNearSectorList.size();
         if (num_near > 0) {
-            I3D_sector *sct = GetSector(pos, &WSNearSectorList[0], WSNearSectorList.size());
+            I3D_sector *sct = GetSector(pos, WSNearSectorList.begin(), WSNearSectorList.size());
             if (sct != primary_sector) {
                 e->min_y = 1e6f;
                 continue;
             }
-            I3D_sector *sct2 = GetSector(pos2, &WSNearSectorList[0], WSNearSectorList.size());
+            I3D_sector *sct2 = GetSector(pos2, WSNearSectorList.begin(), WSNearSectorList.size());
             if (sct2 != primary_sector) {
                 e->min_y = 1e6f;
                 continue;

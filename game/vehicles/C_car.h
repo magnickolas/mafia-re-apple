@@ -352,6 +352,10 @@ struct S_CARINIT_CAR
 
 // STCars's size on the PC, the bytes SaveData compresses (the name is ours)
 #define CAR_SAVE_SIZE 0x111d
+#ifdef __APPLE__
+static_assert(sizeof(STCars) == CAR_SAVE_SIZE, "cars.bin and car saves share the original packed layout");
+static_assert(sizeof(S_TSRFC_CURVE) == 0x24);
+#endif
 
 // A part that fell off the car while a cutscene records it (the names are ours): the C_DropOut it became and its place
 // in the car (S_car_record::part's), which RecordKey takes the last of

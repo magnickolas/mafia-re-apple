@@ -154,7 +154,7 @@ private:
     virtual LS3D_RESULT __stdcall Duplicate(I3D_frame *const frame) { return I3D_OK; }
     virtual LS3D_RESULT __stdcall LinkTo(I3D_frame *frame, uint flags) { return I3DERR_UNSUPPORTED; }
 public:
-    virtual LS3D_RESULT __stdcall EnumFrames(I3D_ENUMPROC *proc, uint user, uint flags, const char *mask) const;
+    virtual LS3D_RESULT __stdcall EnumFrames(I3D_ENUMPROC *proc, ptr_uint user, uint flags, const char *mask) const;
 
 public:
     // PS2 names

@@ -257,7 +257,7 @@ LS3D_RESULT I3D_driver::Init(uint flags)
 LS3D_RESULT I3D_driver::Close()
 {
     closeRender();
-    I3D_material **p = &IconMaterialList[0];
+    I3D_material **p = IconMaterialList.begin();
     for (int i = IconMaterialList.size(); i--; p++) {
         if (*p) {
             (*p)->Release();
@@ -452,12 +452,19 @@ void I3D_driver::m_DrawFilledTrianglesSW(int *verts, I3D_triface *faces, uint nu
         int x1 = v1[0], y1 = v1[1];
         const int *v2 = &verts[faces->vi[2] * 2];
         int x2 = v2[0], y2 = v2[1];
+#ifdef __APPLE__
+        for (auto &row : poly) {
+            row[0] = 255;
+            row[1] = 0;
+        }
+#else
         __asm {
             lea edi, poly
             mov ecx, 0x80
             mov eax, 0x00ff00ff
             rep stosd
         }
+#endif
         int y_min = y0, y_max = y0;
         if (y1 < y_min)
             y_min = y1;
@@ -470,6 +477,13 @@ void I3D_driver::m_DrawFilledTrianglesSW(int *verts, I3D_triface *faces, uint nu
         ScanEdge(x0, y0, x1, y1);
         ScanEdge(x1, y1, x2, y2);
         ScanEdge(x2, y2, x0, y0);
+#ifdef __APPLE__
+        for (int y = y_min; y < y_max; ++y) {
+            ushort *row = (ushort *)((uchar *)dst + y * pitch);
+            for (int x = poly[y][0]; x < poly[y][1]; ++x)
+                row[x] = 0xf000;
+        }
+#else
         __asm {
             lea esi, poly
             mov eax, y_min
@@ -509,6 +523,7 @@ void I3D_driver::m_DrawFilledTrianglesSW(int *verts, I3D_triface *faces, uint nu
             jnz row
         done:
         }
+#endif
     }
 }
 
@@ -523,12 +538,19 @@ void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, ui
         int x1 = v1[0], y1 = v1[1];
         const int *v2 = &verts[faces->vi[2] * 2];
         int x2 = v2[0], y2 = v2[1];
+#ifdef __APPLE__
+        for (auto &row : poly) {
+            row[0] = 255;
+            row[1] = 0;
+        }
+#else
         __asm {
             lea edi, poly
             mov ecx, 0x80
             mov eax, 0x00ff00ff
             rep stosd
         }
+#endif
         int y_min = y0, y_max = y0;
         if (y1 < y_min)
             y_min = y1;
@@ -541,6 +563,11 @@ void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, ui
         ScanEdge(x0, y0, x1, y1);
         ScanEdge(x1, y1, x2, y2);
         ScanEdge(x2, y2, x0, y0);
+#ifdef __APPLE__
+        for (int y = y_min; y < y_max; ++y)
+            for (int x = poly[y][0]; x < poly[y][1]; ++x)
+                pABuffer[y*256 + x] = 255;
+#else
         __asm {
             lea esi, poly
             mov eax, y_min
@@ -573,6 +600,7 @@ void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, ui
             jnz row
         done:
         }
+#endif
     }
 }
 
@@ -590,6 +618,9 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, 
         // Twice the texture's size, less one: the last pixel's coordinate
         ushort sx = texture->m_Width, sy = texture->m_Height;
         sy = sy * 2 - 1;
+#ifdef __APPLE__
+        memset(pABuffer, 0, (sy + 1) * 256);
+#else
         __asm {
             mov edi, pABuffer
             xor ecx, ecx
@@ -599,9 +630,16 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, 
             xor eax, eax
             rep stosd
         }
+#endif
         sx = sx * 2 - 1;
         float scale_x = sx / (box.max.x - box.min.x);
         float scale_y = sy / (box.max.y - box.min.y);
+#ifdef __APPLE__
+        for (uint i = 0; i < num_verts; ++i) {
+            point_list[2*i] = FloatToInt((verts[i].x - box.min.x) * scale_x);
+            point_list[2*i+1] = FloatToInt((verts[i].y - box.min.y) * scale_y);
+        }
+#else
         __asm {
             mov ecx, num_verts
             mov edi, dword ptr point_list
@@ -628,11 +666,32 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, 
             fcompp
             fcompp
         }
-        m_DrawFilledTrianglesSW_BYTE(&point_list[0], faces, num_faces);
+#endif
+        m_DrawFilledTrianglesSW_BYTE(point_list.begin(), faces, num_faces);
         uchar *dst = (uchar *)texture->Lock(NULL, pitch, 0);
         int side = texture->m_Width;
         // Each texel sums 2 x 2 bytes of the 256 x 256 buffer: after a row of side texels (2 * side bytes), on to the
         // next two rows
+#ifdef __APPLE__
+        // Low-pass the 2x silhouette before decimation. A separable binomial
+        // kernel keeps subpixel motion from toggling a whole shadow texel.
+        // Leave the border transparent for clamped UVs outside the footprint.
+        auto filter = [](const uchar *p, int step) {
+            return p[0] + p[5*step] + 5 * (p[step] + p[4*step]) + 10 * (p[2*step] + p[3*step]);
+        };
+        uchar horizontal[256 * 128];
+        for (int y = 0; y < 2 * side; ++y)
+            for (int x = 1; x < side - 1; ++x)
+                horizontal[y * 128 + x] = (filter(pABuffer + y * 256 + 2*x - 2, 1) + 16) >> 5;
+        memset(dst, 0, side * sizeof(ushort));
+        memset(dst + (side - 1) * pitch, 0, side * sizeof(ushort));
+        for (int y = 1; y < side - 1; ++y) {
+            ushort *row = (ushort *)(dst + y * pitch);
+            row[0] = row[side-1] = 0;
+            for (int x = 1; x < side - 1; ++x)
+                row[x] = (filter(horizontal + (2*y - 2) * 128 + x, 128) >> 9) << 12;
+        }
+#else
         int skip = 0x200 - (side << 1);
         __asm {
             mov edi, dst
@@ -664,10 +723,17 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, 
             dec ecx
             jnz row
         }
+#endif
     } else {
         texture->Fill(NULL, 0, 0);
         float scale_x = (texture->m_Width - 1) / (box.max.x - box.min.x);
         float scale_y = (texture->m_Height - 1) / (box.max.y - box.min.y);
+#ifdef __APPLE__
+        for (uint i = 0; i < num_verts; ++i) {
+            point_list[2*i] = FloatToInt((verts[i].x - box.min.x) * scale_x);
+            point_list[2*i+1] = FloatToInt((verts[i].y - box.min.y) * scale_y);
+        }
+#else
         __asm {
             mov ecx, num_verts
             mov edi, dword ptr point_list
@@ -694,8 +760,9 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, 
             fcompp
             fcompp
         }
+#endif
         ushort *dst = (ushort *)texture->Lock(NULL, pitch, 0);
-        m_DrawFilledTrianglesSW(&point_list[0], faces, num_faces, dst, pitch);
+        m_DrawFilledTrianglesSW(point_list.begin(), faces, num_faces, dst, pitch);
     }
     texture->Unlock();
     texture->AddDirtyRect(NULL);
@@ -741,6 +808,12 @@ void I3D_driver::DrawLink(const I3D_bbox &bbox, const S_matrix &matrix)
 // FUNCTION: LS3DF11 0x10016120
 I3D_material *I3D_driver::m_GetSysIconFromRes(int res_id)
 {
+#ifdef __APPLE__
+    if (res_id != IDB_FONT)
+        return NULL;
+    #include "font_data.h"
+    const void *data = font_data;
+#else
     HMODULE module = GetModuleHandleA("LS3DF.dll");
     HGLOBAL res = LoadResource(module, FindResourceA(module, (LPCSTR)res_id, RT_BITMAP));
     if (!res) {
@@ -748,9 +821,12 @@ I3D_material *I3D_driver::m_GetSysIconFromRes(int res_id)
         return NULL;
     }
     void *data = LockResource(res);
+#endif
     I3D_material *mat = CreateMaterial();
     if (!mat) {
+#ifndef __APPLE__
         FreeResource(res);
+#endif
         return NULL;
     }
     ITexture *texture = pGlobalIGraph->CreateITexture();
@@ -758,7 +834,9 @@ I3D_material *I3D_driver::m_GetSysIconFromRes(int res_id)
     mat->SetTexture(texture);
     texture->Release();
     mat->flags |= MATF_TXT_ALPHA;
+#ifndef __APPLE__
     FreeResource(res);
+#endif
     return mat;
 }
 
@@ -886,7 +964,7 @@ void I3D_driver::DrawLines(const S_vector *verts, uint num_verts, const ushort *
     SetVertexFormat(VF_LVERTEX);
     LVertList.reserve(num_verts);
     LVertList.used_size = num_verts;
-    LVERTEX *lv = &LVertList[0];
+    LVERTEX *lv = LVertList.begin();
     for (uint i = 0; i < num_verts; i++) {
         const S_vector *v = (const S_vector *)((const uchar *)verts + i * vstride);
         lv->x = v->x;
@@ -896,7 +974,7 @@ void I3D_driver::DrawLines(const S_vector *verts, uint num_verts, const ushort *
         lv++;
     }
     m_pD3DDevice8->DrawIndexedPrimitiveUP(D3DPT_LINELIST, 0, num_verts, num_indx / 2, indx, D3DFMT_INDEX16,
-        &LVertList[0], sizeof(LVERTEX));
+        LVertList.begin(), sizeof(LVERTEX));
 }
 
 // The textured loops walk a pointer to the coordinates and one to the texture coordinates. Each branch of the texture
@@ -939,7 +1017,7 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, uint num_verts, const u
         LVertList.reserve(num_verts);
         LVertList.used_size = num_verts;
         if (tx) {
-            LVERTEX *lv = &LVertList[0];
+            LVERTEX *lv = LVertList.begin();
             const S_vector *v = (const S_vector *)verts;
             const I3D_text_coor *t = tx;
             for (uint i = 0; i < num_verts; i++) {
@@ -954,7 +1032,7 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, uint num_verts, const u
                 t = (const I3D_text_coor *)((const uchar *)t + vstride);
             }
         } else {
-            LVERTEX *lv = &LVertList[0];
+            LVERTEX *lv = LVertList.begin();
             for (uint i = 0; i < num_verts; i++) {
                 const S_vector *v = (const S_vector *)((const uchar *)verts + i * vstride);
                 lv->x = v->x;
@@ -967,12 +1045,12 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, uint num_verts, const u
         }
         SetVertexFormat(VF_LVERTEX);
         m_pD3DDevice8->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, num_verts, num_indx / 3, indx, D3DFMT_INDEX16,
-            &LVertList[0], sizeof(LVERTEX));
+            LVertList.begin(), sizeof(LVERTEX));
     } else {
         TLVertList.reserve(num_verts);
         TLVertList.used_size = num_verts;
         if (tx) {
-            TLVERTEX *tlv = &TLVertList[0];
+            TLVERTEX *tlv = TLVertList.begin();
             const float *v = (const float *)verts;
             const I3D_text_coor *t = tx;
             for (uint i = 0; i < num_verts; i++) {
@@ -989,7 +1067,7 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, uint num_verts, const u
                 t = (const I3D_text_coor *)((const uchar *)t + vstride);
             }
         } else {
-            TLVERTEX *tlv = &TLVertList[0];
+            TLVERTEX *tlv = TLVertList.begin();
             for (uint i = 0; i < num_verts; i++) {
                 const float *v = (const float *)((const uchar *)verts + i * vstride);
                 tlv->x = v[0];
@@ -1004,7 +1082,7 @@ LS3D_RESULT I3D_driver::DrawTriangles(const void *verts, uint num_verts, const u
         }
         SetVertexFormat(VF_TLVERTEX);
         m_pD3DDevice8->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, num_verts, num_indx / 3, indx, D3DFMT_INDEX16,
-            &TLVertList[0], sizeof(TLVERTEX));
+            TLVertList.begin(), sizeof(TLVERTEX));
     }
     if (no_cull || flags & I3DDRAW_CULL_CW)
         setNewCullState(D3DCULL_CCW);
@@ -1034,7 +1112,7 @@ void I3D_driver::DrawCircle2D(const S_vector2 &pos, float radius, const S_vector
     num_segments++;
     TLVertList.reserve(num_segments);
     TLVertList.used_size = num_segments;
-    TLVERTEX *v = &TLVertList[0];
+    TLVERTEX *v = TLVertList.begin();
     S_vector dir(0.0f, -radius, 0.0f);
     for (int i = num_segments; i--; v++) {
         v->x = dir.x + pos.x;
@@ -1048,7 +1126,7 @@ void I3D_driver::DrawCircle2D(const S_vector2 &pos, float radius, const S_vector
     TLVertList[--num_segments] = TLVertList[0];
     m_pD3DDevice8->SetTexture(0, NULL);
     SetVertexFormat(VF_TLVERTEX);
-    m_pD3DDevice8->DrawPrimitiveUP(D3DPT_LINESTRIP, num_segments, &TLVertList[0], sizeof(TLVERTEX));
+    m_pD3DDevice8->DrawPrimitiveUP(D3DPT_LINESTRIP, num_segments, TLVertList.begin(), sizeof(TLVERTEX));
 }
 
 // The size goes into two locals, the width for the x coordinates and the height for the y ones (the original stores
@@ -1090,7 +1168,7 @@ void I3D_driver::DrawText(const S_vector &pos, const char *text, uchar alpha, fl
     int len = strlen(text);
     LVertList.reserve(len * 6);
     LVertList.used_size = len * 6;
-    LVERTEX *v = &LVertList[0];
+    LVERTEX *v = LVertList.begin();
     for (int i = 0; i < len; i++) {
         uchar ch = text[i];
         float u = ch % 16 * du;
@@ -1124,7 +1202,7 @@ void I3D_driver::DrawText(const S_vector &pos, const char *text, uchar alpha, fl
         v += 6;
     }
     m_pD3DDevice8->SetRenderState(D3DRS_FILLMODE, D3DFILL_SOLID);
-    m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLELIST, len * 2, &LVertList[0], sizeof(LVERTEX));
+    m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLELIST, len * 2, LVertList.begin(), sizeof(LVERTEX));
     if (renderState[RS_WIREFRAME])
         m_pD3DDevice8->SetRenderState(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
 }
@@ -1164,7 +1242,7 @@ void I3D_driver::DrawText2D(int x, int y, const char *text, uchar alpha, float s
     int len = strlen(text);
     TLVertList.reserve(len * 6);
     TLVertList.used_size = len * 6;
-    TLVERTEX *v = &TLVertList[0];
+    TLVERTEX *v = TLVertList.begin();
     for (int i = 0; i < len; i++) {
         uchar ch = text[i];
         float u = ch % 16 * du;
@@ -1209,7 +1287,7 @@ void I3D_driver::DrawText2D(int x, int y, const char *text, uchar alpha, float s
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
     m_pD3DDevice8->SetRenderState(D3DRS_FILLMODE, D3DFILL_SOLID);
     m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
-    m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLELIST, len * 2, &TLVertList[0], sizeof(TLVERTEX));
+    m_pD3DDevice8->DrawPrimitiveUP(D3DPT_TRIANGLELIST, len * 2, TLVertList.begin(), sizeof(TLVERTEX));
     if (!renderState[RS_LINEARFILTER]) {
         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_POINT);
         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MAGFILTER, D3DTEXF_POINT);
@@ -1747,12 +1825,12 @@ void I3D_driver::OFFD_RebuildBranchOfFFTree_(I3D_frame **branch, int first, int 
 
 // FUNCTION: LS3DF 0x10019fd0
 // FUNCTION: LS3DF11 0x10019af0
-LS3D_RESULT I3D_driver::EnumFFTree(I3D_ENUMPROC *proc, uint context) const
+LS3D_RESULT I3D_driver::EnumFFTree(I3D_ENUMPROC *proc, ptr_uint context) const
 {
     struct _hlp {
         // FUNCTION: LS3DF 0x1001a050
         // FUNCTION: LS3DF11 0x10019b70
-        I3DENUMRET enumSubtree(I3D_ENUMPROC *proc, uint context, I3D_frame *frm)
+        I3DENUMRET enumSubtree(I3D_ENUMPROC *proc, ptr_uint context, I3D_frame *frm)
         {
             I3DENUMRET er;
             if (frm->m_pFFLeft) {

@@ -1832,6 +1832,15 @@ public:
     // 0x570 (car 0x5e0), the gears' ratios, indexed by gear, the first a copy of the second (SetGear divides the new
     // gear's by the current one's; InitCar fills them)
     float gear_ratios[11];
+    float GearRatio(int index) const
+    {
+#ifdef __APPLE__
+        // Reverse was indexed as gear_ratios[-1] in the original executable.
+        if (index == -1)
+            return reverse_gear_ratio;
+#endif
+        return gear_ratios[index];
+    }
     float speed;                        // 0x59c (car 0x60c), in m/s: velocity's magnitude (SetVelocity)
     float prev_speed;                    // 0x5a0
     float roll_speed;                    // 0x5a4

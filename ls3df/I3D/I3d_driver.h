@@ -1,5 +1,7 @@
 #pragma once
 
+class I3D_landscape;
+
 #include "I3D/I3d_common.h"
 #include "I3D/anim/I3d_pose.h"
 class I3D_mesh_level; class I3D_mesh_object; class I3D_face_group; class I3D_material; class I3D_anim_material;
@@ -126,7 +128,7 @@ public:
     virtual LS3D_RESULT __stdcall EnumVisualTypes(I3D_ENUMVISUALPROC *const proc, bool all) const;
     virtual I3D_frame *__stdcall FindFrameFast(I3D_scene *const scene, const char *name) const;
     virtual void __stdcall OptimalizeFastFindData();
-    virtual LS3D_RESULT __stdcall EnumFFTree(I3D_ENUMPROC *proc, uint context) const;
+    virtual LS3D_RESULT __stdcall EnumFFTree(I3D_ENUMPROC *proc, ptr_uint context) const;
     virtual void __stdcall DeleteFromSceneTickList(I3D_frame *frame);
     virtual void __stdcall DeleteFromAllShadows(I3D_frame *frame);
     virtual void __stdcall DeleteFromAllTargets(I3D_frame *frame);

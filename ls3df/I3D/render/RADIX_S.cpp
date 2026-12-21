@@ -42,6 +42,15 @@ uint GlobalStorageSize = 0;
 // MakeCountIndicies: 3.76 has no copy of either)
 static void MakeCountsOfBytes(const sort_entry_32 *se, int num)
 {
+#ifdef __APPLE__
+    for (int i = 0; i < num; ++i) {
+        uint k = se[i].sort_value;
+        ++count0[k & 255];
+        ++count1[(k >> 8) & 255];
+        ++count2[(k >> 16) & 255];
+        ++count3[k >> 24];
+    }
+#else
     __asm {
         push ecx
         mov esi, se
@@ -65,11 +74,20 @@ static void MakeCountsOfBytes(const sort_entry_32 *se, int num)
         jns l
         pop ecx
     }
+#endif
 }
 
 // Makes each value's first index from a byte's counts, clearing the counts
 static void MakeCountIndicies(uint *indx, uint *count)
 {
+#ifdef __APPLE__
+    uint offset = 0;
+    for (int i = 0; i < 256; ++i) {
+        indx[i] = offset;
+        offset += count[i];
+        count[i] = 0;
+    }
+#else
     __asm {
         mov eax, indx
         mov edx, count
@@ -83,11 +101,16 @@ static void MakeCountIndicies(uint *indx, uint *count)
         inc bl
         jne l
     }
+#endif
 }
 
 // The passes: src sorted into dst by one byte of the keys, at each value's next index
 void sort_0_b(sort_entry_32 *dst, sort_entry_32 *src, uint *indx, uint num)
 {
+#ifdef __APPLE__
+    for (uint i = 0; i < num; ++i)
+        dst[indx[(src[i].sort_value >> 0) & 255]++] = src[i];
+#else
     __asm {
         push ecx
         mov edi, dst
@@ -110,10 +133,15 @@ void sort_0_b(sort_entry_32 *dst, sort_entry_32 *src, uint *indx, uint num)
         pop ebp
         pop ecx
     }
+#endif
 }
 
 void sort_1_b(sort_entry_32 *dst, sort_entry_32 *src, uint *indx, uint num)
 {
+#ifdef __APPLE__
+    for (uint i = 0; i < num; ++i)
+        dst[indx[(src[i].sort_value >> 8) & 255]++] = src[i];
+#else
     __asm {
         push ecx
         mov edi, dst
@@ -136,10 +164,15 @@ void sort_1_b(sort_entry_32 *dst, sort_entry_32 *src, uint *indx, uint num)
         pop ebp
         pop ecx
     }
+#endif
 }
 
 void sort_2_b(sort_entry_32 *dst, sort_entry_32 *src, uint *indx, uint num)
 {
+#ifdef __APPLE__
+    for (uint i = 0; i < num; ++i)
+        dst[indx[(src[i].sort_value >> 16) & 255]++] = src[i];
+#else
     __asm {
         push ecx
         mov edi, dst
@@ -162,10 +195,15 @@ void sort_2_b(sort_entry_32 *dst, sort_entry_32 *src, uint *indx, uint num)
         pop ebp
         pop ecx
     }
+#endif
 }
 
 void sort_3_b(sort_entry_32 *dst, sort_entry_32 *src, uint *indx, uint num)
 {
+#ifdef __APPLE__
+    for (uint i = 0; i < num; ++i)
+        dst[indx[(src[i].sort_value >> 24) & 255]++] = src[i];
+#else
     __asm {
         push ecx
         mov edi, dst
@@ -188,6 +226,7 @@ void sort_3_b(sort_entry_32 *dst, sort_entry_32 *src, uint *indx, uint num)
         pop ebp
         pop ecx
     }
+#endif
 }
 
 // A byte whose values are all one is skipped. The pointers are swapped through std::swap's references, which keeps VC6

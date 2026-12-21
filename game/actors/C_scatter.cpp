@@ -106,7 +106,7 @@ void C_scatter::GameInit()
             }
         }
     }
-    for (S_scatter_object *o = objects.begin(); o < objects.end(); o++)
+    for (S_scatter_object *o = VectorData(objects); o < VectorEnd(objects); o++)
     {
         float angle = rand() * (2.0f * PI / RAND_MAX);
         float dist = (float)sqrt(rand() / (float)RAND_MAX) * radius;
@@ -133,7 +133,7 @@ void C_scatter::GameInit()
 void C_scatter::GameDone()
 {
     C_actor::GameDone();
-    for (S_scatter_object *o = objects.begin(); o < objects.end(); o++)
+    for (S_scatter_object *o = VectorData(objects); o < VectorEnd(objects); o++)
     {
         gifCollision.DynErase(&o->coll);
         o->frame->Release();
@@ -170,7 +170,7 @@ void C_scatter::LineHit(tDynamicCollObject *obj, tCLineParam &p)
 void C_scatter::AI(uint time)
 {
     float dt = time * .001f;
-    for (S_scatter_object *o = objects.begin(); o < objects.end(); o++)
+    for (S_scatter_object *o = VectorData(objects); o < VectorEnd(objects); o++)
     {
         S_vector prev = o->dir;
         o->dir += (o->dir - o->last_dir) * .93f + o->force * dt * dt;

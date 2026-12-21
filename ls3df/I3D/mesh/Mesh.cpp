@@ -124,7 +124,7 @@ void CleanUpVertices(std::vector<S_vector> &verts, std::vector<I3D_triface> &fac
         return;
     *num_out_verts = num;
     S_vector *dst = *out_verts;
-    const S_vector *src = verts.begin();
+    const S_vector *src = VectorData(verts);
     uint k;
     for (k = num; k; k--)
         *dst++ = *src++;
@@ -134,7 +134,7 @@ void CleanUpVertices(std::vector<S_vector> &verts, std::vector<I3D_triface> &fac
         return;
     *num_out_faces = faces.size();
     ushort *face = *out_faces;
-    const I3D_triface *f = faces.begin();
+    const I3D_triface *f = VectorData(faces);
     for (k = faces.size(); k; k--, f++) {
         for (j = 3; j--;)
             *face++ = remap[(*f)[j]];
@@ -154,7 +154,7 @@ void CopyMesh(std::vector<S_vector> &verts, std::vector<I3D_triface> &faces, S_v
         return;
     *num_out_verts = nv;
     S_vector *dst = *out_verts;
-    const S_vector *src = verts.begin();
+    const S_vector *src = VectorData(verts);
     uint k;
     for (k = nv; k; k--)
         *dst++ = *src++;
@@ -165,7 +165,7 @@ void CopyMesh(std::vector<S_vector> &verts, std::vector<I3D_triface> &faces, S_v
     *num_out_faces = faces.size();
     ushort *face = *out_faces;
     uint nf = faces.size();
-    const I3D_triface *f = faces.begin();
+    const I3D_triface *f = VectorData(faces);
     for (k = nf; k; k--, f++) {
         for (int j = 3; j; j--)
             *face++ = (*f)[j - 1];

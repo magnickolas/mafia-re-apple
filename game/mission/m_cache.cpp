@@ -33,7 +33,7 @@ C_cache_base_block base_cache;
 
 struct C_cache_base_block::S_hlp
 {
-    static I3DENUMRET __stdcall cbDupl(I3D_frame *frm, uint user);
+    static I3DENUMRET __stdcall cbDupl(I3D_frame *frm, ptr_uint user);
 };
 
 // FUNCTION: GAME 0x401070
@@ -77,12 +77,12 @@ void C_cache_base_block::Close()
 void C_cache_base_block::PrepareScene()
 {
     I3D_frame *first = NULL;
-    act_mission->GetScene()->EnumFrames(S_hlp::cbDupl, (uint)&first, ENUMF_VISUAL, NULL);
+    act_mission->GetScene()->EnumFrames(S_hlp::cbDupl, (ptr_uint)&first, ENUMF_VISUAL, NULL);
 }
 
 // The first frame of a name goes into the primary sector, switched off, and the others under it
 // FUNCTION: GAME 0x401310
-I3DENUMRET __stdcall C_cache_base_block::S_hlp::cbDupl(I3D_frame *frm, uint user)
+I3DENUMRET __stdcall C_cache_base_block::S_hlp::cbDupl(I3D_frame *frm, ptr_uint user)
 {
     const char *name = frm->GetName();
     I3D_frame **first = (I3D_frame **)user;

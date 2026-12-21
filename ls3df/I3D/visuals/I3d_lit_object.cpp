@@ -176,7 +176,7 @@ void I3D_lit_object::UpdateLMFromRectInfos(int lod_index, int index)
         p += off.x * 4;
         if (ri->tex_sx == LM_SINGLE_COLOR_SIZE && ri->tex_sy == LM_SINGLE_COLOR_SIZE) {
             uint skip = pitch - ri->tex_sx * 4;
-            uint c = (uint)ri->data;
+            uint c = (uint)(ptr_uint)ri->data;
             uchar r = (uchar)(c >> 16);
             uchar g = (uchar)(c >> 8);
             uchar b = (uchar)c;
@@ -942,7 +942,7 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                             if (no_face)
                                 rect.data = (uchar *)0xff000000;
                             else
-                                rect.data = (uchar *)(0xff000000 | r0 << 16 | g0 << 8 | b0);
+                                rect.data = (uchar *)(ptr_uint)(0xff000000 | r0 << 16 | g0 << 8 | b0);
                         } else {
                             if (flags & I3D_LIGHT_BLUR) {
                                 // blurred, outside the faces too
@@ -992,9 +992,9 @@ LS3D_RESULT I3D_lit_object::Construct(I3D_scene *scene, S_vector &color, float r
                                             }
                                         }
                                         col /= weight;
-                                        data[(y * sx + x) * 3] = min(0xff, (uchar)col.x);
-                                        data[(y * sx + x) * 3 + 1] = min(0xff, (uchar)col.y);
-                                        data[(y * sx + x) * 3 + 2] = min(0xff, (uchar)col.z);
+                                        data[(y * sx + x) * 3] = min((uchar)0xff, (uchar)col.x);
+                                        data[(y * sx + x) * 3 + 1] = min((uchar)0xff, (uchar)col.y);
+                                        data[(y * sx + x) * 3 + 2] = min((uchar)0xff, (uchar)col.z);
                                     }
                                 }
                             }
@@ -1319,7 +1319,7 @@ LS3D_RESULT I3D_lit_object::Load(int handle)
                             ri->tex_sy = LM_SINGLE_COLOR_SIZE;
                             ri->sy = LM_SINGLE_COLOR_SIZE;
                             ri->area = LM_SINGLE_COLOR_SIZE * LM_SINGLE_COLOR_SIZE;
-                            if (dtaRead(handle, &ri->data, sizeof(ri->data)) != sizeof(ri->data)) {
+                            if (dtaRead(handle, &ri->data, sizeof(uint)) != sizeof(uint)) {
                                 dbgPrintf("!! error reading data   I3D_lit_object::Load()  this:0x%x %s  "
                                     "handle:0x%x", this, GetName(), handle);
                                 delete l;
@@ -1801,7 +1801,7 @@ void I3D_lit_object::m_AddFGroups()
             static C_list<uint> colors;
             colors.reserve(level->num_vertices);
             lods[cur_lod] = lit.lods[cur_lod];
-            if (LightingProcess((uchar *)&colors[0], sizeof(uint), level, (const uchar *)verts, sizeof(I3D_vertex),
+            if (LightingProcess((uchar *)colors.begin(), sizeof(uint), level, (const uchar *)verts, sizeof(I3D_vertex),
                     this, GetInvMatrix(), I3DLIGHTMODE_DYNAMIC_LM, moved, NULL)) {
                 if (m_HardwareCaps & HWCAPS_HWTL) {
                     LVERTEX2 *v = (LVERTEX2 *)lv;

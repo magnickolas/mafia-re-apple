@@ -98,7 +98,7 @@ void ai_police_action::Tick(uint time)
         if (member->GetActionManager().hasAction(AIACTION_KICKDRIVER, NULL, false))
             flags |= POLICEACT_F_KICKING;
         if (!member->GetAlive()) {
-            members.erase(&members[i]);
+            members.erase(members.begin() + i);
             if (member->GetKiller() == suspect && !member->GetCar())
                 AIManager.GetPolice().PlukovnikuRadsiHoSejmemNebudemSeSrat(suspect);
             if (members.empty()) {
@@ -1250,7 +1250,7 @@ void ai_police_nastenka::AkceDokoncenaPlukovniku(ai_police_action *action)
             if (actions[i].suspect)
                 act_mission->GetGame()->GetShvestky()->ZalozSpisATahniDoRiti_Haleluja(actions[i].suspect,
                     actions[i].suspect_car, actions[i].on_foot);
-            actions.erase(&actions[i]);
+            actions.erase(actions.begin() + i);
             return;
         }
     }
@@ -1286,7 +1286,7 @@ void ai_police_nastenka::ZinvalidujAktora(C_actor *actor)
         } else {
             for (int j = actions[i].members.size() - 1; j >= 0; j--) {
                 if (actor == actions[i].members[j]) {
-                    actions[i].members.erase(&actions[i].members[j]);
+                    actions[i].members.erase(actions[i].members.begin() + j);
                     if (actions[i].members.size())
                         return;
                     AIManager.GetPolice().AkceDokoncenaPlukovniku(&actions[i]);
@@ -1693,7 +1693,7 @@ void ai_animitem_manager::Clear()
         items[i].frame->SetOn(false);
         items[i].frame->Release();
         items[i].frame = NULL;
-        items.erase(&items[i]);
+        items.erase(items.begin() + i);
     }
     items.clear();
 }

@@ -756,7 +756,7 @@ void C_sound_table::SaveTables(const char *name)
     int num = sound_group.size();
     dtaWrite(h, &num, sizeof(num));
     if (num)
-        dtaWrite(h, sound_group.begin(), num * sizeof(S_sound_group));
+        dtaWrite(h, VectorData(sound_group), num * sizeof(S_sound_group));
     num = tables.size();
     dtaWrite(h, &num, sizeof(num));
     for (int i = 0; i < num; i++)

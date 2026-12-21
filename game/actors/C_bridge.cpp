@@ -263,7 +263,7 @@ void C_bridge::Update(uint time)
     S_matrix wm = frame->GetMatrix();
     S_matrix inv = wm;
     inv.Inverse(S_matrix(wm));
-    for (S_BridgeCol *c = colls.begin(); c < colls.end(); c++)
+    for (S_BridgeCol *c = VectorData(colls); c < VectorEnd(colls); c++)
     {
         switch (c->vol->flags & 0xff)
         {
@@ -280,7 +280,7 @@ void C_bridge::Update(uint time)
     wm = other_frame->GetMatrix();
     inv = wm;
     inv.Inverse(S_matrix(wm));
-    for (S_BridgeCol *oc = other_colls.begin(); oc < other_colls.end(); oc++)
+    for (S_BridgeCol *oc = VectorData(other_colls); oc < VectorEnd(other_colls); oc++)
     {
         switch (oc->vol->flags & 0xff)
         {

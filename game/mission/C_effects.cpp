@@ -76,19 +76,19 @@ void C_effects::Mission_Done()
         delete static_emitters[i];
     static_emitters.clear();
     C_Particle **particle;
-    for (particle = particle_pool.begin(); particle < particle_pool.end(); particle++)
+    for (particle = VectorData(particle_pool); particle < VectorEnd(particle_pool); particle++)
         delete *particle;
     particle_pool.clear();
     C_ParticleType **part;
-    for (part = particle_parts.begin(); part < particle_parts.end(); part++)
+    for (part = VectorData(particle_parts); part < VectorEnd(particle_parts); part++)
         delete *part;
     particle_parts.clear();
     S_particle_subpart **subpart;
-    for (subpart = particle_subparts.begin(); subpart < particle_subparts.end(); subpart++)
+    for (subpart = VectorData(particle_subparts); subpart < VectorEnd(particle_subparts); subpart++)
         delete *subpart;
     particle_subparts.clear();
     C_ParticleEmitter **emitter;
-    for (emitter = particle_emitters.begin(); emitter < particle_emitters.end(); emitter++)
+    for (emitter = VectorData(particle_emitters); emitter < VectorEnd(particle_emitters); emitter++)
         delete *emitter;
     particle_emitters.clear();
     started = false;
@@ -240,7 +240,7 @@ void C_effects::ClientTick(int time)
 // FUNCTION: GAME 0x44a190
 C_effects::S_particle_in_use *C_effects::FindGuid(int guid, int &index)
 {
-    S_particle_in_use *base = in_use.begin();
+    S_particle_in_use *base = VectorData(in_use);
     int lo = 0;
     int hi = in_use.size() - 1;
     int num = hi + 1;

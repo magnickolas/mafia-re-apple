@@ -1098,7 +1098,7 @@ bool C_recorder::RecLoadFull(const char *name)
     SetState(CUTSCENE_IDLE);
     SetState(CUTSCENE_PLAY);
     saved_placements = new std::vector<S_cutscene_placement>;
-    for (C_actor **p = actors.begin(); p < actors.end(); p++)
+    for (C_actor **p = VectorData(actors); p < VectorEnd(actors); p++)
     {
         switch ((*p)->GetType())
         {
@@ -1473,7 +1473,7 @@ const char *C_cutscene_anim_names::GetName(int id)
 }
 
 // FUNCTION: GAME 0x59b800
-int C_cutscene_anim_names::GetValue(int id)
+ptr_int C_cutscene_anim_names::GetValue(int id)
 {
     for (int i = 0; i < num_items; i++)
     {
@@ -1485,7 +1485,7 @@ int C_cutscene_anim_names::GetValue(int id)
 
 // Every item of the id
 // FUNCTION: GAME 0x59b840
-void C_cutscene_anim_names::SetValue(int id, int value)
+void C_cutscene_anim_names::SetValue(int id, ptr_int value)
 {
     for (int i = 0; i < num_items; i++)
     {
@@ -1798,7 +1798,7 @@ bool C_recorder::CreateAnims()
 // FUNCTION: GAME 0x59c4e0
 void C_recorder::ReleaseAnims()
 {
-    for (S_cutscene_anim **p = anims.begin(); p < anims.end(); p++)
+    for (S_cutscene_anim **p = VectorData(anims); p < VectorEnd(anims); p++)
     {
         if (*p)
         {
@@ -1836,13 +1836,13 @@ const char *C_recorder::GetAnimName(int id)
 }
 
 // FUNCTION: GAME 0x59c5d0
-int C_recorder::GetAnimValue(int id)
+ptr_int C_recorder::GetAnimValue(int id)
 {
     return anim_names.GetValue(id);
 }
 
 // FUNCTION: GAME 0x59c5e0
-void C_recorder::SetAnimValue(int id, int value)
+void C_recorder::SetAnimValue(int id, ptr_int value)
 {
     anim_names.SetValue(id, value);
 }
@@ -1947,7 +1947,7 @@ void C_recorder::Close()
     recorded_actors.clear();
     if (saved_placements)
     {
-        for (S_cutscene_placement *p = saved_placements->begin(); p < saved_placements->end(); p++)
+        for (S_cutscene_placement *p = VectorData(*saved_placements); p < VectorEnd(*saved_placements); p++)
         {
             if (C_actor::IsGlobalActor(p->actor))
             {
@@ -2211,7 +2211,7 @@ void C_cutscene_recording::ReleaseData()
         }
         if (!count)
         {
-            delete data;
+            delete[] data;
             data = NULL;
         }
     }
@@ -2691,7 +2691,7 @@ void C_seagull::GameInit()
 void C_seagull::GameDone()
 {
     C_actor::GameDone();
-    for (S_seagull *g = gulls.begin(); g < gulls.end(); g++)
+    for (S_seagull *g = VectorData(gulls); g < VectorEnd(gulls); g++)
         g->model->Release();
     gulls.clear();
 }
@@ -2701,7 +2701,7 @@ void C_seagull::GameDone()
 bool C_seagull::Collision(C_actor *act, const S_vector &v1, const S_vector &v2, const S_vector &v3, float f,
     I3D_frame *frm)
 {
-    for (S_seagull *g = gulls.begin(); g < gulls.end(); g++)
+    for (S_seagull *g = VectorData(gulls); g < VectorEnd(gulls); g++)
         g->model->Release();
     gulls.clear();
     return false;
@@ -2718,7 +2718,7 @@ bool C_seagull::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
     if (type == HIT_SHOT)
     {
         S_seagull *g;
-        for (g = gulls.begin(); g < gulls.end(); g++)
+        for (g = VectorData(gulls); g < VectorEnd(gulls); g++)
         {
             if (g->state != SEAGULL_STATE_0)
             {
@@ -2752,7 +2752,7 @@ bool C_seagull::Hit(int type, const S_vector &v1, const S_vector &v2, const S_ve
 void C_seagull::AI(uint time)
 {
     float t = time * .001f;
-    for (S_seagull *g = gulls.begin(); g < gulls.end(); g++)
+    for (S_seagull *g = VectorData(gulls); g < VectorEnd(gulls); g++)
     {
         switch (g->state)
         {

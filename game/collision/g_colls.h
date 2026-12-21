@@ -2,6 +2,7 @@
 
 #include "Main.h"
 
+#include <stddef.h>
 #include <string.h>
 #include <vector>
 
@@ -160,9 +161,21 @@ struct g_collision_header
         };
     };
     I3D_frame *frame;                   // 0x4 (the name is ours)
+#ifdef __APPLE__
+    // Dynamic hits are tDynamicCollObject pointers viewed through this header.
+    // The cell and matrix pointers between frame and owner widen on arm64.
+    uchar unknown_8[offsetof(tDynamicCollObject, owner) - offsetof(tDynamicCollObject, flags)];
+#else
     uchar unknown_8[0x3c];              // 0x8, the level volumes' headers have other layouts here; PC reads none of it
+#endif
     C_actor *owner;                     // 0x44 (the name is ours)
 };
+
+#ifdef __APPLE__
+static_assert(offsetof(g_collision_header, flags) == offsetof(tDynamicCollObject, type));
+static_assert(offsetof(g_collision_header, frame) == offsetof(tDynamicCollObject, frame));
+static_assert(offsetof(g_collision_header, owner) == offsetof(tDynamicCollObject, owner));
+#endif
 
 // A contact of the sliding sphere test (_TestSphereSlide, 0x20 bytes; PC only, the names are ours): the plane the
 // sphere slid along, where it touched it, and the collision touched where its flags have COLLHF_DYNAMIC, else NULL
@@ -212,31 +225,31 @@ public:
     // A sphere of that radius moved from from along dir (PS2 names; the parameters' names are ours): where it stops
     // into pos, the surface's normal into normal where it isn't NULL. PS2 has TestSphereB in g_colls.cpp, the wrapper of
     // _TestSphereB, another file's.
-    int TestSphereB(const S_vector &from, const S_vector &dir, float radius, S_vector *pos, S_vector *normal,
+    ptr_int TestSphereB(const S_vector &from, const S_vector &dir, float radius, S_vector *pos, S_vector *normal,
         uint flags, uint flags2);
-    int _TestSphereB(const S_vector &from, const S_vector &dir, float radius, S_vector *pos, S_vector *normal,
+    ptr_int _TestSphereB(const S_vector &from, const S_vector &dir, float radius, S_vector *pos, S_vector *normal,
         uint flags, uint flags2);
     // A line from from along dir (PS2 names; the parameters' names are ours, its flags most likely TestSphereB's):
     // nonzero for a hit, its place into pos and the surface's normal into normal. TestLineV is the wrapper of
     // _TestLineV, as TestSphereB is of _TestSphereB, which returns 0 at once without a level.
-    int TestLineV(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
+    ptr_int TestLineV(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
         uint flags2);
     // The same against the moving objects' collisions too (PS2 name; PS2's wrappers are in the PC's order): the
     // collision hit, a g_collision_header, 0 for none, as TestLineV's
-    int TestLineVInnerDyn(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
+    ptr_int TestLineVInnerDyn(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
         uint flags2);
-    int _TestLineVInnerDyn(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
+    ptr_int _TestLineVInnerDyn(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
         uint flags2);
-    int _TestLineV(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
+    ptr_int _TestLineV(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
         uint flags2);
     // A horizontal line (PS2 names), the same way; TestLineH is the wrapper of _TestLineH
-    int TestLineH(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
+    ptr_int TestLineH(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
         uint flags2);
-    int _TestLineH(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
+    ptr_int _TestLineH(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
         uint flags2);
     // A line from from along dir against the level's static collisions only (PS2 name and parameters, their names
     // ours, as TestLineV's): the volume hit, 0 for none. flags2 is _TestLineV's second flags; no moving objects
-    int TestLineHStatic(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags2);
+    ptr_int TestLineHStatic(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags2);
     // The level's collisions of a frame into colls (PS2 name), and their number
     uint FindCollsByFrame(I3D_frame *frm, std::vector<g_collision_header *> &colls);
     // The level's static collisions within radius of pos whose material is from mat_min to mat_max, into colls (PS2
@@ -277,7 +290,7 @@ public:
     void DynSetNextCollOwner(tDynamicCollObject *obj, gcCallback callback);
     // A line from from along dir against the collisions of a vehicle a human is in (PS2 name): the collision hit, as
     // TestLineV's
-    int TestLineInVehicle(std::vector<tDynamicCollObject *> *colls, const S_vector &from, const S_vector &dir,
+    ptr_int TestLineInVehicle(std::vector<tDynamicCollObject *> *colls, const S_vector &from, const S_vector &dir,
         S_vector *pos, S_vector *normal, uint flags);
     // The line tests' parts (PS2 names, the parameters' names ours), each true where it put a hit nearer than p's into
     // p: the moving objects, the same for _TestLineVInnerDyn, an axis-aligned box and one from inside, a volume that
@@ -291,11 +304,11 @@ public:
     bool LineInVehicle(std::vector<tDynamicCollObject *> *colls, tCLineParam &p);
     // The human's spheres moved (PS2 names): against the level and the moving objects, or against the collisions of a
     // vehicle the human is in (the truck's, the rail vehicle's wagon's); nonzero for a hit
-    int TestPanak2(tgcPanak2 *p);
-    int TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, tgcPanak2 *p);
+    ptr_int TestPanak2(tgcPanak2 *p);
+    ptr_int TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, tgcPanak2 *p);
     // A sphere moved against the collisions of a vehicle, as _TestSphereB against the level (PS2 name; the
     // parameters' names are ours)
-    int TestSphereInVehicle(std::vector<tDynamicCollObject *> *colls, const S_vector &from, const S_vector &dir,
+    ptr_int TestSphereInVehicle(std::vector<tDynamicCollObject *> *colls, const S_vector &from, const S_vector &dir,
         float radius, S_vector *pos, S_vector *normal, uint flags, uint flags2);
     // The sphere tests' parts (PS2 names, the parameters' names ours), each true where it put a hit nearer than p's into
     // p: the moving objects, an edge (which puts the code of an end the touched point lies past into vertex and fails, for
@@ -352,9 +365,9 @@ public:
     // A sphere slid along what it hits, up to ten passes of _TestSphereB, each plane it slid along kept in contacts
     // (PC only, the names are ours): TestSphereSlide is the wrapper of _TestSphereSlide, without flags, and returns
     // the contacts
-    int TestSphereSlide(const S_vector &from, const S_vector &dir, float radius, S_slide_contact **contacts,
+    ptr_int TestSphereSlide(const S_vector &from, const S_vector &dir, float radius, S_slide_contact **contacts,
         uint *num);
-    int _TestSphereSlide(const S_vector &from, const S_vector &dir, float radius, S_vector *pos, S_vector *normal,
+    ptr_int _TestSphereSlide(const S_vector &from, const S_vector &dir, float radius, S_vector *pos, S_vector *normal,
         uint flags, uint flags2);
     // Puts a moving object into the collisions (PS2 name)
     void DynInsert(tDynamicCollObject *obj);

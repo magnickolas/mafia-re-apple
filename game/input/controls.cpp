@@ -89,12 +89,12 @@ int C_controls::GetValues(float *&list, uint flags)
     {
         if (pressed.size() < 1)
             return -1;
-        list = pressed.begin();
+        list = VectorData(pressed);
         return pressed.size();
     }
     if (values.size() < 1)
         return -1;
-    list = values.begin();
+    list = VectorData(values);
     return values.size();
 }
 

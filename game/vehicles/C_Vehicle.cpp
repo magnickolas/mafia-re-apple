@@ -5,6 +5,9 @@
 // callbacks and the SetCallback* setters.
 
 #include "vehicles/C_Vehicle.h"
+#ifdef __APPLE__
+#include <chrono>
+#endif
 
 #include "I3D_cache.h"
 #include "IGraph/IGraph.h"
@@ -17,14 +20,14 @@
 
 // The frame enumerations' callbacks and helpers (PS2 names, local as PS2's but EnumColSphere, which Init calls and
 // which still sits after LoadVehicleState), after LoadVehicleState
-static I3DENUMRET __stdcall CbEnumObj(I3D_frame *frm, uint user);
-static I3DENUMRET __stdcall CbEnumObj1(I3D_frame *frm, uint user);
-static I3DENUMRET __stdcall CbEnumObj6(I3D_frame *frm, uint user);
-static I3DENUMRET __stdcall CbEnumBodyColl(I3D_frame *frm, uint user);
+static I3DENUMRET __stdcall CbEnumObj(I3D_frame *frm, ptr_uint user);
+static I3DENUMRET __stdcall CbEnumObj1(I3D_frame *frm, ptr_uint user);
+static I3DENUMRET __stdcall CbEnumObj6(I3D_frame *frm, ptr_uint user);
+static I3DENUMRET __stdcall CbEnumBodyColl(I3D_frame *frm, ptr_uint user);
 static bool IsParent(std::vector<S_COLBODY_HEAD> &heads, S_COLBODY_HEAD *head);
 void EnumColSphere(S_COL_POM *pom);
-static I3DENUMRET __stdcall CbEnumCollsActiveSphere(I3D_frame *frm, uint user);
-static I3DENUMRET __stdcall CbEnumDeform(I3D_frame *frm, uint user);
+static I3DENUMRET __stdcall CbEnumCollsActiveSphere(I3D_frame *frm, ptr_uint user);
+static I3DENUMRET __stdcall CbEnumDeform(I3D_frame *frm, ptr_uint user);
 
 // GLOBAL: GAME 0x63d9d8
 S_COL_RESP C_Vehicle::col_resp;
@@ -188,13 +191,13 @@ bool C_Vehicle::Init(I3D_frame *frm)
     strcpy(frame_name, model_frame->GetName());
     body_frame = NULL;
     // STRING: GAME 0x634b5c
-    model_frame->EnumFrames(CbEnumObj1, (uint)&body_frame, ENUMF_VISUAL | ENUMF_DUMMY, "BODY");
+    model_frame->EnumFrames(CbEnumObj1, (ptr_uint)&body_frame, ENUMF_VISUAL | ENUMF_DUMMY, "BODY");
     if (!body_frame)
         return false;
 
     std::vector<I3D_frame *> frames;
     // STRING: GAME 0x634b50
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "EXHAUST*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "EXHAUST*");
     i = frames.size();
     while (i--)
     {
@@ -211,7 +214,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
 
     // The special collisions' boxes: both corners of each, in the vehicle
     // STRING: GAME 0x634b44
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "SPECCOLL*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "SPECCOLL*");
     for (i = 0; i < frames.size(); i++)
     {
         I3D_bbox bbox = ((I3D_dummy *)frames[i])->bbox;
@@ -230,7 +233,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
     // The driver's head
     I3D_frame *head = NULL;
     // STRING: GAME 0x634b3c
-    model_frame->EnumFrames(CbEnumObj1, (uint)&head, ENUMF_DUMMY, "HEAD");
+    model_frame->EnumFrames(CbEnumObj1, (ptr_uint)&head, ENUMF_DUMMY, "HEAD");
     if (head)
     {
         head_pos = head->GetPos() * body_frame->GetLocalMatrix();
@@ -251,7 +254,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
     pom.root = model_frame;
     pom.heads = &body_colls;
     // STRING: GAME 0x634b30
-    model_frame->EnumFrames(CbEnumBodyColl, (uint)&pom, ENUMF_DUMMY | ENUMF_WILDMASK, "BODYCOL*");
+    model_frame->EnumFrames(CbEnumBodyColl, (ptr_uint)&pom, ENUMF_DUMMY | ENUMF_WILDMASK, "BODYCOL*");
     EnumColSphere(&pom);
     inv_model_matrix = model_frame->GetMatrix();
     inv_model_matrix.Invert();
@@ -260,7 +263,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
     // The doors, in the order of the numbers in their names
     std::vector<I3D_frame *> doors;
     // STRING: GAME 0x634b28
-    model_frame->EnumFrames(CbEnumObj6, (uint)&doors, ENUMF_VISUAL | ENUMF_WILDMASK, "DOOR*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&doors, ENUMF_VISUAL | ENUMF_WILDMASK, "DOOR*");
     int offset = strlen(frame_name) + 5;
     for (i = 0; i < doors.size(); i++)
     {
@@ -325,7 +328,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
     // The ballast, which hangs on the body
     std::vector<I3D_frame *> ballast;
     // STRING: GAME 0x634b14
-    body_frame->EnumFrames(CbEnumObj6, (uint)&ballast, ENUMF_DUMMY | ENUMF_WILDMASK, "BALLAST*");
+    body_frame->EnumFrames(CbEnumObj6, (ptr_uint)&ballast, ENUMF_DUMMY | ENUMF_WILDMASK, "BALLAST*");
     if (ballast.size())
     {
         offset = strlen(frame_name) + 8;
@@ -360,7 +363,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
     // The seats, in the order of the numbers too
     std::vector<I3D_frame *> seat_frames;
     // STRING: GAME 0x634b0c
-    model_frame->EnumFrames(CbEnumObj6, (uint)&seat_frames, ENUMF_DUMMY | ENUMF_WILDMASK, "SEAT*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&seat_frames, ENUMF_DUMMY | ENUMF_WILDMASK, "SEAT*");
     if (!(init_flags & VEHINITF_NO_RUNNING_GEAR) && seat_frames.empty())
         return false;
     offset = strlen(frame_name) + 5;
@@ -402,7 +405,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
     }
 
     // The wheels: a list of them, then the array of them in pairs, left and right
-    model_frame->EnumFrames(CbEnumObj, (uint)&wheel_list, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "WH*");
+    model_frame->EnumFrames(CbEnumObj, (ptr_uint)&wheel_list, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "WH*");
     if (!(init_flags & VEHINITF_NO_RUNNING_GEAR) && !wheel_list)
         return false;
     i = 0;
@@ -463,7 +466,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
     // The centre of the vehicle
     centre = NULL;
     // STRING: GAME 0x634b04
-    model_frame->EnumFrames(CbEnumObj1, (uint)&centre, ENUMF_DUMMY, "CENTRE");
+    model_frame->EnumFrames(CbEnumObj1, (ptr_uint)&centre, ENUMF_DUMMY, "CENTRE");
     if (!centre)
     {
     // the wheels' check jumps here: the original has one exit (a plain return in the two places is worse)
@@ -474,7 +477,7 @@ bool C_Vehicle::Init(I3D_frame *frm)
     centre_coll_settings.on = true;
     // the original's slip: i, the wheels' count, is a byte offset into frames, the special collisions' list
     if (callback_special_coll)
-        callback_special_coll(callback_context, *(I3D_frame **)((char *)frames.begin() + i), &centre_coll_settings, -1);
+        callback_special_coll(callback_context, *(I3D_frame **)((char *)VectorData(frames) + i), &centre_coll_settings, -1);
     I3D_bbox bbox = ((I3D_dummy *)centre)->bbox;
     box_min = bbox.min * centre->GetLocalMatrix();
     box_max = bbox.max * centre->GetLocalMatrix();
@@ -511,12 +514,12 @@ bool C_Vehicle::InitRest()
     model_up = model_up * rot_matrix;
     steering_wheel = NULL;
     // STRING: GAME 0x634bc8
-    model_frame->EnumFrames(CbEnumObj1, (uint)&steering_wheel, ENUMF_VISUAL, "SWHEEL");
+    model_frame->EnumFrames(CbEnumObj1, (ptr_uint)&steering_wheel, ENUMF_VISUAL, "SWHEEL");
     if (steering_wheel)
         steering_wheel_dir = steering_wheel->GetDir();
     I3D_frame *smoke = NULL;
     // STRING: GAME 0x634bbc
-    model_frame->EnumFrames(CbEnumObj1, (uint)&smoke, ENUMF_DUMMY, "SMOKE_MOTOR");
+    model_frame->EnumFrames(CbEnumObj1, (ptr_uint)&smoke, ENUMF_DUMMY, "SMOKE_MOTOR");
     if (smoke)
     {
         smoke_pos = smoke->GetPos() * body_frame->GetLocalMatrix();
@@ -530,7 +533,7 @@ bool C_Vehicle::InitRest()
     I3D_bbox bbox;
     std::vector<I3D_frame *> frames;
     // STRING: GAME 0x634bb4
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "STRIPL*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "STRIPL*");
     for (i = 0; i < frames.size(); i++)
     {
         memset(&strip, 0, sizeof(strip));
@@ -539,7 +542,7 @@ bool C_Vehicle::InitRest()
     }
     frames.clear();
     // STRING: GAME 0x634ba8
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "STRIPML*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "STRIPML*");
     for (i = 0; i < frames.size(); i++)
     {
         memset(&strip, 0, sizeof(strip));
@@ -552,7 +555,7 @@ bool C_Vehicle::InitRest()
     }
     frames.clear();
     // STRING: GAME 0x634b9c
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "STRIPFL*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "STRIPFL*");
     for (i = 0; i < frames.size(); i++)
     {
         memset(&strip, 0, sizeof(strip));
@@ -565,7 +568,7 @@ bool C_Vehicle::InitRest()
     }
     frames.clear();
     // STRING: GAME 0x634b90
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "STRIPBL*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "STRIPBL*");
     for (i = 0; i < frames.size(); i++)
     {
         memset(&strip, 0, sizeof(strip));
@@ -578,7 +581,7 @@ bool C_Vehicle::InitRest()
     }
     frames.clear();
     // STRING: GAME 0x634b88
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "STRIPR*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "STRIPR*");
     for (i = 0; i < frames.size(); i++)
     {
         memset(&strip, 0, sizeof(strip));
@@ -587,7 +590,7 @@ bool C_Vehicle::InitRest()
     }
     frames.clear();
     // STRING: GAME 0x634b7c
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "STRIPMR*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "STRIPMR*");
     for (i = 0; i < frames.size(); i++)
     {
         memset(&strip, 0, sizeof(strip));
@@ -600,7 +603,7 @@ bool C_Vehicle::InitRest()
     }
     frames.clear();
     // STRING: GAME 0x634b70
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "STRIPFR*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "STRIPFR*");
     for (i = 0; i < frames.size(); i++)
     {
         memset(&strip, 0, sizeof(strip));
@@ -613,7 +616,7 @@ bool C_Vehicle::InitRest()
     }
     frames.clear();
     // STRING: GAME 0x634b64
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "STRIPBR*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "STRIPBR*");
     for (i = 0; i < frames.size(); i++)
     {
         memset(&strip, 0, sizeof(strip));
@@ -634,7 +637,7 @@ bool C_Vehicle::InitRest()
         wheels[w]->roll_angle = 0;
     }
     auto_gearing = true;
-    model_frame->EnumFrames(CbEnumDeform, (uint)&deform_zones, ENUMF_VISUAL | ENUMF_WILDMASK, "*");
+    model_frame->EnumFrames(CbEnumDeform, (ptr_uint)&deform_zones, ENUMF_VISUAL | ENUMF_WILDMASK, "*");
     PrepareDeformZone();
     for (int s = seats.size(); s--;)
     {
@@ -879,7 +882,7 @@ bool C_Vehicle::InitRest()
 void C_Vehicle::InitAxis()
 {
     std::vector<I3D_frame *> frames;
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "AXIS*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "AXIS*");
     int base = strlen(frame_name) + 6;
     int i = frames.size();
     while (i--)
@@ -978,7 +981,7 @@ void C_Vehicle::InitLights()
 {
     std::vector<I3D_frame *> frames;
     // STRING: GAME 0x634c24
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "LIGHTRE*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "LIGHTRE*");
     uint i;
     for (i = 0; i < frames.size(); i++)
     {
@@ -997,7 +1000,7 @@ void C_Vehicle::InitLights()
     }
     frames.clear();
     // STRING: GAME 0x634c0c
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "LIGHTIN*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "LIGHTIN*");
     for (i = 0; i < frames.size(); i++)
     {
         S_LIGHT l;
@@ -1020,7 +1023,7 @@ void C_Vehicle::InitLights()
     }
     frames.clear();
     // STRING: GAME 0x634c00
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "LIGHTBI*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "LIGHTBI*");
     for (i = 0; i < frames.size(); i++)
     {
         S_LIGHT l;
@@ -1043,7 +1046,7 @@ void C_Vehicle::InitLights()
     }
     frames.clear();
     // STRING: GAME 0x634bf4
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "LIGHTLI*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "LIGHTLI*");
     for (i = 0; i < frames.size(); i++)
     {
         S_LIGHT l;
@@ -1066,7 +1069,7 @@ void C_Vehicle::InitLights()
     }
     frames.clear();
     // STRING: GAME 0x634be8
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "LIGHTBR*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "LIGHTBR*");
     for (i = 0; i < frames.size(); i++)
     {
         S_LIGHT l;
@@ -1083,7 +1086,7 @@ void C_Vehicle::InitLights()
     }
     frames.clear();
     // STRING: GAME 0x634bdc
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "LIGHTBA*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "LIGHTBA*");
     for (i = 0; i < frames.size(); i++)
     {
         S_LIGHT l;
@@ -1131,11 +1134,11 @@ void C_Vehicle::InitLights()
         }
     }
     // STRING: GAME 0x634bd0
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_DUMMY | ENUMF_WILDMASK, "PROJECTOR*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_DUMMY | ENUMF_WILDMASK, "PROJECTOR*");
     for (i = 0; i < frames.size(); i++)
     {
         std::vector<I3D_frame *> pair;
-        frames[i]->EnumFrames(CbEnumObj6, (uint)&pair, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "LIGHT*");
+        frames[i]->EnumFrames(CbEnumObj6, (ptr_uint)&pair, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "LIGHT*");
         if (pair.size() != 2)
             continue;
         int a;
@@ -3967,7 +3970,7 @@ bool C_Vehicle::SetGear(int new_gear)
         {
             if (new_gear != -1)
             {
-                if (gear_ratios[new_gear] / gear_ratios[gear] * rotations > max_rotations)
+                if (GearRatio(new_gear) / GearRatio(gear) * rotations > max_rotations)
                     return false;
             }
             reverse_timer = 0.0f;
@@ -4402,7 +4405,7 @@ bool C_Vehicle::_GetMaxMomentByRot(float rot, float *moment, int gear, bool with
     if (with_drag)
         m += ComputeMoment(rot, 0.0f);
     if (gear)
-        m *= gear_ratios[gear];
+        m *= GearRatio(gear);
     *moment = m;
     return true;
 }
@@ -5089,8 +5092,15 @@ bool C_Vehicle::CalmVehicle(uint time)
     uint old_flags = vehicle_flags;
     wake_request = true;
     vehicle_flags = VEHF_AWAKE;
+#ifdef __APPLE__
+    // Physics settles within a wall-clock budget even during fixed-step replay.
+    using Clock = std::chrono::steady_clock;
+    auto end = Clock::now() + std::chrono::milliseconds(time);
+    while (Clock::now() < end)
+#else
     uint start = timeGetTime();
     while (timeGetTime() - start < time)
+#endif
     {
         Tick(83);
         if (vehicle_flags & VEHF_AT_REST)
@@ -5635,7 +5645,7 @@ bool C_Vehicle::LoadVehicleState(void *buf)
 
 // Collects the frames' names and frames into InitRest's list (user is the list's head pointer)
 // FUNCTION: GAME 0x4d0dd0
-static I3DENUMRET __stdcall CbEnumObj(I3D_frame *frm, uint user)
+static I3DENUMRET __stdcall CbEnumObj(I3D_frame *frm, ptr_uint user)
 {
     S_wheel *node = new S_wheel;
     if (!node)
@@ -5661,7 +5671,7 @@ static I3DENUMRET __stdcall CbEnumObj(I3D_frame *frm, uint user)
 
 // Takes the first frame (user points to a frame pointer)
 // FUNCTION: GAME 0x4d0ea0 FOLDED
-static I3DENUMRET __stdcall CbEnumObj1(I3D_frame *frm, uint user)
+static I3DENUMRET __stdcall CbEnumObj1(I3D_frame *frm, ptr_uint user)
 {
     *(I3D_frame **)user = frm;
     return I3DENUMRET_OK;
@@ -5669,7 +5679,7 @@ static I3DENUMRET __stdcall CbEnumObj1(I3D_frame *frm, uint user)
 
 // Collects the frames into a vector (user points to it); C_car's identical callback is folded with this
 // FUNCTION: GAME 0x4d0eb0 FOLDED
-static I3DENUMRET __stdcall CbEnumObj6(I3D_frame *frm, uint user)
+static I3DENUMRET __stdcall CbEnumObj6(I3D_frame *frm, ptr_uint user)
 {
     ((std::vector<I3D_frame *> *)user)->push_back(frm);
     return I3DENUMRET_OK;
@@ -5678,7 +5688,7 @@ static I3DENUMRET __stdcall CbEnumObj6(I3D_frame *frm, uint user)
 // Collects the body collision frames into Init's list: the first under the model's root, the rest into their parent's
 // children
 // FUNCTION: GAME 0x4d1060
-static I3DENUMRET __stdcall CbEnumBodyColl(I3D_frame *frm, uint user)
+static I3DENUMRET __stdcall CbEnumBodyColl(I3D_frame *frm, ptr_uint user)
 {
     S_COL_POM *pom = (S_COL_POM *)user;
     std::vector<S_COLBODY_HEAD> &heads = *pom->heads;
@@ -5729,7 +5739,7 @@ void EnumColSphere(S_COL_POM *pom)
     for (uint i = heads.size(); i--;)
     {
         sub.head = &heads[i];
-        heads[i].frame->EnumFrames(CbEnumCollsActiveSphere, (uint)&sub, ENUMF_WILDMASK | ENUMF_DUMMY, "*");
+        heads[i].frame->EnumFrames(CbEnumCollsActiveSphere, (ptr_uint)&sub, ENUMF_WILDMASK | ENUMF_DUMMY, "*");
         sub.heads = &heads[i].children;
         EnumColSphere(&sub);
     }
@@ -5737,7 +5747,7 @@ void EnumColSphere(S_COL_POM *pom)
 
 // Adds a collision sphere to the head for each frame under its frame, except the "BODYCOL" ones
 // FUNCTION: GAME 0x4d1520
-static I3DENUMRET __stdcall CbEnumCollsActiveSphere(I3D_frame *frm, uint user)
+static I3DENUMRET __stdcall CbEnumCollsActiveSphere(I3D_frame *frm, ptr_uint user)
 {
     S_COL_POM *pom = (S_COL_POM *)user;
     S_COLBODY_HEAD *head = pom->head;
@@ -5803,7 +5813,7 @@ bool C_Vehicle::PrepareBodyColls(std::vector<S_COLBODY_HEAD> *heads, const S_mat
 // Makes a deform zone of each frame whose property has a "[DEFORM ...]" in it: the zone's type from the name, and a
 // copy of the frame's mesh (user is the zones' vector)
 // FUNCTION: GAME 0x4d1a80
-static I3DENUMRET __stdcall CbEnumDeform(I3D_frame *frm, uint user)
+static I3DENUMRET __stdcall CbEnumDeform(I3D_frame *frm, ptr_uint user)
 {
     std::vector<S_DEFORM_ZONE> *zones = (std::vector<S_DEFORM_ZONE> *)user;
     S_DEFORM_ZONE zone;

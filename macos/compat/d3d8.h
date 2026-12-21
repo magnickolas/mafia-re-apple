@@ -1,0 +1,97 @@
+#pragma once
+#include <windows.h>
+#include <d3d8types.h>
+#include <d3d8caps.h>
+#include <vector>
+
+// The subset used by LS3D. Vertex and index data are CPU-visible because
+// this engine also clips and transforms vertices on the CPU.
+constexpr HRESULT D3D_OK = S_OK;
+constexpr HRESULT D3DERR_INVALIDCALL = HRESULT(0x8876086c);
+constexpr HRESULT D3DERR_DEVICELOST = HRESULT(0x88760868);
+constexpr HRESULT D3DERR_DEVICENOTRESET = HRESULT(0x88760869);
+
+struct D3DResource {
+    ULONG refs = 1;
+    virtual ~D3DResource() = default;
+    ULONG AddRef() { return ++refs; }
+    ULONG Release() {
+        ULONG remaining = --refs;
+        if (!remaining) delete this;
+        return remaining;
+    }
+};
+struct D3DBuffer : D3DResource {
+    std::vector<BYTE> bytes;
+    HRESULT Lock(UINT, UINT, BYTE **, DWORD);
+    HRESULT Unlock() { return S_OK; }
+};
+struct IDirect3DIndexBuffer8 : D3DBuffer {};
+struct IDirect3DVertexBuffer8 : D3DBuffer { DWORD fvf; };
+
+struct IDirect3DSurface8 : D3DResource {
+    D3DSURFACE_DESC desc = {};
+    std::vector<BYTE> bytes;
+    int pitch;
+    bool dirty = true;
+    IDirect3DSurface8(UINT, UINT, D3DFORMAT);
+    HRESULT GetDesc(D3DSURFACE_DESC *out) { *out = desc; return S_OK; }
+    HRESULT LockRect(D3DLOCKED_RECT *, const RECT *, DWORD);
+    HRESULT UnlockRect();
+};
+
+struct IDirect3DTexture8 : D3DResource {
+    std::vector<IDirect3DSurface8 *> levels;
+    void *native = nullptr;
+    ~IDirect3DTexture8();
+    UINT GetLevelCount() const { return levels.size(); }
+    HRESULT GetLevelDesc(UINT, D3DSURFACE_DESC *);
+    HRESULT GetSurfaceLevel(UINT, IDirect3DSurface8 **);
+    HRESULT LockRect(UINT, D3DLOCKED_RECT *, const RECT *, DWORD);
+    HRESULT UnlockRect(UINT);
+    HRESULT AddDirtyRect(const RECT *);
+};
+using IDirect3DBaseTexture8 = IDirect3DTexture8;
+
+struct IDirect3DDevice8 : D3DResource {
+    struct Context;
+    Context *ctx;
+    IDirect3DDevice8();
+    ~IDirect3DDevice8();
+    HRESULT SetRenderState(D3DRENDERSTATETYPE, DWORD);
+    HRESULT GetRenderState(D3DRENDERSTATETYPE, DWORD *);
+    HRESULT SetTextureStageState(DWORD, D3DTEXTURESTAGESTATETYPE, DWORD);
+    HRESULT SetTexture(DWORD, IDirect3DTexture8 *);
+    HRESULT SetTransform(D3DTRANSFORMSTATETYPE, const D3DMATRIX *);
+    HRESULT SetViewport(const D3DVIEWPORT8 *);
+    HRESULT SetStreamSource(UINT, IDirect3DVertexBuffer8 *, UINT);
+    HRESULT SetIndices(IDirect3DIndexBuffer8 *, UINT);
+    HRESULT SetVertexShader(DWORD);
+    HRESULT CreateVertexShader(const DWORD *, const DWORD *, DWORD *, DWORD);
+    HRESULT CreateTexture(UINT, UINT, UINT, DWORD, D3DFORMAT, D3DPOOL, IDirect3DTexture8 **);
+    HRESULT CreateImageSurface(UINT, UINT, D3DFORMAT, IDirect3DSurface8 **);
+    HRESULT CreateVertexBuffer(UINT, DWORD, DWORD, D3DPOOL, IDirect3DVertexBuffer8 **);
+    HRESULT CreateIndexBuffer(UINT, DWORD, D3DFORMAT, D3DPOOL, IDirect3DIndexBuffer8 **);
+    HRESULT ProcessVertices(UINT, UINT, UINT, IDirect3DVertexBuffer8 *, DWORD);
+    HRESULT DrawPrimitive(D3DPRIMITIVETYPE, UINT, UINT);
+    HRESULT DrawPrimitiveUP(D3DPRIMITIVETYPE, UINT, const void *, UINT);
+    HRESULT DrawIndexedPrimitive(D3DPRIMITIVETYPE, UINT, UINT, UINT, UINT);
+    HRESULT DrawIndexedPrimitiveUP(D3DPRIMITIVETYPE, UINT, UINT, UINT, const void *, D3DFORMAT, const void *, UINT);
+    HRESULT BeginStateBlock();
+    HRESULT EndStateBlock(DWORD *);
+    HRESULT ApplyStateBlock(DWORD);
+    HRESULT DeleteStateBlock(DWORD);
+    HRESULT BeginScene();
+    HRESULT EndScene();
+    HRESULT Clear(DWORD, const D3DRECT *, DWORD, D3DCOLOR, float, DWORD);
+    HRESULT Present(const RECT *, const RECT *, HWND, const void *);
+    HRESULT CopyRects(IDirect3DSurface8 *, const RECT *, UINT, IDirect3DSurface8 *, const POINT *);
+    HRESULT UpdateTexture(IDirect3DTexture8 *, IDirect3DTexture8 *);
+    HRESULT GetRenderTarget(IDirect3DSurface8 **);
+    HRESULT GetDepthStencilSurface(IDirect3DSurface8 **);
+    void GetGammaRamp(D3DGAMMARAMP *);
+    void SetGammaRamp(DWORD, const D3DGAMMARAMP *);
+    HRESULT TestCooperativeLevel() { return D3D_OK; }
+    UINT GetAvailableTextureMem() { return 512u << 20; }
+    HRESULT ResourceManagerDiscardBytes(DWORD) { return D3D_OK; }
+};

@@ -530,13 +530,13 @@ LS3D_RESULT I3D_frame::LinkTo(I3D_frame *frame, uint flags)
                 struct EnumHelp {
                     // FUNCTION: LS3DF 0x1001be40
                     // FUNCTION: LS3DF11 0x1001b960
-                    static I3DENUMRET __stdcall I3D_EnumProc(I3D_frame *frame, uint user)
+                    static I3DENUMRET __stdcall I3D_EnumProc(I3D_frame *frame, ptr_uint user)
                     {
                         ((I3D_sector *)frame)->AddToRemoveFromSceneRing((I3D_scene *)user);
                         return I3DENUMRET_OK;
                     }
                 };
-                EnumFrames(EnumHelp::I3D_EnumProc, (uint)new_scene, ENUMF_SECTOR, NULL);
+                EnumFrames(EnumHelp::I3D_EnumProc, (ptr_uint)new_scene, ENUMF_SECTOR, NULL);
             }
             if (m_Type == FRAME_OCCLUDER)
                 ((I3D_occluder *)this)->AddToRemoveFromSceneRing(new_scene);
@@ -544,13 +544,13 @@ LS3D_RESULT I3D_frame::LinkTo(I3D_frame *frame, uint flags)
                 struct EnumHelp {
                     // FUNCTION: LS3DF 0x1001be60
                     // FUNCTION: LS3DF11 0x1001b980
-                    static I3DENUMRET __stdcall I3D_EnumProc(I3D_frame *frame, uint user)
+                    static I3DENUMRET __stdcall I3D_EnumProc(I3D_frame *frame, ptr_uint user)
                     {
                         ((I3D_occluder *)frame)->AddToRemoveFromSceneRing((I3D_scene *)user);
                         return I3DENUMRET_OK;
                     }
                 };
-                EnumFrames(EnumHelp::I3D_EnumProc, (uint)new_scene, ENUMF_OCCLUDER, NULL);
+                EnumFrames(EnumHelp::I3D_EnumProc, (ptr_uint)new_scene, ENUMF_OCCLUDER, NULL);
             }
             if (m_Type == FRAME_AREA)
                 ((I3D_area *)this)->AddToRemoveFromSceneRing(new_scene);
@@ -558,13 +558,13 @@ LS3D_RESULT I3D_frame::LinkTo(I3D_frame *frame, uint flags)
                 struct EnumHelp {
                     // FUNCTION: LS3DF 0x1001be80
                     // FUNCTION: LS3DF11 0x1001b9a0
-                    static I3DENUMRET __stdcall I3D_EnumProc(I3D_frame *frame, uint user)
+                    static I3DENUMRET __stdcall I3D_EnumProc(I3D_frame *frame, ptr_uint user)
                     {
                         ((I3D_area *)frame)->AddToRemoveFromSceneRing((I3D_scene *)user);
                         return I3DENUMRET_OK;
                     }
                 };
-                EnumFrames(EnumHelp::I3D_EnumProc, (uint)new_scene, ENUMF_AREA, NULL);
+                EnumFrames(EnumHelp::I3D_EnumProc, (ptr_uint)new_scene, ENUMF_AREA, NULL);
             }
         }
     }
@@ -645,7 +645,7 @@ int I3Dtoupper(int c)
 
 // FUNCTION: LS3DF 0x1001c020
 // FUNCTION: LS3DF11 0x1001bb40
-LS3D_RESULT I3D_frame::EnumSubtree(I3D_ENUMPROC *proc, uint user, uint flags, const char *mask) const
+LS3D_RESULT I3D_frame::EnumSubtree(I3D_ENUMPROC *proc, ptr_uint user, uint flags, const char *mask) const
 {
     uint type_flags = flags & ENUMF_ALL;
     if (type_flags != ENUMF_ALL) {
@@ -716,7 +716,7 @@ children:
 
 // FUNCTION: LS3DF 0x1001c2a0
 // FUNCTION: LS3DF11 0x1001bdc0
-LS3D_RESULT I3D_frame::EnumFrames(I3D_ENUMPROC *proc, uint user, uint flags, const char *mask) const
+LS3D_RESULT I3D_frame::EnumFrames(I3D_ENUMPROC *proc, ptr_uint user, uint flags, const char *mask) const
 {
     if (m_pChild) {
         lastDestroyedFrame = NULL;
@@ -733,7 +733,7 @@ LS3D_RESULT I3D_frame::EnumFrames(I3D_ENUMPROC *proc, uint user, uint flags, con
 // PS2 binds it globally: not static, so VC6 emits it here, not after FindChildFrame
 // FUNCTION: LS3DF 0x1001c310
 // FUNCTION: LS3DF11 0x1001be30
-I3DENUMRET __stdcall FindChildCallBack(I3D_frame *frame, uint user)
+I3DENUMRET __stdcall FindChildCallBack(I3D_frame *frame, ptr_uint user)
 {
     *(I3D_frame **)user = frame;
     return I3DENUMRET_CANCEL;
@@ -744,7 +744,7 @@ I3DENUMRET __stdcall FindChildCallBack(I3D_frame *frame, uint user)
 I3D_frame *I3D_frame::FindChildFrame(const char *frame_name, uint flags) const
 {
     I3D_frame *frm = NULL;
-    EnumFrames(FindChildCallBack, (uint)&frm, flags, frame_name);
+    EnumFrames(FindChildCallBack, (ptr_uint)&frm, flags, frame_name);
     return frm;
 }
 
@@ -943,7 +943,7 @@ void I3D_frame::Update()
         static bool updating = false;
         if (!updating) {
             updating = true;
-            I3D_target **target = &UpdateTargetList[0];
+            I3D_target **target = UpdateTargetList.begin();
             for (int i = UpdateTargetList.size(); i--; target++)
                 (*target)->UpdateFrames();
             UpdateTargetList.reset();

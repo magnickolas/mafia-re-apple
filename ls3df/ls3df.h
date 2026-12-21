@@ -19,27 +19,27 @@
 // (renumbered there).
 enum LS3D_RESULT {
     I3D_OK = 0,
-    I3DERR_NOFILE = 0x80000001,             // "File not found"
-    I3DERR_OUTOFMEM = 0x80000002,           // "Out of memory"
-    I3DERR_BADTEXTUREFORMAT = 0x80000003,   // "Bad texture format"
-    I3DERR_BADTEXTURE = 0x80000004,         // "Bad texture"
-    I3DERR_GENERIC = 0x80000005,            // "Generic error"
-    I3DERR_OBJECTNOTFOUND = 0x80000006,     // "Object not found"
-    I3DERR_INVALIDPARAMS = 0x80000007,      // "Invalid parameter"
-    I3DERR_NOTLOADED = 0x80000008,          // "Not loaded"
-    I3DERR_NOTINITIALIZED = 0x80000009,     // "Not initialized"
-    I3DERR_FILECORRUPTED = 0x8000000a,      // "File corrupted"
-    I3DERR_NOFILE1 = 0x8000000b,   // "No additional file (opacity map)"
-    I3DERR_CYCLICLINK = 0x8000000c,         // "Cyclic link of hierarchy"
-    I3DERR_CANCELED = 0x8000000d,           // "Enumeration canceled"
-    I3DERR_UNSUPPORTED = 0x8000000e,        // "Unsupported"
-    I3DERR_NO3DHARDWARE = 0x8000000f,       // "No 3D hardware"
-    I3DERR_BUFFERLOST = 0x80000010,         // "Sound buffer lost"
-    I3DERR_USERBREAK = 0x80000011,          // "User break"
-    I3DERR_FILESYSTEM = 0x80000012,         // "File system error"
-    I3DERR_BADVERSION = 0x80000013,         // "Bad version of file"
-    I3DERR_BADTIMESTAMP = 0x80000014,       // "Bad timestamp of file"
-    I3DERR_LIMITEXCEEDED = 0x80000015,      // "Some limit of engine is exceeded"
+    I3DERR_NOFILE = (int)0x80000001,             // "File not found"
+    I3DERR_OUTOFMEM = (int)0x80000002,           // "Out of memory"
+    I3DERR_BADTEXTUREFORMAT = (int)0x80000003,   // "Bad texture format"
+    I3DERR_BADTEXTURE = (int)0x80000004,         // "Bad texture"
+    I3DERR_GENERIC = (int)0x80000005,            // "Generic error"
+    I3DERR_OBJECTNOTFOUND = (int)0x80000006,     // "Object not found"
+    I3DERR_INVALIDPARAMS = (int)0x80000007,      // "Invalid parameter"
+    I3DERR_NOTLOADED = (int)0x80000008,          // "Not loaded"
+    I3DERR_NOTINITIALIZED = (int)0x80000009,     // "Not initialized"
+    I3DERR_FILECORRUPTED = (int)0x8000000a,      // "File corrupted"
+    I3DERR_NOFILE1 = (int)0x8000000b,   // "No additional file (opacity map)"
+    I3DERR_CYCLICLINK = (int)0x8000000c,         // "Cyclic link of hierarchy"
+    I3DERR_CANCELED = (int)0x8000000d,           // "Enumeration canceled"
+    I3DERR_UNSUPPORTED = (int)0x8000000e,        // "Unsupported"
+    I3DERR_NO3DHARDWARE = (int)0x8000000f,       // "No 3D hardware"
+    I3DERR_BUFFERLOST = (int)0x80000010,         // "Sound buffer lost"
+    I3DERR_USERBREAK = (int)0x80000011,          // "User break"
+    I3DERR_FILESYSTEM = (int)0x80000012,         // "File system error"
+    I3DERR_BADVERSION = (int)0x80000013,         // "Bad version of file"
+    I3DERR_BADTIMESTAMP = (int)0x80000014,       // "Bad timestamp of file"
+    I3DERR_LIMITEXCEEDED = (int)0x80000015,      // "Some limit of engine is exceeded"
 };
 
 // The engine's threshold for zero ("marginal zero") and its bits. The names are Insanity3D's (I3d_math.h), whose
@@ -55,6 +55,9 @@ enum LS3D_RESULT {
 #ifndef LS3DF_ENGINE
 inline bool IsAbsMrgZero(float f)
 {
+#ifdef __APPLE__
+    return fabsf(f) < MRG_ZERO;
+#else
     __asm {
         fld f
         push eax
@@ -65,28 +68,37 @@ inline bool IsAbsMrgZero(float f)
         cmp edx, MRG_ZERO_BITMASK
         setl al
     }
+#endif
 }
 #endif
 
 // Whether f is below MRG_ZERO, the same way without fabs
 inline bool IsMrgZeroLess(float f)
 {
+#ifdef __APPLE__
+    return f < MRG_ZERO;
+#else
     __asm {
         xor eax, eax
         cmp f, MRG_ZERO_BITMASK
         setl al
     }
+#endif
 }
 #pragma warning(pop)
 
 // Rounds f with the FPU's rounding, without __ftol (Insanity3D's and H&D's). Forced: Construct inlines it past the cap
 __forceinline int FloatToInt(float f)
 {
+#ifdef __APPLE__
+    return (int)lrintf(f);
+#else
     __asm {
         fld f
         fistp f
     }
     return *(int *)&f;
+#endif
 }
 
 // The engine's array (PS2 C_list<T>): it grows by grow_size elements at a time and removes an element by moving the
@@ -144,7 +156,7 @@ public:
 
     // The sector's portal loops run from begin() to end(), which they compute again after each call (the PS2 build's
     // too)
-    T *begin()
+    T *begin() const
     {
         return array;
     }

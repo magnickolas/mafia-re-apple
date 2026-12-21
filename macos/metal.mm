@@ -1,0 +1,399 @@
+#include "display.h"
+#include "shader.h"
+#import <Metal/Metal.h>
+#import <QuartzCore/CAMetalLayer.h>
+#import <ImageIO/ImageIO.h>
+#include <SDL3/SDL.h>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <mutex>
+#include <stdexcept>
+#include <unordered_map>
+#include <vector>
+
+namespace metal {
+namespace {
+constexpr MTLPixelFormat format = MTLPixelFormatBGRA8Unorm;
+id<MTLDevice> gpu;
+id<MTLCommandQueue> queue;
+id<MTLLibrary> shaders;
+id<MTLTexture> color, depth, white, msColor, msDepth;
+int samples;
+SDL_MetalView view;
+CAMetalLayer *layer;
+bool measurePresentation;
+id<MTLCommandBuffer> commands;
+id<MTLRenderCommandEncoder> encoder;
+id<MTLRenderPipelineState> blit;
+std::unordered_map<unsigned, id<MTLRenderPipelineState>> pipelines;
+std::unordered_map<unsigned, id<MTLSamplerState>> samplers;
+std::unordered_map<unsigned, id<MTLDepthStencilState>> depthStates;
+float curve[768];
+
+// Keep each frame's vertices alive until the GPU has finished reading them.
+struct Frame {
+    id<MTLCommandBuffer> pending;
+    std::vector<id<MTLBuffer>> chunks;
+    size_t index = 0, offset = 0;
+    void wait() {
+        if (!pending) return;
+        [pending waitUntilCompleted];
+        if (pending.error) throw std::runtime_error(pending.error.localizedDescription.UTF8String);
+        pending = nil;
+        index = offset = 0;
+    }
+    id<MTLBuffer> copy(const void *src, size_t size, size_t &start) {
+        if (index < chunks.size() && offset + size > chunks[index].length) {
+            ++index;
+            offset = 0;
+        }
+        if (index == chunks.size()) chunks.emplace_back(nil);
+        if (!chunks[index] || chunks[index].length < size) {
+            chunks[index] = [gpu newBufferWithLength:std::max<size_t>(size, 2 << 20)
+                                             options:MTLResourceStorageModeShared];
+            if (!chunks[index]) throw std::bad_alloc();
+        }
+        auto buffer = chunks[index];
+        memcpy(static_cast<char *>(buffer.contents) + offset, src, size);
+        start = offset;
+        offset = (offset + size + 15) & ~size_t(15);
+        return buffer;
+    }
+};
+std::array<Frame, 3> frames;
+size_t current;
+Frame &frame() { return frames[current]; }
+void begin() {
+    if (commands) return;
+    frame().wait();
+    commands = [queue commandBuffer];
+}
+void endPass() {
+    [encoder endEncoding];
+    encoder = nil;
+}
+void submit() {
+    if (!commands) return;
+    endPass();
+    [commands commit];
+    frame().pending = commands;
+    commands = nil;
+    current = (current + 1) % frames.size();
+}
+void sync() {
+    submit();
+    for (auto &f : frames) f.wait();
+}
+MTLBlendFactor blend(unsigned factor) {
+    constexpr MTLBlendFactor factors[] = {
+        MTLBlendFactorZero, MTLBlendFactorZero, MTLBlendFactorOne, MTLBlendFactorSourceColor,
+        MTLBlendFactorOneMinusSourceColor, MTLBlendFactorSourceAlpha, MTLBlendFactorOneMinusSourceAlpha,
+        MTLBlendFactorDestinationAlpha, MTLBlendFactorOneMinusDestinationAlpha, MTLBlendFactorDestinationColor,
+        MTLBlendFactorOneMinusDestinationColor, MTLBlendFactorSourceAlphaSaturated
+    };
+    return factor < std::size(factors) ? factors[factor] : MTLBlendFactorOne;
+}
+id<MTLRenderPipelineState> pipeline(unsigned src, unsigned dst, bool display = false) {
+    auto p = [MTLRenderPipelineDescriptor new];
+    p.vertexFunction = [shaders newFunctionWithName:display ? @"fullscreen" : @"transform"];
+    p.fragmentFunction = [shaders newFunctionWithName:display ? @"display" : @"shade"];
+    p.colorAttachments[0].pixelFormat = format;
+    if (!display) {
+        p.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
+        p.rasterSampleCount = samples;
+    }
+    if (src) {
+        auto a = p.colorAttachments[0];
+        a.blendingEnabled = YES;
+        a.sourceRGBBlendFactor = a.sourceAlphaBlendFactor = blend(src);
+        a.destinationRGBBlendFactor = a.destinationAlphaBlendFactor = blend(dst);
+    }
+    NSError *error = nil;
+    auto result = [gpu newRenderPipelineStateWithDescriptor:p error:&error];
+    if (!result) throw std::runtime_error(error.localizedDescription.UTF8String);
+    return result;
+}
+id<MTLSamplerState> sampler(unsigned key) {
+    auto &result = samplers[key];
+    if (!result) {
+        auto d = [MTLSamplerDescriptor new];
+        d.sAddressMode = key & 1 ? MTLSamplerAddressModeClampToEdge : MTLSamplerAddressModeRepeat;
+        d.tAddressMode = key & 2 ? MTLSamplerAddressModeClampToEdge : MTLSamplerAddressModeRepeat;
+        d.minFilter = key & 4 ? MTLSamplerMinMagFilterLinear : MTLSamplerMinMagFilterNearest;
+        d.magFilter = key & 8 ? MTLSamplerMinMagFilterLinear : MTLSamplerMinMagFilterNearest;
+        d.mipFilter = MTLSamplerMipFilter((key >> 4) & 3);
+        if (d.mipFilter == MTLSamplerMipFilterLinear && (key & 12) == 12)
+            d.maxAnisotropy = 4;
+        result = [gpu newSamplerStateWithDescriptor:d];
+    }
+    return result;
+}
+id<MTLTexture> makeTexture(int w, int h, int levels, MTLPixelFormat fmt, MTLTextureUsage usage, int count = 1) {
+    auto d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:fmt width:w height:h mipmapped:NO];
+    d.mipmapLevelCount = levels;
+    d.storageMode = fmt == MTLPixelFormatDepth32Float ? MTLStorageModePrivate : MTLStorageModeShared;
+    if (count > 1) {
+        d.textureType = MTLTextureType2DMultisample;
+        d.sampleCount = count;
+        d.storageMode = MTLStorageModePrivate;
+    }
+    d.usage = usage;
+    auto t = [gpu newTextureWithDescriptor:d];
+    if (!t) throw std::bad_alloc();
+    return t;
+}
+}
+
+int width() { return int(color.width); }
+int height() { return int(color.height); }
+bool start(SDL_Window *window, int w, int h, bool vsync, bool stats, int requestedSamples) {
+    @autoreleasepool {
+        gpu = MTLCreateSystemDefaultDevice();
+        if (!gpu) {
+            fprintf(stderr, "Metal is unavailable\n");
+            return false;
+        }
+        samples = [gpu supportsTextureSampleCount:requestedSamples] ? requestedSamples : 1;
+        queue = [gpu newCommandQueue];
+        if (window) {
+            view = SDL_Metal_CreateView(window);
+            if (!view) return false;
+            layer = (__bridge CAMetalLayer *)SDL_Metal_GetLayer(view);
+            layer.pixelFormat = format;
+            layer.device = gpu;
+            layer.displaySyncEnabled = vsync;
+            measurePresentation = stats;
+            if (stats) fprintf(stderr, "Drawable %.0fx%.0f, sync %d, buffers %lu\n",
+                layer.drawableSize.width, layer.drawableSize.height, int(layer.displaySyncEnabled),
+                (unsigned long)layer.maximumDrawableCount);
+        }
+        NSError *error = nil;
+        shaders = [gpu newLibraryWithSource:[NSString stringWithUTF8String:shaderSource] options:nil error:&error];
+        if (!shaders) {
+            fprintf(stderr, "Shader error: %s\n", error.localizedDescription.UTF8String);
+            return false;
+        }
+        blit = pipeline(0, 0, true);
+        color = makeTexture(w, h, 1, format, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
+        depth = makeTexture(w, h, 1, MTLPixelFormatDepth32Float, MTLTextureUsageRenderTarget);
+        if (samples > 1) {
+            msColor = makeTexture(w, h, 1, format, MTLTextureUsageRenderTarget, samples);
+            msDepth = makeTexture(w, h, 1, MTLPixelFormatDepth32Float, MTLTextureUsageRenderTarget, samples);
+        }
+        white = makeTexture(1, 1, 1, format, MTLTextureUsageShaderRead);
+        uint32_t pixel = 0xffffffff;
+        [white replaceRegion:MTLRegionMake2D(0, 0, 1, 1) mipmapLevel:0 withBytes:&pixel bytesPerRow:4];
+        for (int i = 0; i < 768; ++i) curve[i] = (i % 256) / 255.f;
+        fprintf(stderr, "Metal: %s, %d x %d%s\n", gpu.name.UTF8String, w, h, window ? "" : " offscreen");
+        if (stats) fprintf(stderr, "Metal samples: %d\n", samples);
+        clear(true, 0, true, 1);
+        return true;
+    }
+}
+void stop() {
+    @autoreleasepool {
+        sync();
+        for (auto &f : frames) f.chunks.clear();
+        pipelines.clear();
+        samplers.clear();
+        depthStates.clear();
+        white = color = depth = msColor = msDepth = nil;
+        blit = nil;
+        shaders = nil;
+        queue = nil;
+        layer = nil;
+        if (view) SDL_Metal_DestroyView(view);
+        view = nullptr;
+        gpu = nil;
+    }
+}
+void *texture(int w, int h, int levels) {
+    @autoreleasepool {
+        return (__bridge_retained void *)makeTexture(w, h, levels, format, MTLTextureUsageShaderRead);
+    }
+}
+void upload(void *handle, int level, int w, int h, const void *bgra) {
+    auto t = (__bridge id<MTLTexture>)handle;
+    [t replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:level withBytes:bgra bytesPerRow:w*4];
+}
+void release(void *handle) { if (handle) CFRelease(handle); }
+void gamma(const uint16_t *r, const uint16_t *g, const uint16_t *b) {
+    for (int i = 0; i < 256; ++i) {
+        curve[i] = r[i] / 65535.f;
+        curve[256+i] = g[i] / 65535.f;
+        curve[512+i] = b[i] / 65535.f;
+    }
+}
+
+void clear(bool rgb, uint32_t argb, bool zbuffer, float z) {
+    @autoreleasepool {
+        begin();
+        endPass();
+        auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
+        auto a = pass.colorAttachments[0];
+        a.texture = color;
+        a.loadAction = rgb ? MTLLoadActionClear : MTLLoadActionLoad;
+        a.storeAction = MTLStoreActionStore;
+        a.clearColor = MTLClearColorMake(((argb>>16)&255)/255., ((argb>>8)&255)/255., (argb&255)/255., 1);
+        pass.depthAttachment.texture = depth;
+        pass.depthAttachment.loadAction = zbuffer ? MTLLoadActionClear : MTLLoadActionLoad;
+        pass.depthAttachment.storeAction = MTLStoreActionStore;
+        pass.depthAttachment.clearDepth = z;
+        if (samples > 1) {
+            // LS3D may clear depth alone between the sky, world and HUD.
+            // Retain individual samples as well as a readable, resolved frame.
+            a.texture = msColor;
+            a.resolveTexture = color;
+            a.storeAction = MTLStoreActionStoreAndMultisampleResolve;
+            pass.depthAttachment.texture = msDepth;
+            pass.depthAttachment.resolveTexture = depth;
+            pass.depthAttachment.storeAction = MTLStoreActionStoreAndMultisampleResolve;
+        }
+        encoder = [commands renderCommandEncoderWithDescriptor:pass];
+    }
+}
+void draw(const State &s, Primitive primitive, const void *vertices, unsigned vertexCount,
+          const uint16_t *indices, unsigned count) {
+    @autoreleasepool {
+        if (!encoder) clear(false, 0, false, 1);
+        auto &p = pipelines[(s.srcBlend << 8) | s.dstBlend];
+        if (!p) p = pipeline(s.srcBlend, s.dstBlend);
+        [encoder setRenderPipelineState:p];
+        auto &d = depthStates[(s.depthTest << 1) | s.depthWrite];
+        if (!d) {
+            auto desc = [MTLDepthStencilDescriptor new];
+            desc.depthCompareFunction = MTLCompareFunction(s.depthTest - 1);
+            desc.depthWriteEnabled = s.depthWrite;
+            d = [gpu newDepthStencilStateWithDescriptor:desc];
+        }
+        [encoder setDepthStencilState:d];
+        // Projected surfaces share the receiver's depth. Scale the offset by
+        // its slope too, especially when looking along the road at a low angle.
+        [encoder setDepthBias:-float(s.bias) slopeScale:-0.125f * s.bias clamp:0];
+        // Clockwise is Metal's default front face. D3DCULL_CCW discards back faces.
+        [encoder setCullMode:s.cull == 3 ? MTLCullModeBack : s.cull == 2 ? MTLCullModeFront : MTLCullModeNone];
+        [encoder setTriangleFillMode:s.wireframe ? MTLTriangleFillModeLines : MTLTriangleFillModeFill];
+        const float *v = s.uniforms.viewport;
+        [encoder setViewport:MTLViewport{v[0], v[1], v[2], v[3], s.zmin, s.zmax}];
+        size_t off;
+        auto vb = frame().copy(vertices, vertexCount * s.uniforms.stride * 4, off);
+        [encoder setVertexBuffer:vb offset:off atIndex:0];
+        [encoder setVertexBytes:&s.uniforms length:sizeof(s.uniforms) atIndex:1];
+        [encoder setFragmentBytes:&s.uniforms length:sizeof(s.uniforms) atIndex:0];
+        for (int i = 0; i < 2; ++i) {
+            auto t = (__bridge id<MTLTexture>)s.textures[i];
+            [encoder setFragmentTexture:t ?: white atIndex:i];
+            [encoder setFragmentSamplerState:sampler(s.samplers[i]) atIndex:i];
+        }
+        constexpr MTLPrimitiveType types[] = { MTLPrimitiveTypePoint, MTLPrimitiveTypeLine,
+            MTLPrimitiveTypeLineStrip, MTLPrimitiveTypeTriangle, MTLPrimitiveTypeTriangleStrip };
+        if (indices) {
+            auto ib = frame().copy(indices, count * sizeof(*indices), off);
+            [encoder drawIndexedPrimitives:types[primitive] indexCount:count indexType:MTLIndexTypeUInt16
+                               indexBuffer:ib indexBufferOffset:off];
+        } else {
+            [encoder drawPrimitives:types[primitive] vertexStart:0 vertexCount:count];
+        }
+    }
+}
+// A submitted frame can spend multiple refresh periods waiting for display.
+// Measure actual presentation separately from game-loop throughput.
+static void displayTiming(double timestamp) {
+    static std::mutex mutex;
+    std::lock_guard<std::mutex> guard(mutex);
+    static double first, last, worst;
+    static unsigned count, dropped;
+    if (timestamp <= 0) {
+        if (++dropped % 120 == 0) fprintf(stderr, "Display: %u frames without a timestamp\n", dropped);
+        return;
+    }
+    if (!first) { first = last = timestamp; return; }
+    if (timestamp <= last) return;
+    worst = std::max(worst, timestamp - last);
+    last = timestamp;
+    if (++count < 120) return;
+    fprintf(stderr, "Display: %.1f fps, longest interval %.2f ms, %u discarded\n",
+        count / (last - first), worst * 1000, dropped);
+    first = last;
+    count = dropped = 0;
+    worst = 0;
+}
+
+void present() {
+    @autoreleasepool {
+        endPass();
+        if (layer) {
+            auto drawable = [layer nextDrawable];
+            if (drawable) {
+                begin();
+                auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
+                pass.colorAttachments[0].texture = drawable.texture;
+                pass.colorAttachments[0].loadAction = MTLLoadActionClear;
+                pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+                pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 1);
+                auto out = [commands renderCommandEncoderWithDescriptor:pass];
+                double w = drawable.texture.width, h = drawable.texture.height;
+                double scale = std::min(w / width(), h / height());
+                double sx = width()*scale, sy = height()*scale;
+                [out setViewport:MTLViewport{(w-sx)/2, (h-sy)/2, sx, sy, 0, 1}];
+                [out setRenderPipelineState:blit];
+                [out setFragmentTexture:color atIndex:0];
+                [out setFragmentBytes:curve length:sizeof(curve) atIndex:0];
+                [out drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                [out endEncoding];
+                if (measurePresentation)
+                    [drawable addPresentedHandler:^(id<MTLDrawable> d) { displayTiming(d.presentedTime); }];
+                [commands presentDrawable:drawable];
+            }
+        }
+        submit();
+    }
+}
+void readback(void *bgra) {
+    sync();
+    [color getBytes:bgra bytesPerRow:width()*4 fromRegion:MTLRegionMake2D(0, 0, width(), height()) mipmapLevel:0];
+}
+void readDepth(uint16_t *dst) {
+    @autoreleasepool {
+        endPass();
+        begin();
+        size_t pitch = (width()*4 + 255) & ~size_t(255);
+        auto data = [gpu newBufferWithLength:pitch*height() options:MTLResourceStorageModeShared];
+        auto copy = [commands blitCommandEncoder];
+        [copy copyFromTexture:depth sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0)
+                   sourceSize:MTLSizeMake(width(), height(), 1) toBuffer:data destinationOffset:0
+       destinationBytesPerRow:pitch destinationBytesPerImage:pitch*height()];
+        [copy endEncoding];
+        sync();
+        auto p = static_cast<const float *>(data.contents);
+        for (int y = 0; y < height(); ++y)
+            for (int x = 0; x < width(); ++x)
+                *dst++ = uint16_t(std::clamp(p[y*pitch/4+x], 0.f, 1.f) * 65535.f);
+    }
+}
+bool capture(const char *path) {
+    @autoreleasepool {
+        std::vector<uint32_t> pixels(width() * height());
+        readback(pixels.data());
+        auto space = CGColorSpaceCreateDeviceRGB();
+        auto ctx = CGBitmapContextCreate(pixels.data(), width(), height(), 8, width()*4, space,
+            uint32_t(kCGBitmapByteOrder32Little) | uint32_t(kCGImageAlphaNoneSkipFirst));
+        CGColorSpaceRelease(space);
+        if (!ctx) return false;
+        auto img = CGBitmapContextCreateImage(ctx);
+        auto url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
+        auto file = CGImageDestinationCreateWithURL((__bridge CFURLRef)url, CFSTR("public.png"), 1, nullptr);
+        bool success = false;
+        if (file) {
+            CGImageDestinationAddImage(file, img, nullptr);
+            success = CGImageDestinationFinalize(file);
+            CFRelease(file);
+        }
+        CGImageRelease(img);
+        CGContextRelease(ctx);
+        return success;
+    }
+}
+}

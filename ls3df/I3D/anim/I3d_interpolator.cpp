@@ -308,11 +308,19 @@ void I3D_interpolator::Update()
                 continue;
             const ushort *times = keys[i].note;
             int n = keys[i].num_note;
+#ifdef __APPLE__
+            const uint *offsets = (const uint *)KeyValues(times, n);
+#else
             const char *const *notes = (const char *const *)KeyValues(times, n);
+#endif
             bool wrap = ipol_set->anims[i].delta >= 0 ? t < t_last : t >= t_last;
             for (int j = 0; j < n; j++, times++) {
                 if (wrap ? *times > t_last || *times <= t : *times > t_last && *times <= t) {
+#ifdef __APPLE__
+                    ptr_uint note = (ptr_uint)(offsets + n) + offsets[j];
+#else
                     uint note = (uint)notes[j];
+#endif
                     uint time = *times * ANIM_TIME_UNIT;
                     frame->m_pCallback(frame, CBM_ANIMNOTE_STRING, note, time);
                 }
@@ -367,7 +375,7 @@ I3D_IPolSet::~I3D_IPolSet()
 // FUNCTION: LS3DF11 0x1001de00
 void I3D_IPolSet::Clear()
 {
-    I3D_interpolator **p = &interpolators[0];
+    I3D_interpolator **p = interpolators.begin();
     for (int i = interpolators.size(); i--; p++) {
         I3D_interpolator *ip = *p;
         delete ip;
@@ -400,7 +408,7 @@ void I3D_IPolSet::Tick(const int *const times)
     if (!changed)
         return;
     changed = false;
-    I3D_interpolator **p = &interpolators[0];
+    I3D_interpolator **p = interpolators.begin();
     for (int j = interpolators.size(); j--; p++)
         (*p)->Update();
     for (i = 0; i < I3D_MAX_ANIMS; i++) {
@@ -409,7 +417,7 @@ void I3D_IPolSet::Tick(const int *const times)
         anims[i].last_time = anims[i].time;
         if (anims[i].time >= 0 && anims[i].time < anims[i].set->GetEndTime())
             continue;
-        p = &interpolators[0];
+        p = interpolators.begin();
         for (int k = interpolators.size(); k--; p++) {
             I3D_frame *frm = (*p)->frame;
             if (frm && (frm->m_FrmFlags & CBM_ANIM_FINISH)) {
@@ -448,7 +456,7 @@ void I3D_IPolSet::Tick(int time)
     if (!changed)
         return;
     changed = false;
-    I3D_interpolator **p = &interpolators[0];
+    I3D_interpolator **p = interpolators.begin();
     for (int j = interpolators.size(); j--; p++)
         (*p)->Update();
     for (i = 0; i < I3D_MAX_ANIMS; i++) {
@@ -457,7 +465,7 @@ void I3D_IPolSet::Tick(int time)
         anims[i].last_time = anims[i].time;
         if (anims[i].time >= 0 && anims[i].time < anims[i].set->GetEndTime())
             continue;
-        p = &interpolators[0];
+        p = interpolators.begin();
         for (int k = interpolators.size(); k--; p++) {
             I3D_frame *frm = (*p)->frame;
             if (frm && (frm->m_FrmFlags & CBM_ANIM_FINISH)) {
@@ -487,7 +495,7 @@ LS3D_RESULT I3D_IPolSet::SetAnimation(I3D_animation_set *set, uint index, float 
 {
     if (anims[index].set != set) {
         if (anims[index].set) {
-            I3D_interpolator **p = &interpolators[0];
+            I3D_interpolator **p = interpolators.begin();
             for (int i = interpolators.size(); i--; p++)
                 (*p)->keys[index].flags = 0;
             anims[index].set->Release();
@@ -514,10 +522,10 @@ LS3D_RESULT I3D_IPolSet::SetAnimation(I3D_animation_set *set, uint index, float 
         I3D_frame **fp;
         int n;
         if (frame->GetType() == FRAME_MODEL) {
-            fp = &((I3D_model *)frame)->frames[0];
+            fp = ((I3D_model *)frame)->frames.begin();
             n = ((I3D_model *)frame)->frames.size();
         } else {
-            fp = &((I3D_scene *)frame)->owned_frames[0];
+            fp = ((I3D_scene *)frame)->owned_frames.begin();
             n = ((I3D_scene *)frame)->owned_frames.size();
         }
         for (; n--; fp++) {
@@ -596,7 +604,7 @@ LS3D_RESULT I3D_IPolSet::SetPose(const char *frame_name, I3D_pose *pose)
 // FUNCTION: LS3DF11 0x1001e380
 LS3D_RESULT I3D_IPolSet::SetPose(I3D_pose_set *const set)
 {
-    I3D_pose **p = &set->poses[0];
+    I3D_pose **p = set->poses.begin();
     for (int i = set->poses.size(); i--; p++) {
         I3D_interpolator *ip = GetFrameInterpolator((*p)->GetName());
         if (!ip)
@@ -611,7 +619,7 @@ LS3D_RESULT I3D_IPolSet::SetPose(I3D_pose_set *const set)
 // FUNCTION: LS3DF11 0x1001e3e0
 void I3D_IPolSet::SetPoseBlend(float blend)
 {
-    I3D_interpolator **p = &interpolators[0];
+    I3D_interpolator **p = interpolators.begin();
     for (int i = interpolators.size(); i--; p++)
         (*p)->SetPoseBlend(blend);
     changed = true;
@@ -623,7 +631,7 @@ void I3D_IPolSet::SetPoseBlend(float blend)
 LS3D_RESULT I3D_IPolSet::SetPoseBlend(float blend, I3D_pose_set *const set)
 {
     changed = true;
-    I3D_pose **p = &set->poses[0];
+    I3D_pose **p = set->poses.begin();
     for (int i = set->poses.size(); i--; p++) {
         I3D_interpolator *ip = GetFrameInterpolator((*p)->GetName());
         if (!ip)
@@ -638,7 +646,7 @@ LS3D_RESULT I3D_IPolSet::SetPoseBlend(float blend, I3D_pose_set *const set)
 // FUNCTION: LS3DF11 0x1001e480
 float I3D_IPolSet::GetPoseBlend() const
 {
-    I3D_interpolator *const *p = &interpolators[0];
+    I3D_interpolator *const *p = interpolators.begin();
     for (int i = interpolators.size(); i--; p++) {
         if ((*p)->pose)
             return (*p)->pose_blend;
@@ -650,7 +658,7 @@ float I3D_IPolSet::GetPoseBlend() const
 // FUNCTION: LS3DF11 0x1001e4c0
 void I3D_IPolSet::ResetAllPoses()
 {
-    I3D_interpolator **p = &interpolators[0];
+    I3D_interpolator **p = interpolators.begin();
     for (int i = interpolators.size(); i--; p++) {
         if ((*p)->pose)
             (*p)->SetPose(NULL);
@@ -689,7 +697,7 @@ void I3D_IPolSet::m_releaseUnusedInterpolators()
 // FUNCTION: LS3DF11 0x1001e580
 I3D_interpolator *I3D_IPolSet::GetFrameInterpolator(I3D_frame *const frm)
 {
-    I3D_interpolator **p = &interpolators[0];
+    I3D_interpolator **p = interpolators.begin();
     for (int i = interpolators.size(); i--; p++) {
         if ((*p)->frame == frm)
             return *p;
@@ -711,7 +719,7 @@ I3D_interpolator *I3D_IPolSet::GetFrameInterpolator(I3D_frame *const frm)
 // FUNCTION: LS3DF11 0x1001e6c0
 I3D_interpolator *I3D_IPolSet::GetFrameInterpolator(const char *frame_name)
 {
-    I3D_interpolator **p = &interpolators[0];
+    I3D_interpolator **p = interpolators.begin();
     for (int i = interpolators.size(); i--; p++) {
         if (!strcmp((*p)->frame->GetOrigName(), frame_name))
             return *p;

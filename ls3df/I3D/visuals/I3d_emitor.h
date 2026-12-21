@@ -67,8 +67,8 @@ private:
 public:
     // The mesh of the particles it creates (PS2 SetTexture's slot)
     virtual void __stdcall SetMesh(I3D_mesh_object *const m);
-    virtual LS3D_RESULT __stdcall SetParam(PARTICLE_PARAM param, uint value);
-    virtual uint __stdcall GetParam(PARTICLE_PARAM param);
+    virtual LS3D_RESULT __stdcall SetParam(PARTICLE_PARAM param, ptr_uint value);
+    virtual ptr_uint __stdcall GetParam(PARTICLE_PARAM param);
     // The parameters' defaults
     virtual void __stdcall Reset();
     // Kills its particles (PS2 name)

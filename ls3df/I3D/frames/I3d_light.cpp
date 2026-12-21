@@ -48,7 +48,7 @@ I3D_light::I3D_light()
 // FUNCTION: LS3DF11 0x10020290
 I3D_light::~I3D_light()
 {
-    I3D_sector **p = &sectors[0];
+    I3D_sector **p = sectors.begin();
     for (int i = sectors.size(); i--; p++)
         (*p)->DeleteLight(this);
 }

@@ -1,0 +1,434 @@
+#include <d3d8.h>
+#include "host.h"
+#include "display.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+
+HRESULT D3DBuffer::Lock(UINT start, UINT size, BYTE **out, DWORD) {
+    if (!out || size_t(start) + size > bytes.size()) return D3DERR_INVALIDCALL;
+    *out = bytes.data() + start;
+    return S_OK;
+}
+
+namespace {
+int pixelSize(D3DFORMAT f) {
+    switch (f) {
+    case D3DFMT_A8R8G8B8: case D3DFMT_X8R8G8B8: return 4;
+    case D3DFMT_R8G8B8: return 3;
+    case D3DFMT_A1R5G5B5: case D3DFMT_X1R5G5B5: case D3DFMT_A4R4G4B4: case D3DFMT_X4R4G4B4:
+    case D3DFMT_R5G6B5: case D3DFMT_D16_LOCKABLE: return 2;
+    case D3DFMT_L8: case D3DFMT_A8: return 1;
+    default: return 0;
+    }
+}
+bool inside(const RECT &r, const D3DSURFACE_DESC &d) {
+    return r.left >= 0 && r.top >= 0 && r.right > r.left && r.bottom > r.top &&
+        unsigned(r.right) <= d.Width && unsigned(r.bottom) <= d.Height;
+}
+void *prepare(IDirect3DTexture8 *t) {
+    if (!t) return nullptr;
+    if (t->native && std::none_of(t->levels.begin(), t->levels.end(), [](auto s) { return s->dirty; }))
+        return t->native;
+    // In-flight command buffers may still sample the previous contents.
+    metal::release(t->native);
+    auto &base = t->levels.front()->desc;
+    t->native = metal::texture(base.Width, base.Height, t->levels.size());
+    std::vector<uint32_t> pixels;
+    int level = 0;
+    for (auto s : t->levels) {
+        const auto &d = s->desc;
+        const BYTE *data = s->bytes.data();
+        if (d.Format != D3DFMT_A8R8G8B8) {
+            pixels.resize(d.Width*d.Height);
+            auto words = reinterpret_cast<const uint16_t *>(data);
+            for (size_t i = 0; i < pixels.size(); ++i) {
+                unsigned v = pixelSize(d.Format) == 2 ? words[i] : 0;
+                unsigned r = 255, g = 255, b = 255, a = 255;
+                switch (d.Format) {
+                case D3DFMT_X8R8G8B8: pixels[i] = reinterpret_cast<const uint32_t *>(data)[i] | 0xff000000; continue;
+                case D3DFMT_R8G8B8: b = data[i*3]; g = data[i*3+1]; r = data[i*3+2]; break;
+                case D3DFMT_A8: a = data[i]; break;
+                case D3DFMT_L8: r = g = b = data[i]; break;
+                case D3DFMT_A4R4G4B4: a = (v >> 12)*17; [[fallthrough]];
+                case D3DFMT_X4R4G4B4: r = ((v>>8)&15)*17; g = ((v>>4)&15)*17; b = (v&15)*17; break;
+                case D3DFMT_A1R5G5B5: a = v & 0x8000 ? 255 : 0; [[fallthrough]];
+                case D3DFMT_X1R5G5B5: r = ((v>>10)&31)*255/31; g = ((v>>5)&31)*255/31; b = (v&31)*255/31; break;
+                case D3DFMT_R5G6B5: r = (v>>11)*255/31; g = ((v>>5)&63)*255/63; b = (v&31)*255/31; break;
+                default: break;
+                }
+                pixels[i] = (a<<24) | (r<<16) | (g<<8) | b;
+            }
+            data = reinterpret_cast<const BYTE *>(pixels.data());
+        }
+        metal::upload(t->native, level++, d.Width, d.Height, data);
+        s->dirty = false;
+    }
+    return t->native;
+}
+template<class T> void bindResource(T *&slot, T *value) {
+    if (value) value->AddRef();
+    if (slot) slot->Release();
+    slot = value;
+}
+float asFloat(DWORD n) {
+    float x;
+    memcpy(&x, &n, 4);
+    return x;
+}
+D3DMATRIX product(const D3DMATRIX &a, const D3DMATRIX &b) {
+    D3DMATRIX m = {};
+    for (int i=0; i<4; ++i)
+        for (int j=0; j<4; ++j)
+            for (int k=0; k<4; ++k)
+                m.m[i][j] += a.m[i][k] * b.m[k][j];
+    return m;
+}
+unsigned vertexCount(D3DPRIMITIVETYPE primitive, UINT n) {
+    switch (primitive) {
+        case D3DPT_POINTLIST: return n;
+        case D3DPT_LINELIST: return n*2;
+        case D3DPT_LINESTRIP: return n+1;
+        case D3DPT_TRIANGLELIST: return n*3;
+        default: return n+2;
+    }
+}
+}
+
+IDirect3DSurface8::IDirect3DSurface8(UINT w, UINT h, D3DFORMAT f) : pitch(w*pixelSize(f)) {
+    desc.Width = w;
+    desc.Height = h;
+    desc.Type = D3DRTYPE_SURFACE;
+    desc.Format = f;
+    desc.Size = h*pitch;
+    bytes.resize(desc.Size);
+}
+HRESULT IDirect3DSurface8::LockRect(D3DLOCKED_RECT *out, const RECT *r, DWORD flags) {
+    if (!out || (r && !inside(*r, desc))) return D3DERR_INVALIDCALL;
+    out->Pitch = pitch;
+    out->pBits = bytes.data() + (r ? r->top*pitch + r->left*pixelSize(desc.Format) : 0);
+    if (!(flags & D3DLOCK_READONLY)) dirty = true;
+    return S_OK;
+}
+HRESULT IDirect3DSurface8::UnlockRect() { return S_OK; }
+IDirect3DTexture8::~IDirect3DTexture8() {
+    for (auto s : levels) s->Release();
+    metal::release(native);
+}
+HRESULT IDirect3DTexture8::GetLevelDesc(UINT i, D3DSURFACE_DESC *d) {
+    return i < levels.size() ? levels[i]->GetDesc(d) : D3DERR_INVALIDCALL;
+}
+HRESULT IDirect3DTexture8::GetSurfaceLevel(UINT i, IDirect3DSurface8 **s) {
+    if (i >= levels.size()) return D3DERR_INVALIDCALL;
+    *s = levels[i];
+    (*s)->AddRef();
+    return S_OK;
+}
+HRESULT IDirect3DTexture8::LockRect(UINT i, D3DLOCKED_RECT *out, const RECT *r, DWORD flags) {
+    return i < levels.size() ? levels[i]->LockRect(out, r, flags) : D3DERR_INVALIDCALL;
+}
+HRESULT IDirect3DTexture8::UnlockRect(UINT i) {
+    return i < levels.size() ? levels[i]->UnlockRect() : D3DERR_INVALIDCALL;
+}
+HRESULT IDirect3DTexture8::AddDirtyRect(const RECT *) { levels[0]->dirty = true; return S_OK; }
+
+struct IDirect3DDevice8::Context {
+    struct States {
+        DWORD rs[256] = {};
+        DWORD stage[2][32] = {};
+        DWORD fvf = 0;
+    } state;
+    // IGraph records one reset block. Leave every state it did not set (e.g.
+    // the texture filters configured later in Init) alone on playback.
+    struct Assignment { DWORD *slot; DWORD value; };
+    std::vector<Assignment> block;
+    bool recording = false;
+    void set(DWORD &slot, DWORD value) {
+        if (recording) block.push_back({&slot, value});
+        else slot = value;
+    }
+    D3DVIEWPORT8 viewport = {0, 0, UINT(metal::width()), UINT(metal::height()), 0, 1};
+    D3DMATRIX world = {}, view = {}, projection = {};
+    D3DGAMMARAMP ramp;
+    IDirect3DTexture8 *textures[2] = {};
+    IDirect3DIndexBuffer8 *ib = nullptr;
+    IDirect3DVertexBuffer8 *vb = nullptr;
+    UINT base = 0, stride = 0;
+    std::vector<uint16_t> fan;
+    Context() {
+        for (int i=0; i<4; ++i) world.m[i][i] = view.m[i][i] = projection.m[i][i] = 1;
+        for (int i=0; i<256; ++i) ramp.red[i] = ramp.green[i] = ramp.blue[i] = i*257;
+        state.rs[D3DRS_ZENABLE] = state.rs[D3DRS_ZWRITEENABLE] = TRUE;
+        state.rs[D3DRS_ZFUNC] = D3DCMP_LESSEQUAL;
+    }
+    ~Context() {
+        if (vb) vb->Release();
+        if (ib) ib->Release();
+        for (auto t : textures) if (t) t->Release();
+    }
+    D3DMATRIX transform() const { return product(product(world, view), projection); }
+
+    HRESULT draw(D3DPRIMITIVETYPE type, UINT prims, const void *verts, unsigned strideBytes,
+                 const uint16_t *idx, size_t limit) {
+        if (!prims) return S_OK;
+        if (!verts || !strideBytes || type < 1 || type > 6) return D3DERR_INVALIDCALL;
+        auto count = vertexCount(type, prims);
+        if (type == D3DPT_TRIANGLEFAN) {
+            fan.resize(prims*3);
+            for (unsigned i=0; i<prims; ++i) {
+                fan[3*i] = idx ? idx[0] : 0;
+                fan[3*i+1] = idx ? idx[i+1] : i+1;
+                fan[3*i+2] = idx ? idx[i+2] : i+2;
+            }
+            idx = fan.data();
+            count = fan.size();
+            type = D3DPT_TRIANGLELIST;
+        }
+        unsigned first = 0, end = count;
+        if (idx) {
+            auto bounds = std::minmax_element(idx, idx + count);
+            first = *bounds.first;
+            end = *bounds.second + 1;
+        }
+        if (end > limit || !viewport.Width || !viewport.Height) return D3DERR_INVALIDCALL;
+        auto r = state.rs;
+        auto fvf = state.fvf;
+        metal::State s = {};
+        auto &u = s.uniforms;
+        auto m = transform();
+        memcpy(u.transform, &m, sizeof(m));
+        u.viewport[0] = viewport.X;
+        u.viewport[1] = viewport.Y;
+        u.viewport[2] = viewport.Width;
+        u.viewport[3] = viewport.Height;
+        s.zmin = viewport.MinZ;
+        s.zmax = viewport.MaxZ;
+        u.stride = strideBytes/4;
+        u.first = first;
+        u.screen = (fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW;
+        unsigned offset = u.screen ? 4 : 3;
+        if (fvf & D3DFVF_NORMAL) offset += 3;
+        if (fvf & D3DFVF_DIFFUSE) u.color = offset++;
+        if (fvf & D3DFVF_SPECULAR) u.specular = offset++;
+        u.uv = offset;
+        u.pairs = (fvf & D3DFVF_TEXCOUNT_MASK) >> D3DFVF_TEXCOUNT_SHIFT;
+        if (offset + 2*u.pairs > u.stride) return D3DERR_INVALIDCALL;
+        u.factor = r[D3DRS_TEXTUREFACTOR];
+        for (int i=0; i<2; ++i) {
+            auto t = state.stage[i];
+            u.stage[i] = {t[D3DTSS_COLOROP], t[D3DTSS_COLORARG1], t[D3DTSS_COLORARG2],
+                t[D3DTSS_ALPHAOP], t[D3DTSS_ALPHAARG1], t[D3DTSS_ALPHAARG2],
+                t[D3DTSS_TEXCOORDINDEX], asFloat(t[D3DTSS_MIPMAPLODBIAS])};
+            if (t[D3DTSS_COLOROP] > D3DTOP_DISABLE) s.textures[i] = prepare(textures[i]);
+            s.samplers[i] = (t[D3DTSS_ADDRESSU] == D3DTADDRESS_CLAMP) |
+                ((t[D3DTSS_ADDRESSV] == D3DTADDRESS_CLAMP) << 1) |
+                ((t[D3DTSS_MINFILTER] == D3DTEXF_LINEAR) << 2) |
+                ((t[D3DTSS_MAGFILTER] == D3DTEXF_LINEAR) << 3) | (t[D3DTSS_MIPFILTER] << 4);
+        }
+        if (r[D3DRS_ALPHATESTENABLE]) u.alphaTest = r[D3DRS_ALPHAFUNC];
+        u.alphaRef = r[D3DRS_ALPHAREF] & 255;
+        if (r[D3DRS_FOGENABLE]) u.fog = r[D3DRS_FOGTABLEMODE] ? r[D3DRS_FOGTABLEMODE] : 4;
+        u.fogColor = r[D3DRS_FOGCOLOR];
+        u.fogStart = asFloat(r[D3DRS_FOGSTART]);
+        u.fogEnd = asFloat(r[D3DRS_FOGEND]);
+        u.density = asFloat(r[D3DRS_FOGDENSITY]);
+        if (r[D3DRS_ALPHABLENDENABLE]) {
+            s.srcBlend = r[D3DRS_SRCBLEND];
+            s.dstBlend = r[D3DRS_DESTBLEND];
+        }
+        s.depthTest = r[D3DRS_ZENABLE] ? r[D3DRS_ZFUNC] : DWORD(D3DCMP_ALWAYS);
+        s.depthWrite = r[D3DRS_ZENABLE] && r[D3DRS_ZWRITEENABLE];
+        s.cull = r[D3DRS_CULLMODE];
+        s.bias = r[D3DRS_ZBIAS];
+        s.wireframe = r[D3DRS_FILLMODE] == D3DFILL_WIREFRAME;
+        metal::draw(s, metal::Primitive(type-1), static_cast<const BYTE *>(verts) + first*strideBytes,
+                    end-first, idx, count);
+        return S_OK;
+    }
+};
+
+IDirect3DDevice8::IDirect3DDevice8() : ctx(new Context) {}
+IDirect3DDevice8::~IDirect3DDevice8() { delete ctx; }
+HRESULT IDirect3DDevice8::SetRenderState(D3DRENDERSTATETYPE key, DWORD value) {
+    if (key >= 256) return D3DERR_INVALIDCALL;
+    ctx->set(ctx->state.rs[key], value);
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::GetRenderState(D3DRENDERSTATETYPE key, DWORD *out) {
+    if (key >= 256) return D3DERR_INVALIDCALL;
+    *out = ctx->state.rs[key];
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::SetTextureStageState(DWORD i, D3DTEXTURESTAGESTATETYPE key, DWORD value) {
+    if (i >= 2 || key >= 32) return D3DERR_INVALIDCALL;
+    ctx->set(ctx->state.stage[i][key], value);
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::SetTexture(DWORD i, IDirect3DTexture8 *t) {
+    if (i >= 2) return D3DERR_INVALIDCALL;
+    bindResource(ctx->textures[i], t);
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::SetTransform(D3DTRANSFORMSTATETYPE type, const D3DMATRIX *m) {
+    switch (type) {
+        case D3DTS_WORLD: ctx->world = *m; break;
+        case D3DTS_VIEW: ctx->view = *m; break;
+        case D3DTS_PROJECTION: ctx->projection = *m; break;
+        default: return D3DERR_INVALIDCALL;
+    }
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::SetViewport(const D3DVIEWPORT8 *v) { ctx->viewport = *v; return S_OK; }
+HRESULT IDirect3DDevice8::SetStreamSource(UINT n, IDirect3DVertexBuffer8 *v, UINT stride) {
+    if (n) return D3DERR_INVALIDCALL;
+    bindResource(ctx->vb, v);
+    ctx->stride = stride;
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::SetIndices(IDirect3DIndexBuffer8 *ib, UINT base) {
+    bindResource(ctx->ib, ib);
+    ctx->base = base;
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::SetVertexShader(DWORD fvf) { ctx->set(ctx->state.fvf, fvf); return S_OK; }
+HRESULT IDirect3DDevice8::CreateVertexShader(const DWORD *decl, const DWORD *code, DWORD *out, DWORD) {
+    if (code || decl[0] != D3DVSD_STREAM(0) ||
+        decl[1] != D3DVSD_REG(D3DVSDE_POSITION, D3DVSDT_FLOAT3)) return D3DERR_INVALIDCALL;
+    *out = D3DFVF_XYZ;
+    if (decl[2] != D3DVSD_END()) {
+        *out |= D3DFVF_DIFFUSE | (decl[4] == D3DVSD_END() ? D3DFVF_TEX1 : D3DFVF_TEX2);
+    }
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::CreateTexture(UINT w, UINT h, UINT levels, DWORD, D3DFORMAT format,
+                                        D3DPOOL pool, IDirect3DTexture8 **out) {
+    if (!w || !h || !pixelSize(format)) return D3DERR_INVALIDCALL;
+    auto t = new IDirect3DTexture8;
+    for (;;) {
+        auto s = new IDirect3DSurface8(w, h, format);
+        s->desc.Pool = pool;
+        t->levels.push_back(s);
+        if (t->levels.size() == levels || (w == 1 && h == 1)) break;
+        w = std::max(1u, w/2);
+        h = std::max(1u, h/2);
+    }
+    *out = t;
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::CreateImageSurface(UINT w, UINT h, D3DFORMAT format, IDirect3DSurface8 **out) {
+    if (!pixelSize(format)) return D3DERR_INVALIDCALL;
+    *out = new IDirect3DSurface8(w, h, format);
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::CreateVertexBuffer(UINT size, DWORD, DWORD fvf, D3DPOOL, IDirect3DVertexBuffer8 **out) {
+    *out = new IDirect3DVertexBuffer8;
+    (*out)->bytes.resize(size);
+    (*out)->fvf = fvf;
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::CreateIndexBuffer(UINT size, DWORD, D3DFORMAT format, D3DPOOL, IDirect3DIndexBuffer8 **out) {
+    if (format != D3DFMT_INDEX16) return D3DERR_INVALIDCALL;
+    *out = new IDirect3DIndexBuffer8;
+    (*out)->bytes.resize(size);
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::ProcessVertices(UINT src, UINT dst, UINT count, IDirect3DVertexBuffer8 *out, DWORD) {
+    auto m = ctx->transform();
+    auto v = ctx->viewport;
+    auto f = out->fvf;
+    unsigned stride = 16 + 4*bool(f & D3DFVF_DIFFUSE) + 4*bool(f & D3DFVF_SPECULAR) +
+                      8*((f & D3DFVF_TEXCOUNT_MASK) >> D3DFVF_TEXCOUNT_SHIFT);
+    if (!ctx->vb || (size_t(src)+count)*ctx->stride > ctx->vb->bytes.size() ||
+        (size_t(dst)+count)*stride > out->bytes.size()) return D3DERR_INVALIDCALL;
+    for (unsigned i=0; i<count; ++i) {
+        auto p = reinterpret_cast<const float *>(ctx->vb->bytes.data() + (src+i)*ctx->stride);
+        auto q = reinterpret_cast<float *>(out->bytes.data() + (dst+i)*stride);
+        for (int j=0; j<4; ++j)
+            q[j] = p[0]*m.m[0][j] + p[1]*m.m[1][j] + p[2]*m.m[2][j] + m.m[3][j];
+        q[3] = q[3] ? 1/q[3] : 1;
+        q[0] = v.X + (1 + q[0]*q[3])*v.Width*0.5f;
+        q[1] = v.Y + (1 - q[1]*q[3])*v.Height*0.5f;
+        q[2] = v.MinZ + q[2]*q[3]*(v.MaxZ-v.MinZ);
+    }
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::DrawPrimitive(D3DPRIMITIVETYPE t, UINT first, UINT n) {
+    if (!ctx->vb || !ctx->stride || first > ctx->vb->bytes.size()/ctx->stride) return D3DERR_INVALIDCALL;
+    auto &b = ctx->vb->bytes;
+    return ctx->draw(t, n, b.data()+first*ctx->stride, ctx->stride, nullptr, b.size()/ctx->stride-first);
+}
+HRESULT IDirect3DDevice8::DrawPrimitiveUP(D3DPRIMITIVETYPE t, UINT n, const void *p, UINT stride) {
+    return ctx->draw(t, n, p, stride, nullptr, vertexCount(t, n));
+}
+HRESULT IDirect3DDevice8::DrawIndexedPrimitive(D3DPRIMITIVETYPE t, UINT, UINT, UINT start, UINT n) {
+    if (!ctx->vb || !ctx->ib || !ctx->stride || ctx->base > ctx->vb->bytes.size()/ctx->stride ||
+        size_t(start)+vertexCount(t, n) > ctx->ib->bytes.size()/2) return D3DERR_INVALIDCALL;
+    auto &b = ctx->vb->bytes;
+    auto idx = reinterpret_cast<const uint16_t *>(ctx->ib->bytes.data()) + start;
+    return ctx->draw(t, n, b.data()+ctx->base*ctx->stride, ctx->stride, idx, b.size()/ctx->stride-ctx->base);
+}
+HRESULT IDirect3DDevice8::DrawIndexedPrimitiveUP(D3DPRIMITIVETYPE t, UINT first, UINT count, UINT n,
+    const void *idx, D3DFORMAT fmt, const void *p, UINT stride) {
+    if (fmt != D3DFMT_INDEX16) return D3DERR_INVALIDCALL;
+    return ctx->draw(t, n, p, stride, static_cast<const uint16_t *>(idx), size_t(first)+count);
+}
+HRESULT IDirect3DDevice8::BeginStateBlock() { ctx->block.clear(); ctx->recording = true; return S_OK; }
+HRESULT IDirect3DDevice8::EndStateBlock(DWORD *out) { ctx->recording = false; *out = 1; return S_OK; }
+HRESULT IDirect3DDevice8::ApplyStateBlock(DWORD) {
+    for (const auto &entry : ctx->block) *entry.slot = entry.value;
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::DeleteStateBlock(DWORD) { return S_OK; }
+HRESULT IDirect3DDevice8::BeginScene() { return S_OK; }
+HRESULT IDirect3DDevice8::EndScene() { return S_OK; }
+HRESULT IDirect3DDevice8::Clear(DWORD, const D3DRECT *, DWORD flags, D3DCOLOR color, float z, DWORD) {
+    metal::clear(flags & D3DCLEAR_TARGET, color, flags & D3DCLEAR_ZBUFFER, z);
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::Present(const RECT *, const RECT *, HWND, const void *) {
+    metal::present();
+    mafia::framePresented();
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::CopyRects(IDirect3DSurface8 *src, const RECT *rects, UINT n,
+                                    IDirect3DSurface8 *dst, const POINT *points) {
+    if (src->desc.Format != dst->desc.Format) return D3DERR_INVALIDCALL;
+    int size = pixelSize(src->desc.Format);
+    RECT whole = {0, 0, int(src->desc.Width), int(src->desc.Height)};
+    for (UINT i=0; i<std::max(1u, n); ++i) {
+        RECT r = rects ? rects[i] : whole;
+        POINT p = points ? points[i] : POINT{r.left, r.top};
+        int w = r.right-r.left, h = r.bottom-r.top;
+        if (!inside(r, src->desc) || !inside({p.x, p.y, p.x+w, p.y+h}, dst->desc)) return D3DERR_INVALIDCALL;
+        for (int row=0; row<h; ++row)
+            memcpy(dst->bytes.data() + (p.y+row)*dst->pitch + p.x*size,
+                   src->bytes.data() + (r.top+row)*src->pitch + r.left*size, w*size);
+    }
+    dst->dirty = true;
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::UpdateTexture(IDirect3DTexture8 *src, IDirect3DTexture8 *dst) {
+    for (auto d : dst->levels)
+        for (auto s : src->levels)
+            if (s->desc.Width == d->desc.Width && s->desc.Height == d->desc.Height) {
+                if (FAILED(CopyRects(s, nullptr, 0, d, nullptr))) return D3DERR_INVALIDCALL;
+                break;
+            }
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::GetRenderTarget(IDirect3DSurface8 **out) {
+    *out = new IDirect3DSurface8(metal::width(), metal::height(), D3DFMT_X8R8G8B8);
+    metal::readback((*out)->bytes.data());
+    return S_OK;
+}
+HRESULT IDirect3DDevice8::GetDepthStencilSurface(IDirect3DSurface8 **out) {
+    *out = new IDirect3DSurface8(metal::width(), metal::height(), D3DFMT_D16_LOCKABLE);
+    metal::readDepth(reinterpret_cast<uint16_t *>((*out)->bytes.data()));
+    return S_OK;
+}
+void IDirect3DDevice8::GetGammaRamp(D3DGAMMARAMP *ramp) { *ramp = ctx->ramp; }
+void IDirect3DDevice8::SetGammaRamp(DWORD, const D3DGAMMARAMP *r) {
+    ctx->ramp = *r;
+    metal::gamma(r->red, r->green, r->blue);
+}

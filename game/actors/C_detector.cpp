@@ -18,8 +18,8 @@
 
 struct C_detector::S_hlp
 {
-    static I3DENUMRET __stdcall cbDummyCount(I3D_frame *frm, uint user);
-    static I3DENUMRET __stdcall cbDummyCreate(I3D_frame *frm, uint user);
+    static I3DENUMRET __stdcall cbDummyCount(I3D_frame *frm, ptr_uint user);
+    static I3DENUMRET __stdcall cbDummyCreate(I3D_frame *frm, ptr_uint user);
 };
 
 // FUNCTION: GAME 0x432880
@@ -229,14 +229,14 @@ void C_detector::CreateColls(bool dynamic)
 {
     num_colls = 0;
     if (!dynamic)
-        frame->EnumFrames(S_hlp::cbDummyCount, (uint)this, ENUMF_DUMMY, NULL);
+        frame->EnumFrames(S_hlp::cbDummyCount, (ptr_uint)this, ENUMF_DUMMY, NULL);
     if (num_colls)
     {
         colls = new tDynamicCollObject *[num_colls];
         coll_matrices = new S_matrix[num_colls];
         coll_inv_matrices = new S_matrix[num_colls];
         num_colls = 0;
-        frame->EnumFrames(S_hlp::cbDummyCreate, (uint)this, ENUMF_DUMMY, NULL);
+        frame->EnumFrames(S_hlp::cbDummyCreate, (ptr_uint)this, ENUMF_DUMMY, NULL);
         return;
     }
     colls = new tDynamicCollObject *[1];
@@ -275,7 +275,7 @@ void C_detector::CreateColls(bool dynamic)
 }
 
 // FUNCTION: GAME 0x433620
-I3DENUMRET __stdcall C_detector::S_hlp::cbDummyCount(I3D_frame *frm, uint user)
+I3DENUMRET __stdcall C_detector::S_hlp::cbDummyCount(I3D_frame *frm, ptr_uint user)
 {
     C_detector *det = (C_detector *)user;
     if (!det)
@@ -290,7 +290,7 @@ I3DENUMRET __stdcall C_detector::S_hlp::cbDummyCount(I3D_frame *frm, uint user)
 // The dummy's collision, as CreateColls' around the frame but at the dummy: its box, its world scale, rotation and
 // position; the collision's frame is the detector's
 // FUNCTION: GAME 0x433670
-I3DENUMRET __stdcall C_detector::S_hlp::cbDummyCreate(I3D_frame *frm, uint user)
+I3DENUMRET __stdcall C_detector::S_hlp::cbDummyCreate(I3D_frame *frm, ptr_uint user)
 {
     C_detector *det = (C_detector *)user;
     if (!det)

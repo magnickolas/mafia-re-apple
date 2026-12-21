@@ -296,4 +296,4 @@ public:
 // C_pumper::`scalar deleting destructor'
 
 // The models' and animations' notes of the attendant's frame (PS2 name), C_human's human_notify_callback's kind
-uint __stdcall pumper_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message, uint param1, uint param2);
+uint __stdcall pumper_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message, ptr_uint param1, uint param2);

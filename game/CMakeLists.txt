@@ -12,7 +12,7 @@ project(game)
 # the game, the scripts, the effects, rmorf.bin, the city's base blocks, the cutscenes), camera/ (the game's camera, the
 # race cameras), ui/ (the menus, the HUD, the saved games and the console); at the top the start (WinMain, main,
 # Winstuff), the chunks, the caches and the tools.
-add_executable(game WIN32
+set(game_sources
     __mem_dbg__.cpp
     mission/m_cache.cpp
     actors/C_actor.cpp
@@ -130,8 +130,15 @@ add_executable(game WIN32
     ui/unnamed_114.cpp
     ui/unnamed_115.cpp
     ui/g_textdb.cpp
-    res/game.rc
 )
+
+if(APPLE)
+    list(REMOVE_ITEM game_sources WinMain.cpp)
+    # Menu controls register from translation units with no other references.
+    add_library(game OBJECT ${game_sources})
+    return()
+endif()
+add_executable(game WIN32 ${game_sources} res/game.rc)
 # The resources and the version information name the executable
 set_target_properties(game PROPERTIES OUTPUT_NAME Game)
 # A game file includes the game's headers by their folder (ui/g_menu.h; those at the top by name), the engine's by

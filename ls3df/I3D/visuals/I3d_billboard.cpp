@@ -153,6 +153,9 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
             m->m[2][1] = a.x * mat.m[2][1] - a.z * mat.m[0][1];
             m->m[2][2] = a.x * mat.m[2][2] - a.z * mat.m[0][2];
             m->m[2][3] = a.x * mat.m[2][3] - a.z * mat.m[0][3];
+#ifdef __APPLE__
+            memcpy(m->m[3], mat.m[3], sizeof(mat.m[3]));
+#else
             __asm {
                 pushf
                 cld
@@ -164,6 +167,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
                 rep movsd
                 popf
             }
+#endif
             break;
         }
         case BBAXIS_Y: {
@@ -187,6 +191,9 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
             m->m[2][1] = a.x * mat.m[2][1] - a.z * mat.m[0][1];
             m->m[2][2] = a.x * mat.m[2][2] - a.z * mat.m[0][2];
             m->m[2][3] = a.x * mat.m[2][3] - a.z * mat.m[0][3];
+#ifdef __APPLE__
+            memcpy(m->m[3], mat.m[3], sizeof(mat.m[3]));
+#else
             __asm {
                 pushf
                 cld
@@ -198,6 +205,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
                 rep movsd
                 popf
             }
+#endif
             break;
         }
         case BBAXIS_Z: {
@@ -220,6 +228,9 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
             m->m[2][1] = -(e.y * mat.m[1][1]) - (a.x * mat.m[0][1] + a.z * mat.m[2][1]) * e.x;
             m->m[2][2] = -(e.y * mat.m[1][2]) - (a.x * mat.m[0][2] + a.z * mat.m[2][2]) * e.x;
             m->m[2][3] = -(e.y * mat.m[1][3]) - (a.x * mat.m[0][3] + a.z * mat.m[2][3]) * e.x;
+#ifdef __APPLE__
+            memcpy(m->m[3], mat.m[3], sizeof(mat.m[3]));
+#else
             __asm {
                 pushf
                 cld
@@ -231,6 +242,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
                 rep movsd
                 popf
             }
+#endif
             break;
         }
         }
@@ -245,6 +257,10 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
             d.z = cam_pos.x * inv(0, 2) + cam_pos.y * inv(1, 2) + cam_pos.z * inv(2, 2) + inv(3, 2);
             d.Normalize();
             const S_matrix &mat = GetGeoMatrix();
+#ifdef __APPLE__
+            memcpy(m->m[0], mat.m[0], sizeof(mat.m[0]));
+            memcpy(m->m[3], mat.m[3], sizeof(mat.m[3]));
+#else
             __asm {
                 pushf
                 cld
@@ -258,6 +274,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
                 rep movsd
                 popf
             }
+#endif
             m->m[1][0] = d.y * mat.m[2][0] - d.z * mat.m[1][0];
             m->m[1][1] = d.y * mat.m[2][1] - d.z * mat.m[1][1];
             m->m[1][2] = d.y * mat.m[2][2] - d.z * mat.m[1][2];
@@ -280,6 +297,10 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
             m->m[0][1] = a.x * mat.m[2][1] - a.z * mat.m[0][1];
             m->m[0][2] = a.x * mat.m[2][2] - a.z * mat.m[0][2];
             m->m[0][3] = a.x * mat.m[2][3] - a.z * mat.m[0][3];
+#ifdef __APPLE__
+            memcpy(m->m[1], mat.m[1], sizeof(mat.m[1]));
+            memcpy(m->m[3], mat.m[3], sizeof(mat.m[3]));
+#else
             __asm {
                 pushf
                 cld
@@ -295,6 +316,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
                 rep movsd
                 popf
             }
+#endif
             m->m[2][0] = -(a.x * mat.m[0][0]) - a.z * mat.m[2][0];
             m->m[2][1] = -(a.x * mat.m[0][1]) - a.z * mat.m[2][1];
             m->m[2][2] = -(a.x * mat.m[0][2]) - a.z * mat.m[2][2];
@@ -317,6 +339,10 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
             m->m[1][1] = d.x * mat.m[0][1] + d.y * mat.m[1][1];
             m->m[1][2] = d.x * mat.m[0][2] + d.y * mat.m[1][2];
             m->m[1][3] = d.x * mat.m[0][3] + d.y * mat.m[1][3];
+#ifdef __APPLE__
+            memcpy(m->m[2], mat.m[2], sizeof(mat.m[2]));
+            memcpy(m->m[3], mat.m[3], sizeof(mat.m[3]));
+#else
             __asm {
                 pushf
                 cld
@@ -328,6 +354,7 @@ void I3D_billboard::ProductBillMatrix(S_vector &cam_pos, S_matrix *m)
                 rep movsd
                 popf
             }
+#endif
             break;
         }
         }
@@ -883,7 +910,7 @@ I3D_lensflare::~I3D_lensflare()
 {
     int i = glows.size();
     if (i) {
-        GLOW_STRUCT *g = &glows[0];
+        GLOW_STRUCT *g = glows.begin();
         while (i--) {
             if (g->mat)
                 g->mat->Release();
@@ -928,7 +955,7 @@ LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const frame)
         vis_flags &= ~VISF_WBOUND_VALID;
     int i = glows.size();
     if (i) {
-        GLOW_STRUCT *g = &glows[0];
+        GLOW_STRUCT *g = glows.begin();
         while (i--) {
             if (g->mat)
                 g->mat->AddRef();

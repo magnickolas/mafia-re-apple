@@ -38,6 +38,13 @@ LS3D_RESULT LoadAnimation5ds(const char *file_name, void **data, const FILETIME 
     }
     int size = 0;
     dtaRead(h, &size, 4);
+#ifdef __APPLE__
+    if (size < 4 || size > dtaSeek(h, 0, FILE_END) - 18) {
+        dtaClose(h);
+        return I3DERR_FILECORRUPTED;
+    }
+    dtaSeek(h, 18, FILE_BEGIN);
+#endif
     char *buf = new char[size];
     if (!buf) {
         dbgPrintf("!! Out of memory  load5ds.cpp  LoadAnimation5ds()  %s  datasize:%d", file_name, size);
@@ -45,7 +52,41 @@ LS3D_RESULT LoadAnimation5ds(const char *file_name, void **data, const FILETIME 
         ErrorHandler(I3DERR_OUTOFMEM, ERR_FATAL, NULL);
         return I3DERR_OUTOFMEM;
     }
+#ifdef __APPLE__
+    // The disk table holds two 32-bit offsets per track. Preserve the raw
+    // tracks after the native table so all their relative offsets stay valid.
+    if (dtaRead(h, buf, size) != (uint)size) {
+        delete[] buf;
+        dtaClose(h);
+        return I3DERR_FILECORRUPTED;
+    }
+    const ushort n = *(const ushort *)buf;
+    if (4 + 8*n > size) {
+        delete[] buf;
+        dtaClose(h);
+        return I3DERR_FILECORRUPTED;
+    }
+    size_t prefix = offsetof(S_anim_set_data, anims) + n * sizeof(ANIMSET_TAB);
+    char *storage = new char[prefix + size];
+    S_anim_set_data *set = (S_anim_set_data *)storage;
+    char *raw = storage + prefix;
+    memcpy(storage, buf, 4);
+    memcpy(raw, buf, size);
+    delete[] buf;
+    const uint *offsets = (const uint *)(raw + 4);
+    for (int i = 0; i < n; ++i) {
+        uint name = offsets[i*2], keys = offsets[i*2+1];
+        if (name >= (uint)size || keys > (uint)size - 4 || !memchr(raw + name, 0, size - name)) {
+            delete[] storage;
+            dtaClose(h);
+            return I3DERR_FILECORRUPTED;
+        }
+        set->anims[i] = {raw + name, (const ushort *)(raw + keys)};
+    }
+    buf = storage;
+#else
     dtaRead(h, buf, size);
+#endif
     dtaClose(h);
     *data = buf;
     return I3D_OK;

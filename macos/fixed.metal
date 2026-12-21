@@ -1,0 +1,118 @@
+#include <metal_stdlib>
+using namespace metal;
+
+struct Stage {
+    uint color, first, second, alpha, alphaFirst, alphaSecond, uv;
+    float bias;
+};
+struct Uniforms {
+    float4x4 transform;
+    float4 viewport;
+    uint stride, first, screen, color, specular, uv, pairs, factor;
+    Stage stage[2];
+    uint alphaTest, alphaRef, fog, fogColor;
+    float fogStart, fogEnd, density, reserved;
+};
+struct Raster {
+    float4 position [[position]];
+    float4 diffuse;
+    float4 coords;
+    float fog;
+    float size [[point_size]];
+};
+float4 argb(uint c) {
+    return float4((c >> 16) & 255, (c >> 8) & 255, c & 255, c >> 24) / 255.0;
+}
+vertex Raster transform(uint index [[vertex_id]], device const uint *data [[buffer(0)]],
+                        constant Uniforms &u [[buffer(1)]]) {
+    device const uint *p = data + (index - u.first) * u.stride;
+    float3 pos = as_type<float3>(uint3(p[0], p[1], p[2]));
+    Raster v;
+    if (u.screen) {
+        float rhw = as_type<float>(p[3]);
+        float w = rhw == 0 ? 1 : 1 / rhw;
+        float2 xy = (pos.xy - u.viewport.xy) * 2 / u.viewport.zw - 1;
+        v.position = float4(xy.x, -xy.y, pos.z, 1) * w;
+    } else {
+        v.position = u.transform * float4(pos, 1);
+    }
+    // D3D8 places the first pixel center at (0,0).
+    v.position.xy += v.position.w * float2(1, -1) / u.viewport.zw;
+    v.diffuse = u.color ? argb(p[u.color]) : float4(1);
+    v.fog = u.specular ? float(p[u.specular] >> 24) / 255.0 : 1;
+    v.coords = 0;
+    if (u.pairs) v.coords.xy = as_type<float2>(uint2(p[u.uv], p[u.uv+1]));
+    if (u.pairs > 1) v.coords.zw = as_type<float2>(uint2(p[u.uv+2], p[u.uv+3]));
+    v.size = 1;
+    return v;
+}
+
+// D3DTA_* and D3DTOP_* values from the DX8 SDK. LS3D supplies prelit colors.
+float4 argument(uint value, float4 diffuse, float4 current, float4 texel, float4 factor) {
+    float4 a;
+    switch (value & 15) {
+        case 0: a = diffuse; break;
+        case 1: a = current; break;
+        case 2: a = texel; break;
+        default: a = factor; break;
+    }
+    if (value & 16) a = 1 - a;
+    if (value & 32) a = a.aaaa;
+    return a;
+}
+float4 combine(uint op, float4 a, float4 b, float4 current, float4 factor) {
+    switch (op) {
+        case 2: return a;
+        case 3: return b;
+        case 4: return a * b;
+        case 5: return saturate(2 * a * b);
+        case 7: return saturate(a + b);
+        case 14: return mix(b, a, factor.a);
+        case 16: return mix(b, a, current.a);
+        default: return current;
+    }
+}
+float4 stage(constant Stage &s, float4 current, float4 diffuse, float4 texel, float4 factor) {
+    float4 result = combine(s.color, argument(s.first, diffuse, current, texel, factor),
+                            argument(s.second, diffuse, current, texel, factor), current, factor);
+    result.a = combine(s.alpha, argument(s.alphaFirst, diffuse, current, texel, factor),
+                       argument(s.alphaSecond, diffuse, current, texel, factor), current, factor).a;
+    return result;
+}
+fragment float4 shade(Raster v [[stage_in]], constant Uniforms &u [[buffer(0)]],
+                      texture2d<float> t0 [[texture(0)]], texture2d<float> t1 [[texture(1)]],
+                      sampler s0 [[sampler(0)]], sampler s1 [[sampler(1)]]) {
+    float4 c = v.diffuse;
+    float4 factor = argb(u.factor);
+    if (u.stage[0].color > 1) {
+        float2 uv = u.stage[0].uv ? v.coords.zw : v.coords.xy;
+        c = stage(u.stage[0], c, v.diffuse, t0.sample(s0, uv, bias(u.stage[0].bias)), factor);
+        if (u.stage[1].color > 1) {
+            uv = u.stage[1].uv ? v.coords.zw : v.coords.xy;
+            c = stage(u.stage[1], c, v.diffuse, t1.sample(s1, uv, bias(u.stage[1].bias)), factor);
+        }
+    }
+    if (u.alphaTest == 7 && round(c.a * 255) < u.alphaRef) discard_fragment();
+    if (u.alphaTest == 3 && round(c.a * 255) != u.alphaRef) discard_fragment();
+    if (u.fog) {
+        float z = 1 / v.position.w;
+        float f = v.fog;
+        if (u.fog == 1) f = exp(-z * u.density);
+        if (u.fog == 2) f = exp(-z * z * u.density * u.density);
+        if (u.fog == 3) f = (u.fogEnd - z) / max(u.fogEnd - u.fogStart, 0.00001f);
+        c.rgb = mix(argb(u.fogColor).rgb, c.rgb, saturate(f));
+    }
+    return c;
+}
+
+struct Blit { float4 position [[position]]; float2 uv; };
+vertex Blit fullscreen(uint i [[vertex_id]]) {
+    float2 p = float2((i << 1) & 2, i & 2);
+    return {float4(p * float2(2, -2) + float2(-1, 1), 0, 1), p};
+}
+fragment float4 display(Blit v [[stage_in]], texture2d<float> frame [[texture(0)]],
+                        constant float *curve [[buffer(0)]]) {
+    constexpr sampler linearFilter(filter::linear, address::clamp_to_edge);
+    uint3 c = uint3(round(frame.sample(linearFilter, v.uv).rgb * 255));
+    return float4(curve[c.r], curve[256 + c.g], curve[512 + c.b], 1);
+}

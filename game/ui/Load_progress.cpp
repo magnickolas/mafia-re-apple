@@ -14,7 +14,7 @@ GM_LoadProgress *menuProgress = NULL;
 
 // PS2's also returns at once for CBM_ERROR, which the PC's scene callback (Mission.cpp's __SceneErrFnc) filters out
 // FUNCTION: GAME 0x5bcc10
-void __stdcall cbLoadScene(LS3D_CALLBACK_MESSAGE msg, uint prm1, uint prm2, void *context)
+void __stdcall cbLoadScene(LS3D_CALLBACK_MESSAGE msg, ptr_uint prm1, uint prm2, void *context)
 {
     static float last_bit;
     float bit;

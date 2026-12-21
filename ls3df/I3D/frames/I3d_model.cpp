@@ -38,7 +38,7 @@ void I3D_model::Close()
 {
     delete ipol_set;
     ipol_set = NULL;
-    I3D_frame **p = &frames[0];
+    I3D_frame **p = frames.begin();
     for (int i = frames.size(); i--; p++) {
         (*p)->m_pOwner = NULL;
         (*p)->Release();
@@ -255,7 +255,7 @@ bool I3D_model::AnimIsOn(uint index) const
 // FUNCTION: LS3DF11 0x10032ad0
 LS3D_RESULT I3D_model::SetName()
 {
-    I3D_frame **p = &frames[0];
+    I3D_frame **p = frames.begin();
     const char *model_name = GetName();
     if (*model_name) {
         for (int i = frames.size(); i > 0; i--, p++) {
@@ -378,12 +378,12 @@ LS3D_RESULT I3D_model::DuplicateHierarchy(I3D_model *const model)
     if (r < 0)
         return r;
     r = SetName();
-    TARGET_ITEM *ti = &DuplTargetList[0];
+    TARGET_ITEM *ti = DuplTargetList.begin();
     int i;
     for (i = DuplTargetList.size(); i--; ti++) {
         const char *target_name = ti->target->GetOrigName();
         I3D_frame *frm = NULL;
-        I3D_frame **p = &frames[0];
+        I3D_frame **p = frames.begin();
         for (int j = frames.size(); j--; p++) {
             if (!strcmp((*p)->GetOrigName(), target_name)) {
                 frm = *p;
@@ -401,7 +401,7 @@ LS3D_RESULT I3D_model::DuplicateHierarchy(I3D_model *const model)
             ((I3D_target *)frm)->AddToTarget(ti->frame);
 #endif
     }
-    I3D_shadow **sp = &DuplShadowList[0];
+    I3D_shadow **sp = DuplShadowList.begin();
     for (i = DuplShadowList.size(); i--; sp++) {
         if ((*sp)->GetParent())
             (*sp)->SetTo((*sp)->GetParent());
@@ -469,7 +469,7 @@ I3D_interpolator *const *I3D_model::GetInterpolators() const
 {
     if (!ipol_set)
         return NULL;
-    return &ipol_set->interpolators[0];
+    return ipol_set->interpolators.begin();
 }
 
 // FUNCTION: LS3DF 0x100340d0

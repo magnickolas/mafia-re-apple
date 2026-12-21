@@ -13,6 +13,9 @@
 #include "input/controls.h"
 #include "mission/C_recorder.h"
 #include "mission/Mission.h"
+#ifdef __APPLE__
+#include "host.h"
+#endif
 #include "mission/game.h"
 #include "mission/m_cache.h"
 #include "tools.h"
@@ -28,7 +31,12 @@
 // Sets the FPU's control word (PC only, the name is ours)
 static inline void SetFPUControl(ushort control)
 {
+#ifndef __APPLE__
     __asm fldcw control
+#else
+    // ARM64 evaluates float operations at single precision without an x87 control word.
+    (void)control;
+#endif
 }
 
 // The racing's menu scene (PS2 name): the mission "00menu", which the racing's menus are drawn over
@@ -118,6 +126,10 @@ void GameLoopSingle1()
     {
         int time = igraph->GetTimer(1, 83);
         igraph->ProcessWinMessages();
+#ifdef __APPLE__
+        if (mafia::quitRequested)
+            break;
+#endif
         igraph->UpdateMouseData();
         igraph->UpdateKeyboardData();
         uchar key = igraph->ReadKey();

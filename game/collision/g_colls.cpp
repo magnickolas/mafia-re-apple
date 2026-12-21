@@ -32,14 +32,14 @@ void g_collision::GameDone()
 
 // Loads gifCollision whatever it is called on, as TestLineVInnerDyn and TestSphereB
 // FUNCTION: GAME 0x5d5910
-int g_collision::TestLineV(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
+ptr_int g_collision::TestLineV(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
     uint flags2)
 {
     return gifCollision._TestLineV(from, dir, pos, normal, flags, flags2);
 }
 
 // FUNCTION: GAME 0x5d5920
-int g_collision::TestLineVInnerDyn(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal,
+ptr_int g_collision::TestLineVInnerDyn(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal,
     uint flags, uint flags2)
 {
     return gifCollision._TestLineVInnerDyn(from, dir, pos, normal, flags, flags2);
@@ -47,7 +47,7 @@ int g_collision::TestLineVInnerDyn(const S_vector &from, const S_vector &dir, S_
 
 // A jump on this (PS2 name), where TestLineV and TestSphereB load gifCollision
 // FUNCTION: GAME 0x5d5930
-int g_collision::TestLineH(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
+ptr_int g_collision::TestLineH(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
     uint flags2)
 {
     return _TestLineH(from, dir, pos, normal, flags, flags2);
@@ -55,7 +55,7 @@ int g_collision::TestLineH(const S_vector &from, const S_vector &dir, S_vector *
 
 // PS2's is a jump with this; the PC's loads gifCollision whatever it is called on
 // FUNCTION: GAME 0x5d5940
-int g_collision::TestSphereB(const S_vector &from, const S_vector &dir, float radius, S_vector *pos, S_vector *normal,
+ptr_int g_collision::TestSphereB(const S_vector &from, const S_vector &dir, float radius, S_vector *pos, S_vector *normal,
     uint flags, uint flags2)
 {
     return gifCollision._TestSphereB(from, dir, radius, pos, normal, flags, flags2);
@@ -65,11 +65,11 @@ int g_collision::TestSphereB(const S_vector &from, const S_vector &dir, float ra
 // made, the planes the sphere slid along, into contacts and their number into num (PC only, the names are ours; only
 // C_dyn_object::AI calls it). The end position and normal are dropped.
 // FUNCTION: GAME 0x5d5960
-int g_collision::TestSphereSlide(const S_vector &from, const S_vector &dir, float radius,
+ptr_int g_collision::TestSphereSlide(const S_vector &from, const S_vector &dir, float radius,
     S_slide_contact **contacts, uint *num)
 {
     S_vector pos, normal;
-    int ret = gifCollision._TestSphereSlide(from, dir, radius, &pos, &normal, 0, 0);
+    ptr_int ret = gifCollision._TestSphereSlide(from, dir, radius, &pos, &normal, 0, 0);
     *contacts = gifCollision.contacts;
     *num = gifCollision.num_contacts;
     return ret;
@@ -93,9 +93,9 @@ bool g_collision::TestDBox(const I3D_bbox &bbox, const S_matrix &m0, const S_mat
 // function scope: the original's frame has an area for each, where locals of the case blocks would share one. Open: the
 // inline budget, about one statement short (the final sum's constructor in case 1, case 3's operator-, legs' +=).
 // FUNCTION: GAME 0x5d59c0
-int g_collision::TestPanak2(tgcPanak2 *p)
+ptr_int g_collision::TestPanak2(tgcPanak2 *p)
 {
-    int hit = 0;
+    ptr_int hit = 0;
     int i = 0;
     int which = 4;
     S_vector legs = p->legs;
@@ -111,7 +111,7 @@ int g_collision::TestPanak2(tgcPanak2 *p)
         push_scatter = true;
         float best = FLT_MAX;
         which = 0;
-        int r = _TestSphereB(legs, dir, p->radius[0], &pos0, &n0, p->flags, p->flags2);
+        ptr_int r = _TestSphereB(legs, dir, p->radius[0], &pos0, &n0, p->flags, p->flags2);
         if (r)
         {
             best = lastSphereDistance;
@@ -183,9 +183,9 @@ int g_collision::TestPanak2(tgcPanak2 *p)
 // without the scattered objects, the passes' hits and the normal (PS2's counts i from 4 down as well). Open: the inline
 // budget at case 3's end (the original inlines n2 * .01f and to2 - pos2, their constructors out of line).
 // FUNCTION: GAME 0x5d6430
-int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, tgcPanak2 *p)
+ptr_int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, tgcPanak2 *p)
 {
-    int hit = 0;
+    ptr_int hit = 0;
     int i = 4;
     int which = 4;
     S_vector legs = p->legs;
@@ -200,7 +200,7 @@ int g_collision::TestPanak2InVehicle(std::vector<tDynamicCollObject *> *colls, t
     {
         float best = FLT_MAX;
         which = 0;
-        int r = TestSphereInVehicle(colls, legs, dir, p->radius[0], &pos0, &n0, p->flags, p->flags2);
+        ptr_int r = TestSphereInVehicle(colls, legs, dir, p->radius[0], &pos0, &n0, p->flags, p->flags2);
         if (r)
         {
             best = lastSphereDistance;

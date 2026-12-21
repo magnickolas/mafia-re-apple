@@ -115,6 +115,9 @@ LS3D_RESULT ISND_3Dlistener::Update()
 // FUNCTION: LS3DF11 0x10078020
 LS3D_RESULT ISND_3Dlistener::SetEAXProperty(int property, uint value)
 {
+#ifdef __APPLE__
+    return I3DERR_UNSUPPORTED;
+#else
     if (!pISndDriver->GetEaxPropertySet() || !(pISndDriver->GetCreateFlags() & ISNDINIT_EAX30))
         return I3DERR_UNSUPPORTED;
     // GLOBAL: LS3DF 0x101c62c0
@@ -157,27 +160,36 @@ LS3D_RESULT ISND_3Dlistener::SetEAXProperty(int property, uint value)
         break;
     }
     return I3D_OK;
+#endif
 }
 
 // FUNCTION: LS3DF 0x1007b280
 // FUNCTION: LS3DF11 0x100780c0
 LS3D_RESULT ISND_3Dlistener::SetEAX3Property(DWORD property, void *data, DWORD size)
 {
+#ifdef __APPLE__
+    return I3DERR_UNSUPPORTED;
+#else
     if (!pISndDriver->GetEaxPropertySet() || !(pISndDriver->GetCreateFlags() & ISNDINIT_EAX30))
         return I3DERR_UNSUPPORTED;
     pISndDriver->GetEaxPropertySet()->Set(DSPROPSETID_EAX30_ListenerProperties, property, NULL, 0, data, size);
     return I3D_OK;
+#endif
 }
 
 // FUNCTION: LS3DF 0x1007b2d0
 // FUNCTION: LS3DF11 0x10078110
 LS3D_RESULT ISND_3Dlistener::GetEAX3Property(DWORD property, void *data, DWORD size, DWORD *returned)
 {
+#ifdef __APPLE__
+    return I3DERR_UNSUPPORTED;
+#else
     if (!pISndDriver->GetEaxPropertySet() || !(pISndDriver->GetCreateFlags() & ISNDINIT_EAX30))
         return I3DERR_UNSUPPORTED;
     pISndDriver->GetEaxPropertySet()->Get(DSPROPSETID_EAX30_ListenerProperties, property, NULL, 0, data, size,
         (ULONG *)returned);
     return I3D_OK;
+#endif
 }
 
 // FUNCTION: LS3DF 0x1007b320

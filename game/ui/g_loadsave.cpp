@@ -4,6 +4,10 @@
 // G_GarageClass, in G_LoadSaveClass here), the replay, the credits and the free ride's setup.
 
 #include "ui/g_loadsave.h"
+#ifdef __APPLE__
+#include "host.h"
+#include "files.h"
+#endif
 #include "ui/g_indicators.h"
 #include "ui/g_m_func.h"
 #include "ui/g_m_start.h"
@@ -83,7 +87,11 @@ struct G_CreditsStruct
     uint type;                          // CREDIT_*
     float y;                            // 0x4, the line's place in the credits, which ParseCredits sets
     // 0x8, in the file the text database's id, which ParseCredits replaces with its text (NULL for none)
+#ifdef __APPLE__
+    uint title_id;
+#else
     const char *title;
+#endif
     char text[0x40];                    // 0xc
     char text2[0x40];                   // 0x4c
 };
@@ -121,10 +129,27 @@ bool G_LoadSaveClass::Init()
     mafiaIndicators.SetFlags(0);
     ProfileEnumFiles();
     igraph->NullTimer();
-    act_mission->Open("00menu", false, (uint)-1, false);
-    int choice = GM_Menu::ExecuteMenu(new GM_ProfileSelect, false, true);
+    int choice = 0;
+#ifdef __APPLE__
+    if (mafia::options.tutorial)
+    {
+        if (profiles.empty())
+            ProfileCreate((uchar *)"Player");
+        else
+            ProfileSelect(0);
+    }
+    else
+#endif
+    {
+        act_mission->Open("00menu", false, (uint)-1, false);
+        choice = GM_Menu::ExecuteMenu(new GM_ProfileSelect, false, true);
+    }
     ProfileEnumRelease();
+#ifdef __APPLE__
+    if (mafia::quitRequested || choice == PROFILESELECT_QUIT)
+#else
     if (choice == PROFILESELECT_QUIT)
+#endif
     {
         profileIgnoreSave = true;
         return false;
@@ -156,7 +181,11 @@ bool G_LoadSaveClass::ProfileChange()
     ProfileEnumFiles();
     int choice = GM_Menu::ExecuteMenu(new GM_ProfileSelect, false, true);
     ProfileEnumRelease();
+#ifdef __APPLE__
+    if (mafia::quitRequested || choice == PROFILESELECT_QUIT)
+#else
     if (choice == PROFILESELECT_QUIT)
+#endif
     {
         profileIgnoreSave = true;
         return false;
@@ -252,7 +281,7 @@ bool G_LoadSaveClass::ProfileCreate(uchar *name)
     uint number = 0;
     uint last;
     G_Profile_FileHead *p;
-    for (p = profiles.begin(); p < profiles.end(); p++)
+    for (p = VectorData(profiles); p < VectorEnd(profiles); p++)
     {
         if (!strcmpi((char *)name, (char *)p->name))
             return false;
@@ -260,7 +289,7 @@ bool G_LoadSaveClass::ProfileCreate(uchar *name)
     do
     {
         last = number;
-        for (p = profiles.begin(); p < profiles.end(); p++)
+        for (p = VectorData(profiles); p < VectorEnd(profiles); p++)
         {
             if (number == p->number)
                 number++;
@@ -573,7 +602,7 @@ void G_LoadSaveClass::SaveGameLoad()
                 {
                     buf = data = stream.Read(actor_head.size);
                     C_actor **it;
-                    for (it = actors.begin(); it < actors.end(); it++)
+                    for (it = VectorData(actors); it < VectorEnd(actors); it++)
                     {
                         I3D_frame *frm = (*it)->GetFrame();
                         if (frm && !strcmp(actor_head.name, frm->GetName()))
@@ -583,7 +612,7 @@ void G_LoadSaveClass::SaveGameLoad()
                             break;
                         }
                     }
-                    if (it >= actors.end())
+                    if (it >= VectorEnd(actors))
                     {
                         I3D_model *model = (I3D_model *)driver->CreateFrame(FRAME_MODEL);
                         model_cache.Open(model, actor_head.model, 0, NULL, NULL, NULL);
@@ -645,7 +674,7 @@ void G_LoadSaveClass::SaveGameLoad()
                 while (stream.ReadAdr(&actor_head, sizeof(actor_head)) == sizeof(actor_head))
                 {
                     buf = data = stream.Read(actor_head.size);
-                    for (C_actor **it = actors.begin(); it < actors.end(); it++)
+                    for (C_actor **it = VectorData(actors); it < VectorEnd(actors); it++)
                     {
                         I3D_frame *frm = (*it)->GetFrame();
                         if (frm && !strcmp(actor_head.name, frm->GetName()))
@@ -692,7 +721,7 @@ void G_LoadSaveClass::SaveGameLoad()
                 while (stream.ReadAdr(&actor_head, sizeof(actor_head)) == sizeof(actor_head))
                 {
                     buf = data = stream.Read(actor_head.size);
-                    for (C_actor **it = actors.begin(); it < actors.end(); it++)
+                    for (C_actor **it = VectorData(actors); it < VectorEnd(actors); it++)
                     {
                         I3D_frame *frm = (*it)->GetFrame();
                         if (frm && !strcmp(actor_head.name, frm->GetName()))
@@ -860,7 +889,7 @@ void G_LoadSaveClass::SaveGameSave(bool full)
             std::vector<C_actor *> *actors = full ? &C_actor::global_actors : &game->GetCarriedActors();
             G_SaveGame_ActorHead head;
             C_actor **it;
-            for (it = actors->begin(); it < actors->end(); it++)
+            for (it = VectorData(*actors); it < VectorEnd(*actors); it++)
             {
                 if (((*it)->GetType() == ACTOR_CAR || (*it)->GetType() == ACTOR_RAILWAY) && !(*it)->IsNotSaved())
                 {
@@ -869,7 +898,7 @@ void G_LoadSaveClass::SaveGameSave(bool full)
                         _SaveProc(&stream, *it, &head, actor_size);
                 }
             }
-            for (it = actors->begin(); it < actors->end(); it++)
+            for (it = VectorData(*actors); it < VectorEnd(*actors); it++)
             {
                 if ((*it)->GetType() != ACTOR_CAR && (*it)->GetType() != ACTOR_RAILWAY && !(*it)->IsNotSaved())
                 {
@@ -1449,20 +1478,20 @@ void G_Inventory::CyclePrepare()
         ids[num++] = car_item.id;
     uint j;
     uint *it;
-    for (it = cycle.begin(); it < cycle.end(); it++) {
+    for (it = VectorData(cycle); it < VectorEnd(cycle); it++) {
         for (j = 0; j < num; j++)
             if (*it == ids[j])
                 break;
         if (j >= num) {
-            cycle.erase(it);
+            cycle.erase(cycle.begin() + (it - VectorData(cycle)));
             it--;
         }
     }
     for (j = 0; j < num; j++) {
-        for (it = cycle.begin(); it < cycle.end(); it++)
+        for (it = VectorData(cycle); it < VectorEnd(cycle); it++)
             if (*it == ids[j])
                 break;
-        if (it >= cycle.end())
+        if (it >= VectorEnd(cycle))
             cycle.push_back(ids[j]);
     }
     for (j = 0; j < cycle.size() && cycle[j] != cycle_id; j++)
@@ -2609,7 +2638,11 @@ bool G_Stream::OpenRead(char *name)
     key1 = STREAM_KEY1;
     key2 = STREAM_KEY2;
     // STRING: GAME 0x6396e4
+#ifdef __APPLE__
+    file = fopen(mafia::read_path(name).c_str(), "rb");
+#else
     file = fopen(name, "rb");
+#endif
     if (!file)
         return false;
     fread(head, 1, sizeof(head), file);
@@ -2626,7 +2659,11 @@ bool G_Stream::OpenWrite(char *name)
     head[0] = magic;
     head[2] = 1;
     // STRING: GAME 0x636180
+#ifdef __APPLE__
+    file = fopen(mafia::write_path(name).c_str(), "wb");
+#else
     file = fopen(name, "wb");
+#endif
     if (!file)
         return false;
     fwrite(head, 1, sizeof(head), file);
@@ -2864,7 +2901,7 @@ void G_LoadSaveClass::ObjectivesClear()
 // FUNCTION: GAME 0x60b6c0
 void G_LoadSaveClass::ObjectivesAdd(uint id)
 {
-    for (uint *p = objectives.begin(); p < objectives.end(); p++)
+    for (uint *p = VectorData(objectives); p < VectorEnd(objectives); p++)
     {
         if (*p == id)
             return;
@@ -2878,11 +2915,11 @@ void G_LoadSaveClass::ObjectivesAdd(uint id)
 // FUNCTION: GAME 0x60b8a0
 void G_LoadSaveClass::ObjectivesRemove(uint id)
 {
-    for (uint *p = objectives.begin(); p < objectives.end(); p++)
+    for (uint *p = VectorData(objectives); p < VectorEnd(objectives); p++)
     {
         if (*p == id)
         {
-            objectives.erase(p);
+            objectives.erase(objectives.begin() + (p - VectorData(objectives)));
             return;
         }
     }
@@ -2892,7 +2929,7 @@ void G_LoadSaveClass::ObjectivesRemove(uint id)
 void G_LoadSaveClass::ObjectivesDisplay()
 {
     mafiaIndicators.MissionHelpClear();
-    for (uint *p = objectives.begin(); p < objectives.end(); p++)
+    for (uint *p = VectorData(objectives); p < VectorEnd(objectives); p++)
         mafiaIndicators.MissionHelpAdd(*p);
     mafiaIndicators.MissionHelpSetTime(3000);
 }
@@ -3119,7 +3156,7 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
     S_garage_item item;
     if (cars)
     {
-        for (C_car **c = cars->begin(); c < cars->end(); c++)
+        for (C_car **c = VectorData(*cars); c < VectorEnd(*cars); c++)
             ;
     }
     I3D_frame *area_a = act_mission->GetScene()->FindFrame("oblast_garaze_a", ENUMF_ALL);
@@ -3156,12 +3193,12 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
         if (cars)
         {
             C_car **it;
-            for (it = cars->begin(); it < cars->end(); it++)
+            for (it = VectorData(*cars); it < VectorEnd(*cars); it++)
             {
                 if (*it == garage[i].actor)
                     break;
             }
-            if (it < cars->end())
+            if (it < VectorEnd(*cars))
                 mission_car = true;
         }
         if (!mission_car && !garage[i].actor->IsCarUsable(1))
@@ -3175,7 +3212,7 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
 
     // The mission's cars in the garage's box, of its actors and of the garage's cars
     C_game *game = act_mission->GetGame();
-    for (C_actor **a = game->GetActiveActors().begin(); a < game->GetActiveActors().end(); a++)
+    for (C_actor **a = VectorData(game->GetActiveActors()); a < VectorEnd(game->GetActiveActors()); a++)
     {
         if ((*a)->GetType() != ACTOR_CAR)
             continue;
@@ -3191,12 +3228,12 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
             continue;
         if (!((C_car *)*a)->IsCarUsable(1))
             continue;
-        for (p = items.begin(); p < items.end(); p++)
+        for (p = VectorData(items); p < VectorEnd(items); p++)
         {
             if (p->actor == *a)
                 break;
         }
-        if (p < items.end())
+        if (p < VectorEnd(items))
             continue;
         item.car = mafiaCarDatabase.GetIDByActor((C_car *)*a);
         uint index = item.car & CAR_INDEX_MASK;
@@ -3209,7 +3246,7 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
         RaceCarsEnable(mafiaCarDatabase.GetCar(item.car & CAR_INDEX_MASK)->race_cars);
     }
     game = act_mission->GetGame();
-    for (C_actor **b = game->GetInactiveActors().begin(); b < game->GetInactiveActors().end(); b++)
+    for (C_actor **b = VectorData(game->GetInactiveActors()); b < VectorEnd(game->GetInactiveActors()); b++)
     {
         if ((*b)->GetType() != ACTOR_CAR)
             continue;
@@ -3224,12 +3261,12 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
             continue;
         if (!((C_car *)*b)->IsCarUsable(1))
             continue;
-        for (p = items.begin(); p < items.end(); p++)
+        for (p = VectorData(items); p < VectorEnd(items); p++)
         {
             if (p->actor == *b)
                 break;
         }
-        if (p < items.end())
+        if (p < VectorEnd(items))
             continue;
         item.car = mafiaCarDatabase.GetIDByActor((C_car *)*b);
         uint index = item.car & CAR_INDEX_MASK;
@@ -3253,12 +3290,12 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
             item.actor = last_stolen;
             item.car &= ~CAR_LEVEL_MASK;
             item.slot = -1;
-            for (p = items.begin(); p < items.end(); p++)
+            for (p = VectorData(items); p < VectorEnd(items); p++)
             {
                 if (p->actor == item.actor)
                     break;
             }
-            if (p >= items.end())
+            if (p >= VectorEnd(items))
             {
                 items.push_back(item);
                 RaceCarsEnable(mafiaCarDatabase.GetCar(item.car & CAR_INDEX_MASK)->race_cars);
@@ -3284,7 +3321,7 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
     {
         for (int j = 0; j < items.size(); j++)
         {
-            for (C_car **it = cars->begin(); it < cars->end(); it++)
+            for (C_car **it = VectorData(*cars); it < VectorEnd(*cars); it++)
             {
                 if (*it == items[j].actor)
                     discard.push_back(j);
@@ -3293,19 +3330,19 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
     }
     for (uint k = 0; k < items.size(); k++)
     {
-        for (uint *d = discard.begin(); d < discard.end(); d++)
+        for (uint *d = VectorData(discard); d < VectorEnd(discard); d++)
         {
             if (*d == k)
             {
                 if (cars)
                 {
                     C_car **it;
-                    for (it = cars->begin(); it < cars->end(); it++)
+                    for (it = VectorData(*cars); it < VectorEnd(*cars); it++)
                     {
                         if (*it == items[k].actor)
                             break;
                     }
-                    if (it < cars->end())
+                    if (it < VectorEnd(*cars))
                         break;
                 }
                 if (items[k].slot != -1)
@@ -3317,11 +3354,11 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
             }
         }
     }
-    for (p = items.begin(); p < items.end(); p++)
+    for (p = VectorData(items); p < VectorEnd(items); p++)
     {
         if (!p->car && !p->actor && !p->slot)
         {
-            items.erase(p);
+            items.erase(items.begin() + (p - VectorData(items)));
             p--;
         }
     }
@@ -3334,12 +3371,12 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
         if (cars)
         {
             C_car **it;
-            for (it = cars->begin(); it < cars->end(); it++)
+            for (it = VectorData(*cars); it < VectorEnd(*cars); it++)
             {
                 if (*it == garage[n].actor)
                     break;
             }
-            if (it < cars->end())
+            if (it < VectorEnd(*cars))
                 continue;
         }
         for (int seat = 0; seat < garage[n].actor->GetNumSeats(); seat++)
@@ -3354,20 +3391,20 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
             }
         }
         game = act_mission->GetGame();
-        for (C_actor **a = game->GetActiveActors().begin(); a < game->GetActiveActors().end(); a++)
+        for (C_actor **a = VectorData(game->GetActiveActors()); a < VectorEnd(game->GetActiveActors()); a++)
         {
             if (*a == garage[n].actor)
             {
-                game->GetActiveActors().erase(a);
+                game->GetActiveActors().erase(game->GetActiveActors().begin() + (a - VectorData(game->GetActiveActors())));
                 a--;
             }
         }
         game = act_mission->GetGame();
-        for (C_actor **b = game->GetInactiveActors().begin(); b < game->GetInactiveActors().end(); b++)
+        for (C_actor **b = VectorData(game->GetInactiveActors()); b < VectorEnd(game->GetInactiveActors()); b++)
         {
             if (*b == garage[n].actor)
             {
-                game->GetInactiveActors().erase(b);
+                game->GetInactiveActors().erase(game->GetInactiveActors().begin() + (b - VectorData(game->GetInactiveActors())));
                 b--;
             }
         }
@@ -3387,17 +3424,17 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
     std::vector<uint> free_slots;
     for (; s < MAX_GARAGE_CARS; s++)
         free_slots.push_back(s);
-    for (p = items.begin(); p < items.end(); p++)
+    for (p = VectorData(items); p < VectorEnd(items); p++)
     {
         if (p->slot == -1)
             continue;
-        for (uint *f = free_slots.begin(); f < free_slots.end(); f++)
+        for (uint *f = VectorData(free_slots); f < VectorEnd(free_slots); f++)
         {
             if (*f == p->slot)
-                free_slots.erase(f);
+                free_slots.erase(free_slots.begin() + (f - VectorData(free_slots)));
         }
     }
-    for (p = items.begin(); p < items.end(); p++)
+    for (p = VectorData(items); p < VectorEnd(items); p++)
     {
         if (p->slot != -1)
             continue;
@@ -3407,13 +3444,13 @@ void G_LoadSaveClass::GarageGameDone(std::vector<C_car *> *cars)
         C_car **it;
         if (cars)
         {
-            for (it = cars->begin(); it < cars->end(); it++)
+            for (it = VectorData(*cars); it < VectorEnd(*cars); it++)
             {
                 if (*it == p->actor)
                     break;
             }
         }
-        if (it < cars->end())
+        if (it < VectorEnd(*cars))
             garage[slot].actor = p->actor;
         else
             garage[slot].actor = NULL;
@@ -3482,7 +3519,7 @@ void G_LoadSaveClass::CarManager()
     // The mission's cars in the garage's box, of its actors and of the garage's cars
     S_garage_item *p;
     C_game *game = act_mission->GetGame();
-    for (C_actor **a = game->GetActiveActors().begin(); a < game->GetActiveActors().end(); a++)
+    for (C_actor **a = VectorData(game->GetActiveActors()); a < VectorEnd(game->GetActiveActors()); a++)
     {
         if ((*a)->GetType() != ACTOR_CAR)
             continue;
@@ -3495,12 +3532,12 @@ void G_LoadSaveClass::CarManager()
             continue;
         if (strstr((*a)->GetFrame()->GetName(), "nesahat"))
             continue;
-        for (p = items.begin(); p < items.end(); p++)
+        for (p = VectorData(items); p < VectorEnd(items); p++)
         {
             if (p->actor == *a)
                 break;
         }
-        if (p < items.end())
+        if (p < VectorEnd(items))
             continue;
         item.car = 0;
         item.actor = (C_car *)*a;
@@ -3508,7 +3545,7 @@ void G_LoadSaveClass::CarManager()
         items.push_back(item);
     }
     std::vector<C_actor *> &inactive = act_mission->GetGame()->GetInactiveActors();
-    for (C_actor **b = inactive.begin(); b < inactive.end(); b++)
+    for (C_actor **b = VectorData(inactive); b < VectorEnd(inactive); b++)
     {
         if ((*b)->GetType() != ACTOR_CAR)
             continue;
@@ -3521,12 +3558,12 @@ void G_LoadSaveClass::CarManager()
             continue;
         if (strstr((*b)->GetFrame()->GetName(), "nesahat"))
             continue;
-        for (p = items.begin(); p < items.end(); p++)
+        for (p = VectorData(items); p < VectorEnd(items); p++)
         {
             if (p->actor == *b)
                 break;
         }
-        if (p < items.end())
+        if (p < VectorEnd(items))
             continue;
         item.car = 0;
         item.actor = (C_car *)*b;
@@ -3542,7 +3579,7 @@ void G_LoadSaveClass::CarManager()
     if (destroy.size())
     {
         mafiaIndicators.FadeInOut(false, 300, 0xffffffff);
-        for (uint *d = destroy.begin(); d < destroy.end(); d++)
+        for (uint *d = VectorData(destroy); d < VectorEnd(destroy); d++)
             DestroyCar(&items[*d]);
     }
 }
@@ -3577,20 +3614,20 @@ void G_LoadSaveClass::DestroyCar(S_garage_item *item)
             item->actor->GetFrame()->SetOn(false);
             act_mission->GetGame()->InvalidateActor(item->actor, false);
             std::vector<C_actor *> &active = act_mission->GetGame()->GetActiveActors();
-            for (C_actor **a = active.begin(); a < active.end(); a++)
+            for (C_actor **a = VectorData(active); a < VectorEnd(active); a++)
             {
                 if (*a == item->actor)
                 {
-                    active.erase(a);
+                    active.erase(active.begin() + (a - VectorData(active)));
                     a--;
                 }
             }
             std::vector<C_actor *> &inactive = act_mission->GetGame()->GetInactiveActors();
-            for (C_actor **b = inactive.begin(); b < inactive.end(); b++)
+            for (C_actor **b = VectorData(inactive); b < VectorEnd(inactive); b++)
             {
                 if (*b == item->actor)
                 {
-                    inactive.erase(b);
+                    inactive.erase(inactive.begin() + (b - VectorData(inactive)));
                     b--;
                 }
             }
@@ -3643,14 +3680,14 @@ void G_LoadSaveClass::GarageShowResultsProc()
                 removed.push_back(shown_cars[i]);
         }
     }
-    for (uint *p = added.begin(); p < added.end(); p++)
+    for (uint *p = VectorData(added); p < VectorEnd(added); p++)
     {
-        for (uint *q = removed.begin(); q < removed.end(); q++)
+        for (uint *q = VectorData(removed); q < VectorEnd(removed); q++)
         {
             if (*p == *q)
             {
-                added.erase(p);
-                removed.erase(q);
+                added.erase(added.begin() + (p - VectorData(added)));
+                removed.erase(removed.begin() + (q - VectorData(removed)));
                 p--;
                 break;
             }
@@ -3774,10 +3811,15 @@ void RenderOneCredit(G_CreditsStruct *credit, float time)
     float y = credit->y - time;
     if (y < -100.0f || y > 600.0f)
         return;
+#ifdef __APPLE__
+    const char *title = textDatabase.GetTextOrNULL(credit->title_id);
+#else
+    const char *title = credit->title;
+#endif
     switch (credit->type)
     {
     case CREDIT_HEADING:
-        mafiaIndicators.OutTextScaled(credit->title, 390.0f, y + 30.0f, 20.0f, 30.0f, 0xffffffff, OUTTEXT_CENTER, 1,
+        mafiaIndicators.OutTextScaled(title, 390.0f, y + 30.0f, 20.0f, 30.0f, 0xffffffff, OUTTEXT_CENTER, 1,
             NULL);
         break;
     case CREDIT_ROLE:
@@ -3786,13 +3828,13 @@ void RenderOneCredit(G_CreditsStruct *credit, float time)
         mafiaIndicators.OutTextScaled(credit->text2, 410.0f, y, 20.0f, 25.0f, 0xffffffff, 0, 0, NULL);
         break;
     case CREDIT_TITLE_NAME:
-        mafiaIndicators.OutTextScaled(credit->title, 390.0f, y + 30.0f, 20.0f, 25.0f, 0xffffffff, OUTTEXT_CENTER, 1,
+        mafiaIndicators.OutTextScaled(title, 390.0f, y + 30.0f, 20.0f, 25.0f, 0xffffffff, OUTTEXT_CENTER, 1,
             NULL);
         mafiaIndicators.OutTextScaled(credit->text, 390.0f, y + 60.0f, 20.0f, 25.0f, 0xffffffff, OUTTEXT_CENTER, 0,
             NULL);
         break;
     case CREDIT_TITLE_BESIDE:
-        mafiaIndicators.OutTextScaled(credit->title, 370.0f, y, 20.0f, 25.0f, 0xffffffff, OUTTEXT_RIGHT, 1, NULL);
+        mafiaIndicators.OutTextScaled(title, 370.0f, y, 20.0f, 25.0f, 0xffffffff, OUTTEXT_RIGHT, 1, NULL);
         mafiaIndicators.OutTextScaled(credit->text, 410.0f, y + 2.0f, 20.0f, 20.0f, 0xffffffff, 0, 0, NULL);
         break;
     case CREDIT_TWO_NAMES:
@@ -3800,14 +3842,14 @@ void RenderOneCredit(G_CreditsStruct *credit, float time)
         mafiaIndicators.OutTextScaled(credit->text2, 400.0f, y, 400.0f, 20.0f, 0xffffffff, OUTTEXT_CENTER, 0, NULL);
         break;
     case CREDIT_TITLE:
-        mafiaIndicators.OutTextScaled(credit->title, 390.0f, y + 30.0f, 20.0f, 20.0f, 0xffffffff, OUTTEXT_CENTER, 1,
+        mafiaIndicators.OutTextScaled(title, 390.0f, y + 30.0f, 20.0f, 20.0f, 0xffffffff, OUTTEXT_CENTER, 1,
             NULL);
         break;
     case CREDIT_NAME:
         mafiaIndicators.OutTextScaled(credit->text, 390.0f, y, 20.0f, 20.0f, 0xffffffff, OUTTEXT_CENTER, 0, NULL);
         break;
     case CREDIT_HEADING_LINE:
-        mafiaIndicators.OutTextScaled(credit->title, 390.0f, y, 20.0f, 30.0f, 0xffffffff, OUTTEXT_CENTER, 1, NULL);
+        mafiaIndicators.OutTextScaled(title, 390.0f, y, 20.0f, 30.0f, 0xffffffff, OUTTEXT_CENTER, 1, NULL);
         break;
     }
 }
@@ -3820,7 +3862,9 @@ void ParseCredits()
     float y = 600.0f;
     for (uint i = 0; i < g_numOfCredits; i++)
     {
+#ifndef __APPLE__
         g_credits[i].title = textDatabase.GetTextOrNULL((uint)g_credits[i].title);
+#endif
         g_credits[i].y = y;
         switch (g_credits[i].type)
         {
@@ -3870,11 +3914,31 @@ void G_LoadSaveClass::ExecuteCredits()
         dtaClose(file);
         return;
     }
+#ifdef __APPLE__
+    static_assert(sizeof(G_CreditsStruct) == 0x8c);
+    if (size % sizeof(G_CreditsStruct))
+    {
+        dtaClose(file);
+        return;
+    }
+#endif
     mafiaIndicators.LoadFont(true, 0);
     g_numOfCredits = size / sizeof(G_CreditsStruct);
     g_credits = new G_CreditsStruct[g_numOfCredits];
     dtaSeek(file, 0, SEEK_SET);
+#ifdef __APPLE__
+    if (dtaRead(file, g_credits, size) != (uint)size)
+    {
+        dtaClose(file);
+        delete[] g_credits;
+        g_credits = NULL;
+        g_numOfCredits = 0;
+        mafiaIndicators.LoadFont(false, 0);
+        return;
+    }
+#else
     dtaRead(file, g_credits, size);
+#endif
     dtaClose(file);
     ParseCredits();
     float time = 0.0f;
@@ -3883,6 +3947,10 @@ void G_LoadSaveClass::ExecuteCredits()
         do
         {
             igraph->ProcessWinMessages();
+#ifdef __APPLE__
+            if (mafia::quitRequested)
+                break;
+#endif
             igraph->UpdateMouseData();
             igraph->UpdateKeyboardData();
             if (igraph->ReadKey())

@@ -41,7 +41,7 @@ void ModelColiisionsOFF(I3D_frame *frm)
 // The crash actors of a model (PS2's): the model of the file name, made at the frame's place, then one actor for each of
 // its frames, which its local struct's CreateActor makes (PS2 S_hlp::CreateActor; the parameters' names are ours)
 // FUNCTION: GAME 0x430c50
-bool CreateCrashActors(I3D_frame *frm, S_vector &pos, S_vector &dir, float power, char *name, bool numbered,
+bool CreateCrashActors(I3D_frame *frm, S_vector &pos, S_vector &dir, float power, const char *name, bool numbered,
     uchar number, int levels, bool all_roots, bool physics)
 {
     struct S_hlp
@@ -51,7 +51,7 @@ bool CreateCrashActors(I3D_frame *frm, S_vector &pos, S_vector &dir, float power
         // and the squares' sum as the original does (guesses among equal spellings)
         // FUNCTION: GAME 0x4311d0
         static void CreateActor(I3D_frame *frm, I3D_model *model, S_vector &dir, I3D_frame *root, bool is_root,
-            char *name, uchar number, float power, bool physics, std::vector<C_crash_obj *> &objs)
+            const char *name, uchar number, float power, bool physics, std::vector<C_crash_obj *> &objs)
         {
             if (!is_root)
                 is_root = frm == root;
@@ -544,7 +544,7 @@ bool C_crash_obj::Hit(int type, const S_vector &v1, const S_vector &v2, const S_
 }
 
 // FUNCTION: GAME 0x4326d0
-void C_crash_obj::SetModelFileName(char *name)
+void C_crash_obj::SetModelFileName(const char *name)
 {
     if (model_name)
     {

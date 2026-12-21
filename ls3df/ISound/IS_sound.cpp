@@ -93,6 +93,9 @@ void UpdateAllTerminatedBuffs()
 // FUNCTION: LS3DF11 0x10079500
 void TraceDSErrors(HRESULT hr)
 {
+#ifdef __APPLE__
+    dbgPrintf("Audio error %d", hr);
+#else
     switch (hr) {
     case DSERR_ACCESSDENIED:
         dbgPrintf("TraceDSErrors() - DSERR_ACCESSDENIED");
@@ -146,6 +149,7 @@ void TraceDSErrors(HRESULT hr)
         dbgPrintf("TraceDSErrors() - DSERR_UNSUPPORTED");
         break;
     }
+#endif
 }
 
 // FUNCTION: LS3DF 0x1007c8e0

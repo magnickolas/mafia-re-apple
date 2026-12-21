@@ -356,7 +356,7 @@ public:
     virtual uint GetNumSounds() { return tables.size(); }
 
     // The original kept another file's copy of its folded group (by name below the class)
-    virtual S_sound_table *GetSounds() { return tables.begin(); }
+    virtual S_sound_table *GetSounds() { return tables.empty() ? NULL : &tables[0]; }
 
     virtual bool TestConstructSound(I3D_sound *sound, uint id);
     virtual void ClearInvisibleFlag();

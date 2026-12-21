@@ -228,4 +228,4 @@ public:
 
 // The dog's animations' notes (PS2 name; the frame's callback GameInit sets on "notify"): the steps' sound and the
 // bark's. Returns 0.
-uint __stdcall dog_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message, uint param1, uint param2);
+uint __stdcall dog_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message, ptr_uint param1, uint param2);

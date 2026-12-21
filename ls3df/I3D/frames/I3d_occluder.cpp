@@ -622,7 +622,7 @@ void OCCL_PrepareSector2(I3D_sector *sct)
         if (!s)
             continue;
         bool front = false, back = false;
-        I3D_portal **pp = &s->portals[0];
+        I3D_portal **pp = s->portals.begin();
         for (int i = s->portals.size(); i--; pp++) {
             I3D_portal *p = *pp;
             const S_plane &pl = p->plane;
@@ -634,7 +634,7 @@ void OCCL_PrepareSector2(I3D_sector *sct)
         if (front && back)
             o->occl_flags |= OCCLF_PORTAL;
     }
-    I3D_portal **pp = &sct->portals[0];
+    I3D_portal **pp = sct->portals.begin();
     for (int i = sct->portals.size(); i--; pp++) {
         I3D_portal *p = *pp;
         if (p->plane.normal.Dot(cpos) + p->plane.d > 0.0f) {
@@ -649,7 +649,7 @@ void OCCL_PrepareSector2(I3D_sector *sct)
             }
         }
     }
-    pp = &sct->portals_in[0];
+    pp = sct->portals_in.begin();
     for (int j = sct->portals_in.size(); j--; pp++) {
         I3D_portal *p = *pp;
         if (p->plane.normal.Dot(cpos) + p->plane.d < 0.0f) {

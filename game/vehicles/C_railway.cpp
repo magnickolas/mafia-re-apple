@@ -31,10 +31,10 @@
 #include "vehicles/VE_BreakageGlass.h"
 
 // The enumerations' callbacks (PS2 names), after Enumerate
-I3DENUMRET __stdcall cbEnumDummies(I3D_frame *frm, uint user);
-I3DENUMRET __stdcall cbEnumDummiesVagons(I3D_frame *frm, uint user);
-I3DENUMRET __stdcall cbEnumLights(I3D_frame *frm, uint user);
-I3DENUMRET __stdcall cbEnumDestroy(I3D_frame *frm, uint user);
+I3DENUMRET __stdcall cbEnumDummies(I3D_frame *frm, ptr_uint user);
+I3DENUMRET __stdcall cbEnumDummiesVagons(I3D_frame *frm, ptr_uint user);
+I3DENUMRET __stdcall cbEnumLights(I3D_frame *frm, ptr_uint user);
+I3DENUMRET __stdcall cbEnumDestroy(I3D_frame *frm, ptr_uint user);
 
 // The first free seat of a wagon, looking from where a running counter says (so the passengers spread over the
 // vehicle); with a position, one on its side of the plane z = dist. The seat's number, 0xffff for none
@@ -2257,7 +2257,7 @@ void C_railway::GameInit()
             light->Update();
             act_mission->GetScene()->GetPrimarySector()->AddLight(light);
             ctx.frame = frame;
-            frame->EnumFrames(cbEnumLights, (uint)&ctx, ENUMF_ALL, NULL);
+            frame->EnumFrames(cbEnumLights, (ptr_uint)&ctx, ENUMF_ALL, NULL);
             for (i = 0; i < num_wagons; i++)
             {
                 light = (I3D_light *)::driver->CreateFrame(FRAME_LIGHT);
@@ -2272,16 +2272,16 @@ void C_railway::GameInit()
                 light->Update();
                 act_mission->GetScene()->GetPrimarySector()->AddLight(light);
                 ctx.frame = wagon_frames[i];
-                wagon_frames[i]->EnumFrames(cbEnumLights, (uint)&ctx, ENUMF_ALL, NULL);
+                wagon_frames[i]->EnumFrames(cbEnumLights, (ptr_uint)&ctx, ENUMF_ALL, NULL);
             }
         }
     }
     else
     {
         // By day the frame itself goes to the callback, which reads the context only for the night's projectors
-        frame->EnumFrames(cbEnumLights, (uint)frame, ENUMF_ALL, NULL);
+        frame->EnumFrames(cbEnumLights, (ptr_uint)frame, ENUMF_ALL, NULL);
         for (i = 0; i < num_wagons; i++)
-            wagon_frames[i]->EnumFrames(cbEnumLights, (uint)wagon_frames[i], ENUMF_ALL, NULL);
+            wagon_frames[i]->EnumFrames(cbEnumLights, (ptr_uint)wagon_frames[i], ENUMF_ALL, NULL);
     }
     // The driver, at the frame "ridic"
     I3D_frame *seat = frame->FindChildFrame("ridic", ENUMF_DUMMY);
@@ -2533,9 +2533,9 @@ void C_railway::GameDone()
     frame->EnumFrames(cbEnumDestroy, 0, ENUMF_LIGHT, NULL);
     for (i = 0; i < num_wagons; i++)
         wagon_frames[i]->EnumFrames(cbEnumDestroy, 0, ENUMF_LIGHT, NULL);
-    delete pos_deltas;
-    delete dir_deltas;
-    delete wagon_angles;
+    delete[] pos_deltas;
+    delete[] dir_deltas;
+    delete[] wagon_angles;
     if (wagon_frames)
     {
         for (i = 0; i < num_wagons; i++)
@@ -2550,9 +2550,9 @@ void C_railway::GameDone()
                 act_mission->FrmActBuff_StoreModel((I3D_model *)wagon_frames[i]);
             }
         }
-        delete wagon_pos;
-        delete wagon_dirs;
-        delete wagon_frames;
+        delete[] wagon_pos;
+        delete[] wagon_dirs;
+        delete[] wagon_frames;
         wagon_frames = NULL;
     }
     C_actor::GameDone();
@@ -2562,8 +2562,8 @@ void C_railway::GameDone()
         if (!metro)
             mafiaIndicators.RadarRemoveObject(&colls[i]);
     }
-    delete colls;
-    delete inv_matrices;
+    delete[] colls;
+    delete[] inv_matrices;
     for (u = 0; u < dummy_colls.size(); u++)
     {
         delete dummy_colls[u]->matrix;
@@ -2814,8 +2814,8 @@ inline float TestMovingCurve(const S_vector &pos, const S_vector &vel, float rad
     float m = 1000.0f;
     if (curve.size() < 2)
         return FLT_MAX;
-    const g_collision::gcol_CurveSphereStruct *a1 = curve.begin(), *a = a1++;
-    while (a1 < curve.end())
+    const g_collision::gcol_CurveSphereStruct *a1 = VectorData(curve), *a = a1++;
+    while (a1 < VectorEnd(curve))
     {
         float dt = a1->t - a->t;
         float t = gifCollision.TestSphereSphere(pos + vel * a->t, vel * dt, radius, a->pos, a1->pos - a->pos, 1.0f);
@@ -3520,7 +3520,7 @@ void C_railway::Enumerate()
     memset(&doors, 0, sizeof(doors));
     memset(&glass, 0, sizeof(glass));
     doors.Init();
-    model->EnumFrames(cbEnumDummies, (uint)&dummies, ENUMF_VISUAL | ENUMF_DUMMY, NULL);
+    model->EnumFrames(cbEnumDummies, (ptr_uint)&dummies, ENUMF_VISUAL | ENUMF_DUMMY, NULL);
     dummy_colls.clear();
     while (dummies.size())
     {
@@ -3667,7 +3667,7 @@ void C_railway::Enumerate()
     }
     for (int w = 0; w < num_wagons; w++)
     {
-        wagon_frames[w]->EnumFrames(cbEnumDummiesVagons, (uint)&dummies, ENUMF_VISUAL | ENUMF_DUMMY, NULL);
+        wagon_frames[w]->EnumFrames(cbEnumDummiesVagons, (ptr_uint)&dummies, ENUMF_VISUAL | ENUMF_DUMMY, NULL);
         while (dummies.size())
         {
             if (dummies[0].type != RDUMMY_GLASS)
@@ -3686,7 +3686,7 @@ void C_railway::Enumerate()
 
 // Collects the model's dummies by their properties into the vector in user
 // FUNCTION: GAME 0x493a00
-I3DENUMRET __stdcall cbEnumDummies(I3D_frame *frm, uint user)
+I3DENUMRET __stdcall cbEnumDummies(I3D_frame *frm, ptr_uint user)
 {
     // STRING: GAME 0x6348f4
     char row[] = "RAIL_ROW";
@@ -3833,7 +3833,7 @@ next_door:
 
 // Adds the wagon's glass dummies to the vector in user
 // FUNCTION: GAME 0x494590
-I3DENUMRET __stdcall cbEnumDummiesVagons(I3D_frame *frm, uint user)
+I3DENUMRET __stdcall cbEnumDummiesVagons(I3D_frame *frm, ptr_uint user)
 {
     if (strcmp(frm->GetProperty(), "[DEFORM GLASS]"))
         return I3DENUMRET_OK;
@@ -3848,7 +3848,7 @@ I3DENUMRET __stdcall cbEnumDummiesVagons(I3D_frame *frm, uint user)
 
 // Switches the vehicle's light dummies by day or night and makes a projector for each RAIL_PROJECTOR at night
 // FUNCTION: GAME 0x4947d0
-I3DENUMRET __stdcall cbEnumLights(I3D_frame *frm, uint user)
+I3DENUMRET __stdcall cbEnumLights(I3D_frame *frm, ptr_uint user)
 {
     S_enum_lights *ctx = (S_enum_lights *)user;
     const char *name = frm->GetProperty();
@@ -3912,7 +3912,7 @@ I3DENUMRET __stdcall cbEnumLights(I3D_frame *frm, uint user)
 
 // Releases the frame
 // FUNCTION: GAME 0x494cc0
-I3DENUMRET __stdcall cbEnumDestroy(I3D_frame *frm, uint user)
+I3DENUMRET __stdcall cbEnumDestroy(I3D_frame *frm, ptr_uint user)
 {
     frm->Release();
     return I3DENUMRET_OK;
@@ -4382,7 +4382,7 @@ void rail_doors::AddFrame(I3D_frame *frm, bool first)
         new_leaves[num_leaves_right] = frm;
         num_leaves_right++;
         if (leaves_right)
-            delete leaves_right;
+            delete[] leaves_right;
         leaves_right = new_leaves;
     }
     else
@@ -4393,7 +4393,7 @@ void rail_doors::AddFrame(I3D_frame *frm, bool first)
         new_leaves[num_leaves_left] = frm;
         num_leaves_left++;
         if (leaves_left)
-            delete leaves_left;
+            delete[] leaves_left;
         leaves_left = new_leaves;
     }
 }
@@ -4416,9 +4416,9 @@ void rail_doors::Init()
 void rail_doors::Destroy()
 {
     if (leaves_right)
-        delete leaves_right;
+        delete[] leaves_right;
     if (leaves_left)
-        delete leaves_left;
+        delete[] leaves_left;
 }
 
 // Takes the first window's material and makes a copy of it with the glass' texture
@@ -4450,7 +4450,7 @@ void rail_glass::GameDone()
     for (uint i = 0; i < num_windows; i++)
         windows[i].Restore(orig_material);
     if (windows)
-        delete windows;
+        delete[] windows;
     windows = NULL;
     num_windows = 0;
     if (glass_material)
@@ -4468,7 +4468,7 @@ void rail_glass::AddWindow(rail_window *window)
     num_windows++;
     *dst = *window;
     if (windows)
-        delete windows;
+        delete[] windows;
     windows = new_windows;
 }
 
@@ -4668,8 +4668,8 @@ float g_collision::TestSphereCurve(const S_vector &pos, const S_vector &dir, flo
     float best = 1000.0f;
     if (curve->size() >= 2)
     {
-        const gcol_CurveSphereStruct *a1 = curve->begin(), *a = a1++;
-        while (a1 < curve->end())
+        const gcol_CurveSphereStruct *a1 = VectorData(*curve), *a = a1++;
+        while (a1 < VectorEnd(*curve))
         {
             float dt = a1->t - a->t;
             float t = gifCollision.TestSphereSphere(pos + dir * a->t, dir * dt, r0, a->pos, a1->pos - a->pos, r1);

@@ -29,7 +29,7 @@ struct S_cutscene_anim_name
     // from 0x101 on
     int id;
     char name[0x30];                    // 0x4
-    int value;                          // 0x34, 0 where added or loaded
+    ptr_int value;                      // 0x34, 0 where added or loaded
 };
 
 // The names of the cutscene's animations (the names are ours), 0x10 bytes: an array of items, which its vtable loads
@@ -54,8 +54,8 @@ public:
     bool AddItem(int id, const char *name);
     int FindId(const char *name);
     const char *GetName(int id);
-    int GetValue(int id);
-    void SetValue(int id, int value);
+    ptr_int GetValue(int id);
+    void SetValue(int id, ptr_int value);
     int GetNumItems();
     // Frees the array where it has items (the recorder's constructor calls it; the name is ours)
     void Reset();
@@ -576,8 +576,8 @@ public:
     virtual int AddAnimName(const char *name);
     // anim_names's (the names are ours): C_human::PlaceAtTime takes the value as the actor linked by the name
     virtual const char *GetAnimName(int id);
-    virtual int GetAnimValue(int id);
-    virtual void SetAnimValue(int id, int value);
+    virtual ptr_int GetAnimValue(int id);
+    virtual void SetAnimValue(int id, ptr_int value);
     // The recording's UpdateActors (the name is ours)
     virtual void RecUpdateActors();
     // Unloads the cutscene and gives the HUD and the player's controls back (C_mission::Close, C_game::Done, the racing

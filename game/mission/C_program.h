@@ -670,6 +670,38 @@ public:
     {
         int command;                    // 0x0, CMD_*
         void *params;                   // 0x4
+#ifdef __APPLE__
+        // Instructions are shallow-copied while another script runs. Only
+        // Done and failed decodes release parameters, using their original type.
+        void (*destroy)(void *);
+#endif
+
+        template <class T> void SetParams(T *p)
+        {
+            params = p;
+#ifdef __APPLE__
+            destroy = [](void *data) { delete static_cast<T *>(data); };
+#endif
+        }
+
+        template <class T> void SetArrayParams(T *p)
+        {
+            params = p;
+#ifdef __APPLE__
+            destroy = [](void *data) { delete[] static_cast<T *>(data); };
+#endif
+        }
+
+        void FreeParams()
+        {
+#ifdef __APPLE__
+            if (params)
+                destroy(params);
+            params = NULL;
+#else
+            delete params;
+#endif
+        }
     };
 
     // The script's own commands while it runs another actor's script's (the names are ours): one of Process's commands
@@ -811,6 +843,10 @@ protected:
     int num_float_regs;                 // 0x4c
     I3D_frame **frame_regs;             // 0x50
     int num_frame_regs;                 // 0x54
+#ifdef __APPLE__
+    // GROUP_DISBAND spans multiple ticks. A script word cannot hold a native pointer.
+    C_actor *disband_car = nullptr;
+#endif
     C_actor **actor_regs;               // 0x58
     int num_actor_regs;                 // 0x5c
     // 0x60, SETAIPRIORITY's (the name is ours), 0.5 at first, 0 for a script without commands

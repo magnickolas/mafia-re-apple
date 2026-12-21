@@ -67,7 +67,7 @@ I3D_mirror::~I3D_mirror()
         scene->DeleteMirror(this);
     delete[] verts;
     delete[] faces;
-    I3D_visual **p = &copies[0];
+    I3D_visual **p = copies.begin();
     for (int i = copies.size(); i--; p++) {
         ((I3D_frame *)(*p)->m_UserData)->Release();
         (*p)->Release();
@@ -101,7 +101,7 @@ LS3D_RESULT I3D_mirror::Duplicate(I3D_frame *const frame)
 {
     if (!frame || frame == this)
         return I3DERR_INVALIDPARAMS;
-    I3D_visual **p = &copies[0];
+    I3D_visual **p = copies.begin();
     for (int i = copies.size(); i--; p++) {
         ((I3D_frame *)(*p)->m_UserData)->Release();
         (*p)->Release();
@@ -170,7 +170,7 @@ void I3D_mirror::DrawFaces(const S_vector &c, uint flags)
     setNewClipState(TRUE);
     pGlobalIGraph->SetWorldMatrix(GetMatrix());
     m_pD3DDevice8->SetTexture(0, NULL);
-    pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_verts, faces, num_faces, &LVertList[0],
+    pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_verts, faces, num_faces, LVertList.begin(),
         LS3D_STREAM_LVERTEX);
 }
 
@@ -206,7 +206,7 @@ void I3D_mirror::UpdateV()
     if (m_FrmFlags & (FRMFLAGS_UPDATE | FRMFLAGS_CHANGED)) {
         vis_flags &= ~(VISF_WBOUND_VALID | VISF_DEST_LIGHT_VALID | VISF_INV_MAT_VALID);
         mirror_flags &= ~MIRF_PREPARED;
-        I3D_visual **p = &copies[0];
+        I3D_visual **p = copies.begin();
         for (int i = copies.size(); i--; p++)
             (*p)->m_UpdateCount = -1;
     }
@@ -230,7 +230,7 @@ void I3D_mirror::UpdateV()
 // FUNCTION: LS3DF11 0x100310c0
 void I3D_mirror::Tick(int time)
 {
-    I3D_visual **p = &copies[0];
+    I3D_visual **p = copies.begin();
     for (int i = copies.size(); i--; ) {
         I3D_frame *frm = (I3D_frame *)(*p)->m_UserData;
         if (frm->m_RefCount >= 2 && frm->m_pParent)
@@ -367,7 +367,7 @@ int I3D_mirror::ProcessMirror()
     float dist = pCurrentCamera->fcp * .99f;
     const S_matrix &m = GetMatrix();
     uint c = MakeColor(1.0f, color);
-    LVERTEX *lv = &LVertList[0];
+    LVERTEX *lv = LVertList.begin();
     const S_vector *v = verts;
     for (int i = num_verts; i--; ) {
         S_vector w = *v * m;
@@ -398,17 +398,17 @@ int I3D_mirror::ProcessMirror()
     setNewClipState(TRUE);
     pGlobalIGraph->SetWorldMatrix(IdentityMatrix);
     m_pD3DDevice8->SetTexture(0, NULL);
-    pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_verts, faces, num_faces, &LVertList[0],
+    pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_verts, faces, num_faces, LVertList.begin(),
         LS3D_STREAM_LVERTEX);
     if (m_CurrZCompare != ZFUNC_LESSEQUAL) {
         m_CurrZCompare = ZFUNC_LESSEQUAL;
         m_pD3DDevice8->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
     }
 
-    I3D_visual **p = &MirroredVisualList[0];
+    I3D_visual **p = MirroredVisualList.begin();
     for (int k = MirroredVisualList.size(); k--; p++) {
         I3D_visual *vis = NULL;
-        I3D_visual **pc = &copies[0];
+        I3D_visual **pc = copies.begin();
         for (int j = copies.size(); j--; pc++) {
             if ((I3D_frame *)(*pc)->m_UserData == *p) {
                 vis = *pc;
@@ -420,7 +420,7 @@ int I3D_mirror::ProcessMirror()
             copies.push_back(vis);
             vis->vis_flags = VISF_PROXY;
             vis->Duplicate(*p);
-            vis->m_UserData = (uint)*p;
+            vis->m_UserData = (ptr_uint)*p;
             (*p)->m_RefCount++;
             vis->vis_flags = (vis->vis_flags & ~VISF_WORLD_SPACE) | VISF_PROXY;
             vis->m_FrmFlags |= FRMFLAGS_CLIP;

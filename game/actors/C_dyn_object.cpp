@@ -943,7 +943,7 @@ C_dyn_object::~C_dyn_object()
 // the box's matrix and its inverse and the bounding box scaled, and a sphere for the sphere's, put into the moving
 // objects' grid. The last one found stays.
 // FUNCTION: GAME 0x418e60
-I3DENUMRET __stdcall C_dyn_object::cbEnumColl(I3D_frame *frm, uint user)
+I3DENUMRET __stdcall C_dyn_object::cbEnumColl(I3D_frame *frm, ptr_uint user)
 {
     if (frm->GetType() == FRAME_DUMMY)
     {
@@ -1097,7 +1097,7 @@ void C_dyn_object::GameInit()
     torque_sum = S_vector(0.0f, 0.0f, 0.0f);
     sleep_delay = 0;
     memset(&coll, 0, sizeof(coll));
-    frame->EnumFrames(cbEnumColl, (uint)this, ENUMF_DUMMY, NULL);
+    frame->EnumFrames(cbEnumColl, (ptr_uint)this, ENUMF_DUMMY, NULL);
     ring_start = 0;
     ring_count = 0;
 }

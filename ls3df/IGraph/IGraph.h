@@ -543,6 +543,9 @@ private:
 #endif
     OggVorbis_File *m_pVorbisFile;      // 0x84
     int m_DtaHandle;                    // 0x88, the Ogg file
+#ifdef __APPLE__
+    struct NativeShow *m_native;
+#endif
 };
 
 // IShow.cpp's texture renderer (CTextureRenderer, the DirectX SDK sample's, declared there): what the compiler

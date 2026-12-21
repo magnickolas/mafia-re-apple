@@ -87,7 +87,15 @@ public:
 
 // GLOBAL: LS3DF 0x101c5292
 // GLOBAL: LS3DF11 0x101c2392
+#ifdef __APPLE__
+// Construct the drivers after the launcher selects the writable profile directory.
+void StartEngine()
+{
+    static BreBre instance;
+}
+#else
 static BreBre StaticInstance;
+#endif
 
 // Nothing calls it: the linker drops its copy.
 int Main(void *)
@@ -195,12 +203,14 @@ static void InitLogName()
 {
     if (log_file_name[0])
         return;
+#ifndef __APPLE__
     char dir[248];
     _splitpath(GetCommandLineA(), log_file_name, dir, NULL, NULL);
     if (dir[0] == '"')
         strcat(log_file_name, dir + 1);
     else
         strcat(log_file_name, dir);
+#endif
     strcat(log_file_name, "log.txt");
 }
 
@@ -213,8 +223,16 @@ void dbgClear()
     if (!f)
         return;
     char date[16], time[16];
+#ifdef __APPLE__
+    time_t now = ::time(NULL);
+    tm local;
+    localtime_r(&now, &local);
+    strftime(date, sizeof(date), "%Y-%m-%d", &local);
+    strftime(time, sizeof(time), "%H:%M:%S", &local);
+#else
     _strdate(date);
     _strtime(time);
+#endif
     fprintf(f, "Date: %s    time:%s\n", date, time);
     fclose(f);
 }
@@ -229,7 +247,14 @@ int __cdecl dbgPrintf(const char *format, ...)
     FILE *f = fopen(log_file_name, "at");
     if (!f)
         return -1;
+#ifdef __APPLE__
+    va_list args;
+    va_start(args, format);
+    int n = vfprintf(f, format, args);
+    va_end(args);
+#else
     int n = vfprintf(f, format, (va_list)(&format + 1));
+#endif
     fprintf(f, "\n");
     fclose(f);
     return n;
@@ -246,7 +271,14 @@ int __cdecl dbgPrintf1(const char *format, ...)
     FILE *f = fopen(log_file_name, "at");
     if (!f)
         return -1;
+#ifdef __APPLE__
+    va_list args;
+    va_start(args, format);
+    int n = vfprintf(f, format, args);
+    va_end(args);
+#else
     int n = vfprintf(f, format, (va_list)(&format + 1));
+#endif
     fclose(f);
     return n;
 }

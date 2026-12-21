@@ -821,7 +821,7 @@ bool ai_wayfind::FindWayRUNAWAY_V1(S_vector &danger, S_vector &pos, float dist, 
     if (blocked) {
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
             if ((*blocked_cons)[i].time < act_mission->GetGame()->GetGameTime())
-                blocked_cons->erase(&(*blocked_cons)[i]);
+                blocked_cons->erase(blocked_cons->begin() + i);
             else if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn(
                     (*blocked_cons)[i].conn)->flags |= WEBF_BLOCKED;
@@ -863,7 +863,7 @@ bool ai_wayfind::FindWayFORWARD_V2(S_vector &pos, S_vector &to, float min_dist, 
     if (blocked) {
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
             if ((*blocked_cons)[i].time < act_mission->GetGame()->GetGameTime())
-                blocked_cons->erase(&(*blocked_cons)[i]);
+                blocked_cons->erase(blocked_cons->begin() + i);
             else if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn(
                     (*blocked_cons)[i].conn)->flags |= WEBF_BLOCKED;
@@ -920,7 +920,7 @@ bool ai_wayfind::FindWayFORWARD_V3(S_vector &pos, S_vector &to, C_human *human, 
     if (blocked) {
         for (int i = blocked_cons->size() - 1; i >= 0; i--) {
             if ((*blocked_cons)[i].time < act_mission->GetGame()->GetGameTime())
-                blocked_cons->erase(&(*blocked_cons)[i]);
+                blocked_cons->erase(blocked_cons->begin() + i);
             else if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn(
                     (*blocked_cons)[i].conn)->flags |= WEBF_BLOCKED;
@@ -990,7 +990,7 @@ bool ai_wayfind::FindWaySEARCH(ai_check_search *search, uint mode, uint flags, b
         for (int i = blocked_cons->size() - 1; i >= 0; i--)
         {
             if ((*blocked_cons)[i].time < act_mission->GetGame()->GetGameTime())
-                blocked_cons->erase(&(*blocked_cons)[i]);
+                blocked_cons->erase(blocked_cons->begin() + i);
             else if ((*blocked_cons)[i].conn != BLOCKED_CON_NODE)
                 act_mission->GetWebPath()->GetNode((*blocked_cons)[i].node).GetConn((*blocked_cons)[i].conn)->flags |= WEBF_BLOCKED;
         }

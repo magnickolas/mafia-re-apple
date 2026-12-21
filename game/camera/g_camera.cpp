@@ -1476,7 +1476,7 @@ void G_Camera::DialogLook(C_human *from, C_human *to)
     dialogLookFrom = from;
     dialogLookTo = to;
     G_CameraDialog *d_to = NULL, *d_from = NULL;
-    for (G_CameraDialog *d = humansInDialog.begin(); d < humansInDialog.end(); d++)
+    for (G_CameraDialog *d = VectorData(humansInDialog); d < VectorEnd(humansInDialog); d++)
     {
         if (d->human == from)
             d_from = d;
@@ -1542,7 +1542,7 @@ void G_Camera::AddRaceCamera(G_RaceCamera *rc)
 {
     if (!rc)
         return;
-    for (G_RaceCamera **it = race_cameras.begin(); it < race_cameras.end(); it++)
+    for (G_RaceCamera **it = VectorData(race_cameras); it < VectorEnd(race_cameras); it++)
     {
         if (*it == rc)
             return;
@@ -1555,11 +1555,11 @@ void G_Camera::RemoveRaceCamera(G_RaceCamera *rc)
 {
     if (activeRaceCam == rc)
         activeRaceCam = NULL;
-    for (G_RaceCamera **it = race_cameras.begin(); it < race_cameras.end(); it++)
+    for (G_RaceCamera **it = VectorData(race_cameras); it < VectorEnd(race_cameras); it++)
     {
         if (*it == rc)
         {
-            race_cameras.erase(it);
+            race_cameras.erase(race_cameras.begin() + (it - VectorData(race_cameras)));
             return;
         }
     }
@@ -1571,10 +1571,10 @@ void G_Camera::RemoveRaceCamera(G_RaceCamera *rc)
 void G_Camera::InitRaceCameras()
 {
     std::vector<S_circuit_race_cam *> &cams = CRacing->GetCurrentCircuit()->GetRaceCams();
-    for (G_RaceCamera **it = race_cameras.begin(); it < race_cameras.end(); it++)
+    for (G_RaceCamera **it = VectorData(race_cameras); it < VectorEnd(race_cameras); it++)
     {
         float best = FLT_MAX;
-        for (S_circuit_race_cam **rc = cams.begin(); rc < cams.end(); rc++)
+        for (S_circuit_race_cam **rc = VectorData(cams); rc < VectorEnd(cams); rc++)
         {
             float dist = ((*it)->frame->GetPos() - (*rc)->node->GetPos()).Magnitude2();
             if (dist < best)

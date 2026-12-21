@@ -84,7 +84,12 @@ int C_actor::GetRecordsSize()
 uchar *C_actor::NewRecordBlock(uchar *prev)
 {
     uchar *block = new uchar[RECORDS_BLOCK_SIZE];
+#ifdef __APPLE__
+    // The file reserves eight bytes. The next pointer uses them all on arm64.
+    static_assert(sizeof(uchar *) == RECORDS_BLOCK_HEADER);
+#else
     *(uchar **)(block + 4) = block + RECORDS_BLOCK_LIMIT;
+#endif
     *(uchar **)block = NULL;
     if (prev)
         *(uchar **)prev = block;
@@ -108,7 +113,11 @@ void *C_actor::AddRecord(C_cutscene_records *rec, int type)
     uchar *p = rec->GetCur() + rec->GetRecordSize(((S_cutscene_record *)rec->GetCur())->type);
     rec->SetNext(p);
     rec->SetCur(p);
+#ifdef __APPLE__
+    if (p + rec->GetRecordSize(type) >= rec->GetLastBlock() + RECORDS_BLOCK_LIMIT)
+#else
     if (p + rec->GetRecordSize(type) >= *(uchar **)(rec->GetLastBlock() + 4))
+#endif
     {
         uchar *block = NewRecordBlock(rec->GetLastBlock());
         rec->SetLastBlock(block);

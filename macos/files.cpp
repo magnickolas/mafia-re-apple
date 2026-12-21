@@ -1,0 +1,144 @@
+#include "files.h"
+#include <windows.h>
+#include <algorithm>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+namespace fs = std::filesystem;
+namespace mafia {
+static fs::path asset_root;
+
+void set_asset_root(const fs::path &root) { asset_root = fs::absolute(root); }
+
+fs::path write_path(const char *name) {
+    std::string path(name);
+    std::replace(path.begin(), path.end(), '\\', '/');
+    auto relative = fs::path(path).lexically_normal();
+    if (relative.empty() || relative.is_absolute() || *relative.begin() == "..") return {};
+    return relative;
+}
+
+fs::path read_path(const char *name) {
+    auto path = write_path(name);
+    std::error_code ec;
+    if (path.empty() || asset_root.empty() || fs::exists(path, ec)) return path;
+    return asset_root / path;
+}
+}
+
+static thread_local DWORD last_error;
+DWORD GetLastError() { return last_error; }
+
+HANDLE CreateFileA(const char *name, DWORD access, DWORD, void *, DWORD disposition, DWORD, HANDLE) {
+    const bool writing = access & GENERIC_WRITE;
+    auto path = writing ? mafia::write_path(name) : mafia::read_path(name);
+    int flags = writing ? O_RDWR : O_RDONLY;
+    if (disposition == OPEN_ALWAYS || disposition == CREATE_ALWAYS) flags |= O_CREAT;
+    if (disposition == CREATE_ALWAYS) flags |= O_TRUNC;
+    int fd = open(path.c_str(), flags, 0644);
+    if (fd < 0) { last_error = errno; return INVALID_HANDLE_VALUE; }
+    FILE *f = fdopen(fd, writing ? "r+b" : "rb");
+    if (!f) { last_error = errno; close(fd); return INVALID_HANDLE_VALUE; }
+    return f;
+}
+
+BOOL CloseHandle(HANDLE h) { return fclose(static_cast<FILE *>(h)) == 0; }
+
+BOOL ReadFile(HANDLE h, void *data, DWORD size, DWORD *read, void *) {
+    auto f = static_cast<FILE *>(h);
+    *read = fread(data, 1, size, f);
+    return !ferror(f);
+}
+
+BOOL WriteFile(HANDLE h, const void *data, DWORD size, DWORD *written, void *) {
+    *written = fwrite(data, 1, size, static_cast<FILE *>(h));
+    return *written == size;
+}
+
+DWORD SetFilePointer(HANDLE h, LONG offset, LONG *, DWORD origin) {
+    auto f = static_cast<FILE *>(h);
+    last_error = 0;
+    if (fseeko(f, offset, origin) == 0) {
+        auto pos = ftello(f);
+        if (pos >= 0) return DWORD(pos);
+    }
+    last_error = errno;
+    return INVALID_SET_FILE_POINTER;
+}
+
+static FILETIME filetime(timespec time) {
+    uint64_t ticks = (time.tv_sec + 11644473600LL) * 10000000 + time.tv_nsec / 100;
+    return {DWORD(ticks), DWORD(ticks >> 32)};
+}
+
+BOOL GetFileTime(HANDLE h, FILETIME *birth, FILETIME *access, FILETIME *write) {
+    struct stat s;
+    if (fstat(fileno(static_cast<FILE *>(h)), &s)) return false;
+    if (birth) *birth = filetime(s.st_birthtimespec);
+    if (access) *access = filetime(s.st_atimespec);
+    if (write) *write = filetime(s.st_mtimespec);
+    return true;
+}
+
+DWORD GetFileAttributesA(const char *name) {
+    struct stat s;
+    if (stat(mafia::read_path(name).c_str(), &s)) return INVALID_FILE_ATTRIBUTES;
+    return S_ISDIR(s.st_mode) ? FILE_ATTRIBUTE_DIRECTORY :
+        (s.st_mode & S_IWUSR) ? FILE_ATTRIBUTE_NORMAL : FILE_ATTRIBUTE_READONLY;
+}
+
+BOOL SetFileAttributesA(const char *name, DWORD flags) {
+    auto path = mafia::write_path(name);
+    struct stat s;
+    if (stat(path.c_str(), &s)) return false;
+    return !chmod(path.c_str(), (flags & FILE_ATTRIBUTE_READONLY) ? s.st_mode & ~S_IWUSR : s.st_mode | S_IWUSR);
+}
+BOOL DeleteFileA(const char *name) { return !unlink(mafia::write_path(name).c_str()); }
+BOOL CopyFileA(const char *from, const char *to, BOOL exclusive) {
+    std::error_code ec;
+    return fs::copy_file(mafia::read_path(from), mafia::write_path(to),
+        exclusive ? fs::copy_options::none : fs::copy_options::overwrite_existing, ec);
+}
+BOOL MoveFileA(const char *from, const char *to) {
+    return !rename(mafia::write_path(from).c_str(), mafia::write_path(to).c_str());
+}
+BOOL CreateDirectory(const char *name, void *) { return !mkdir(mafia::write_path(name).c_str(), 0755); }
+
+int MessageBoxA(HWND, const char *message, const char *title, UINT) {
+    fprintf(stderr, "%s: %s\n", title ? title : "Mafia", message);
+    return 1;
+}
+
+struct Search {
+    fs::directory_iterator entries;
+};
+static BOOL next_entry(Search *search, WIN32_FIND_DATA *out) {
+    std::error_code ec;
+    auto &it = search->entries;
+    while (it != fs::directory_iterator()) {
+        auto name = it->path().filename().string();
+        out->dwFileAttributes = it->is_directory(ec) ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_NORMAL;
+        it.increment(ec);
+        if (ec) break;
+        if (name.size() >= sizeof(out->cFileName)) continue;
+        strcpy(out->cFileName, name.c_str());
+        return true;
+    }
+    return false;
+}
+HANDLE FindFirstFile(const char *name, WIN32_FIND_DATA *out) {
+    if (!strchr(name, '*')) {
+        out->dwFileAttributes = GetFileAttributesA(name);
+        if (out->dwFileAttributes == INVALID_FILE_ATTRIBUTES) return INVALID_HANDLE_VALUE;
+        snprintf(out->cFileName, sizeof(out->cFileName), "%s", mafia::read_path(name).filename().c_str());
+        return new Search;
+    }
+    std::error_code ec;
+    auto search = new Search{fs::directory_iterator(mafia::read_path(name).parent_path(), ec)};
+    if (!ec && next_entry(search, out)) return search;
+    delete search;
+    return INVALID_HANDLE_VALUE;
+}
+BOOL FindNextFile(HANDLE h, WIN32_FIND_DATA *out) { return next_entry(static_cast<Search *>(h), out); }
+void FindClose(HANDLE h) { delete static_cast<Search *>(h); }

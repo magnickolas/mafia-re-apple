@@ -53,7 +53,7 @@ C_VBuffer::C_VBuffer()
 C_VBuffer::~C_VBuffer()
 {
 #if ENGINE_VERSION >= 3950
-    VBBlock **p = &used_blocks[0];
+    VBBlock **p = used_blocks.begin();
     for (int i = used_blocks.size(); i--; p++) {
         memset((*p)->owner, 0, sizeof(COMPLETE_VB_STRUCT));
         delete *p;
@@ -165,7 +165,7 @@ int C_VBuffer::m_Alloc(uint count, COMPLETE_VB_STRUCT *owner)
 bool C_VBuffer::m_Free(uint index)
 {
 #if ENGINE_VERSION >= 3950
-    VBBlock **p = &used_blocks[0];
+    VBBlock **p = used_blocks.begin();
     for (int i = 0; i < used_blocks.size(); i++, p++) {
         VBBlock *block = *p;
 #else
@@ -286,7 +286,7 @@ void C_VBManager::m_Free(COMPLETE_VB_STRUCT &vb)
 void C_VBManager::m_UnlockAllVBuffers()
 {
 #if ENGINE_VERSION >= 3950
-    C_VBuffer **p = &locked_buffers[0];
+    C_VBuffer **p = locked_buffers.begin();
     for (int i = locked_buffers.size(); i--; p++) {
         (*p)->vb->Unlock();
         (*p)->data = NULL;

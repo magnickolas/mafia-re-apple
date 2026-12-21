@@ -3778,7 +3778,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                     v_2c = CrossUp(other);
                     v_2c *= 0.6f;
                     gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
-                    int hit = gifCollision.TestSphereB(pos, v_2c, 0.3f, NULL, NULL, STRAFE_COLL_FLAGS, 0);
+                    ptr_int hit = gifCollision.TestSphereB(pos, v_2c, 0.3f, NULL, NULL, STRAFE_COLL_FLAGS, 0);
                     gifCollision.DynSetNextCollOwner(NULL, NULL);
                     if (hit)
                         goto strafe_end;
@@ -3786,21 +3786,21 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                     v_2c = UpCross(other);
                     v_2c *= 0.6f;
                     gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
-                    int hit = gifCollision.TestSphereB(pos, v_2c, 0.3f, NULL, NULL, STRAFE_COLL_FLAGS, 0);
+                    ptr_int hit = gifCollision.TestSphereB(pos, v_2c, 0.3f, NULL, NULL, STRAFE_COLL_FLAGS, 0);
                     gifCollision.DynSetNextCollOwner(NULL, NULL);
                     if (hit)
                         goto strafe_end;
                 } else if (p->flags & STRAFEF_FRONT) {
                     other *= 0.6f;
                     gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
-                    int hit = gifCollision.TestSphereB(pos, other, 0.3f, NULL, NULL, STRAFE_COLL_FLAGS, 0);
+                    ptr_int hit = gifCollision.TestSphereB(pos, other, 0.3f, NULL, NULL, STRAFE_COLL_FLAGS, 0);
                     gifCollision.DynSetNextCollOwner(NULL, NULL);
                     if (hit)
                         goto strafe_end;
                 } else if (p->flags & STRAFEF_BACK) {
                     other *= 0.6f;
                     gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
-                    int hit = gifCollision.TestSphereB(pos, -other, 0.3f, NULL, NULL, STRAFE_COLL_FLAGS, 0);
+                    ptr_int hit = gifCollision.TestSphereB(pos, -other, 0.3f, NULL, NULL, STRAFE_COLL_FLAGS, 0);
                     gifCollision.DynSetNextCollOwner(NULL, NULL);
                     if (hit)
                         goto strafe_end;
@@ -3864,7 +3864,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 other = GetFrame()->GetWorldDir();
                 v_2c = CrossUp(other) * 1.25f;
                 gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
-                int hit = gifCollision.TestSphereB(pos, v_2c, 0.2f, NULL, NULL, DYNCOLLF_UPPER, 0);
+                ptr_int hit = gifCollision.TestSphereB(pos, v_2c, 0.2f, NULL, NULL, DYNCOLLF_UPPER, 0);
                 gifCollision.DynSetNextCollOwner(NULL, NULL);
                 if (hit)
                     goto jump_done;
@@ -3880,7 +3880,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 other = GetFrame()->GetWorldDir();
                 v_2c = UpCross(other) * 1.2f;
                 gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
-                int hit = gifCollision.TestSphereB(pos, v_2c, 0.25f, NULL, NULL, DYNCOLLF_UPPER, 0);
+                ptr_int hit = gifCollision.TestSphereB(pos, v_2c, 0.25f, NULL, NULL, DYNCOLLF_UPPER, 0);
                 gifCollision.DynSetNextCollOwner(NULL, NULL);
                 if (hit)
                     goto jump_done;
@@ -3895,7 +3895,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 pos.y += 0.5f;
                 v_2c = GetFrame()->GetWorldDir();
                 gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
-                int hit = gifCollision.TestSphereB(pos, v_2c, 0.25f, NULL, NULL, DYNCOLLF_UPPER, 0);
+                ptr_int hit = gifCollision.TestSphereB(pos, v_2c, 0.25f, NULL, NULL, DYNCOLLF_UPPER, 0);
                 gifCollision.DynSetNextCollOwner(NULL, NULL);
                 if (hit)
                     goto jump_done;
@@ -7437,7 +7437,7 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 if (!(pos.Magnitude2() > 1.0f))
                     goto policecall_phone_found;
             }
-            for (int i = Min(p->phone, phones.size() - 1); i >= 0; i--)
+            for (int i = Min(p->phone, (uint)phones.size() - 1); i >= 0; i--)
             {
                 if (phones[i].frame)
                     pos = phones[i].frame->GetWorldPos() - p->phone_pos;
@@ -8018,7 +8018,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     case CMD_ENTITY_MOVE:
         if (num > 0 && num < 3)
         {
-            ins.params = new S_entity_move_params;
+            ins.SetParams(new S_entity_move_params);
             S_entity_move_params *v = (S_entity_move_params *)ins.params;
             DecodeOperand(p[0], v->node.reg, v->node.value);
             if (num > 1)
@@ -8032,7 +8032,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     case CMD_ENTITY_PLAYANIM:
         if (num >= 1 && num < 4)
         {
-            ins.params = new S_playanim_params;
+            ins.SetParams(new S_playanim_params);
             S_playanim_params *a = (S_playanim_params *)ins.params;
             char *anim = ExtrudeString(p[0]);
             if (anim)
@@ -8057,7 +8057,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     case CMD_ENTITY_LOOKTO:
         if (num == 1)
         {
-            ins.params = new S_vector;
+            ins.SetParams(new S_vector);
             S_vector *v = (S_vector *)ins.params;
             int n = act_mission->web_path->FindNodeID(atoi(p[0]));
             *v = act_mission->GetWebPath()->GetNodes()[n].GetPos();
@@ -8069,7 +8069,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     case CMD_ENTITY_LOOK:
         if (num == 1)
         {
-            ins.params = new int;
+            ins.SetParams(new int);
             int *v = (int *)ins.params;
             *v = atoi(p[0]);
             return true;
@@ -8077,7 +8077,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
         break;
     case CMD_ENTITY_TALK:
     {
-        ins.params = new int[3];
+        ins.SetArrayParams(new int[3]);
         int *v = (int *)ins.params;
         if (num == 1)
         {
@@ -8109,7 +8109,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     case CMD_ENTITY_USECAR:
         if (num == 2 || num == 0)
         {
-            ins.params = new int[2];
+            ins.SetArrayParams(new int[2]);
             int *v = (int *)ins.params;
             if (num == 2)
             {
@@ -8127,7 +8127,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     case CMD_COMPAREOWNERWITH:
         if (num == 3)
         {
-            ins.params = new int[3];
+            ins.SetArrayParams(new int[3]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = atoi(p[1]);
@@ -8137,7 +8137,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
         break;
     case CMD_ENTITY_FINDCORNER:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         *v = -1;
         if (num == 1)
@@ -8146,7 +8146,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_MOVE_TO_CAR:
     {
-        ins.params = new int[3];
+        ins.SetArrayParams(new int[3]);
         int *v = (int *)ins.params;
         if (num == 2)
         {
@@ -8172,7 +8172,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_CAR_HUNT:
     {
-        ins.params = new S_entity_car_hunt_params;
+        ins.SetParams(new S_entity_car_hunt_params);
         S_entity_car_hunt_params *v = (S_entity_car_hunt_params *)ins.params;
         v->how = CARHUNT_SLEDOVANI;
         v->time = 15000;
@@ -8206,13 +8206,13 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
             v->time = atoi(p[3]);
         if (num == 5)
             v->factor = (int)(atof(p[4]) * 100.0);
-        delete ins.params;
+        ins.FreeParams();
         ins.params = NULL;
         break;
     }
     case CMD_ENTITY_CAR_ESCAPE:
     {
-        ins.params = new S_entity_car_escape_params;
+        ins.SetParams(new S_entity_car_escape_params);
         S_entity_car_escape_params *v = (S_entity_car_escape_params *)ins.params;
         v->speed = 30.0f;
         v->dist = 1000.0f;
@@ -8257,13 +8257,13 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
             v->factor = (float)atof(p[6]);
             return true;
         }
-        delete ins.params;
+        ins.FreeParams();
         ins.params = NULL;
         break;
     }
     case CMD_ENTITY_CAR_MOVETO:
     {
-        ins.params = new S_entity_car_moveto_params;
+        ins.SetParams(new S_entity_car_moveto_params);
         S_entity_car_moveto_params *v = (S_entity_car_moveto_params *)ins.params;
         if (num == 2)
         {
@@ -8325,20 +8325,20 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
         return true;
     case CMD_ENTITY_TEXT:
     {
-        ins.params = new char[32];
+        ins.SetArrayParams(new char[32]);
         char *v = (char *)ins.params;
         if (num == 1)
         {
             strcpy(v, p[0]);
             return true;
         }
-        delete ins.params;
+        ins.FreeParams();
         ins.params = NULL;
         break;
     }
     case CMD_ENTITY_ACTION_MOVE:
     {
-        ins.params = new int[2];
+        ins.SetArrayParams(new int[2]);
         int *v = (int *)ins.params;
         if (num == 1)
         {
@@ -8364,7 +8364,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_ACTION_FOLLOW:
     {
-        ins.params = new S_entity_action_follow_params;
+        ins.SetParams(new S_entity_action_follow_params);
         S_entity_action_follow_params *v = (S_entity_action_follow_params *)ins.params;
         if (num == 2)
         {
@@ -8409,7 +8409,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_ENTER_DOOR:
     {
-        ins.params = new int[2];
+        ins.SetArrayParams(new int[2]);
         int *v = (int *)ins.params;
         if (num == 1)
         {
@@ -8433,7 +8433,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_ACTION_FIRE:
     {
-        ins.params = new S_int_float_params;
+        ins.SetParams(new S_int_float_params);
         S_int_float_params *v = (S_int_float_params *)ins.params;
         if (num == 1)
         {
@@ -8453,7 +8453,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_USE_RAILWAY:
     {
-        ins.params = new float;
+        ins.SetParams(new float);
         float *v = (float *)ins.params;
         if (num == 1)
         {
@@ -8467,7 +8467,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_ACTION_RUNAWAY:
     {
-        ins.params = new S_entity_flags_params;
+        ins.SetParams(new S_entity_flags_params);
         S_entity_flags_params *v = (S_entity_flags_params *)ins.params;
         if (num == 2)
         {
@@ -8492,7 +8492,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_ACTION_SIDELOOK:
     {
-        ins.params = new int[2];
+        ins.SetArrayParams(new int[2]);
         int *v = (int *)ins.params;
         if (num == 2)
         {
@@ -8506,7 +8506,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_ACTION_BACKLOOK:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         if (num == 1)
         {
@@ -8519,7 +8519,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_ACTION_RUNCLOSERTO:
     {
-        ins.params = new S_runcloserto_params;
+        ins.SetParams(new S_runcloserto_params);
         S_runcloserto_params *v = (S_runcloserto_params *)ins.params;
         if (num == 3)
         {
@@ -8534,7 +8534,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_VIDIM:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         bool b = false;
         if (num == 1)
@@ -8561,7 +8561,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
         return true;
     case CMD_ENTITY_MOVE_TO_FRAME:
     {
-        ins.params = new S_move_to_frame_params;
+        ins.SetParams(new S_move_to_frame_params);
         S_move_to_frame_params *v = (S_move_to_frame_params *)ins.params;
         v->flags = 0;
         if (num == 3)
@@ -8578,13 +8578,13 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
             v->value = (float)atof(p[1]);
             return true;
         }
-        delete ins.params;
+        ins.FreeParams();
         ins.params = NULL;
         break;
     }
     case CMD_ENTITY_GETSTATE:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         if (num == 1)
         {
@@ -8597,7 +8597,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_BOX_GOTO:
     {
-        ins.params = new S_int_float_params;
+        ins.SetParams(new S_int_float_params);
         S_int_float_params *v = (S_int_float_params *)ins.params;
         if (num == 1)
         {
@@ -8617,7 +8617,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_BOX_TAKE:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         if (num == 1)
         {
@@ -8633,14 +8633,14 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
         return true;
     case CMD_ENTITY_ACTION_STEPAWAY:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         *v = atoi(p[0]);
         return true;
     }
     case CMD_ENTITY_ACTION_STRAFE:
     {
-        ins.params = new S_entity_strafe_params;
+        ins.SetParams(new S_entity_strafe_params);
         S_entity_strafe_params *v = (S_entity_strafe_params *)ins.params;
         if (num >= 2)
         {
@@ -8675,7 +8675,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_ACTION_JUMP:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         *v = 0;
         for (uint i = 0; i < (uint)num; i++)
@@ -8696,14 +8696,14 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_USE_DETECTOR:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         *v = atoi(p[0]);
         return true;
     }
     case CMD_ENTITY_SETSTATE:
     {
-        ins.params = new S_entity_state_params;
+        ins.SetParams(new S_entity_state_params);
         S_entity_state_params *v = (S_entity_state_params *)ins.params;
         if (num > 0)
         {
@@ -8752,13 +8752,13 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
             v->time = (float)atof(p[1]);
         if (num > 0 && num < 4)
             return true;
-        delete ins.params;
+        ins.FreeParams();
         ins.params = NULL;
         break;
     }
     case CMD_ENTITY_LOCKSTATE:
     {
-        ins.params = new S_entity_state_params;
+        ins.SetParams(new S_entity_state_params);
         S_entity_state_params *v = (S_entity_state_params *)ins.params;
         v->lock = ENTITY_LOCK_NONE;
         v->time = 0;
@@ -8826,13 +8826,13 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
             v->time = (float)atof(p[1]);
         if (num > 0 && num < 4)
             return true;
-        delete ins.params;
+        ins.FreeParams();
         ins.params = NULL;
         break;
     }
     case CMD_ENTITY_TURNBACK:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         if (num == 1)
         {
@@ -8847,7 +8847,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
         return true;
     case CMD_ENTITY_KICKDRIVER:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         if (num == 1)
         {
@@ -8860,7 +8860,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_GROUP_NEW:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         if (num == 1)
         {
@@ -8873,7 +8873,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_GROUP_ADD:
     {
-        ins.params = new int[3];
+        ins.SetArrayParams(new int[3]);
         int *v = (int *)ins.params;
         if (num == 2)
         {
@@ -8901,7 +8901,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_GROUP_DEL:
     {
-        ins.params = new int[2];
+        ins.SetArrayParams(new int[2]);
         int *v = (int *)ins.params;
         if (num == 2)
         {
@@ -8917,7 +8917,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
         return true;
     case CMD_ENTITY_NASERSE:
     {
-        ins.params = new S_int_float_params;
+        ins.SetParams(new S_int_float_params);
         S_int_float_params *v = (S_int_float_params *)ins.params;
         if (num == 1)
         {
@@ -8939,7 +8939,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
         return true;
     case CMD_ENTITY_BLOCK_CHECKPOINT:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         if (num == 1)
         {
@@ -8952,7 +8952,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_SHUT_UP:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         if (num == 1)
         {
@@ -8970,7 +8970,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_DEBUG_GRAPHS:
     {
-        ins.params = new int[2];
+        ins.SetArrayParams(new int[2]);
         int *v = (int *)ins.params;
         v[0] = 0;
         v[1] = 1;
@@ -8995,13 +8995,13 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
                 v[1] = 0;
             return true;
         }
-        delete ins.params;
+        ins.FreeParams();
         ins.params = NULL;
         // No break: the next command's code
     }
     case CMD_ENTITY_ACTION_CARJUMP:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         *v = 0;
         if (num == 0)
@@ -9013,13 +9013,13 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
                 *v = 1;
             return true;
         }
-        delete ins.params;
+        ins.FreeParams();
         ins.params = NULL;
         break;
     }
     case CMD_ENTITY_PODVADIM_JAK:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         if (num == 1)
         {
@@ -9037,7 +9037,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_WATCH:
     {
-        ins.params = new S_watch_params;
+        ins.SetParams(new S_watch_params);
         S_watch_params *v = (S_watch_params *)ins.params;
         if (num == 5)
         {
@@ -9054,7 +9054,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_GROUP_ADDCAR:
     {
-        ins.params = new int[3];
+        ins.SetArrayParams(new int[3]);
         int *v = (int *)ins.params;
         v[2] = 100;
         if (num == 2)
@@ -9070,13 +9070,13 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
             v[2] = (int)(atof(p[2]) * 100.0);
             return true;
         }
-        delete ins.params;
+        ins.FreeParams();
         ins.params = NULL;
         break;
     }
     case CMD_ENTITY_GROUP_CHCIPNI_HAJZLE:
     {
-        ins.params = new int[2];
+        ins.SetArrayParams(new int[2]);
         int *v = (int *)ins.params;
         if (num == 2)
         {
@@ -9092,7 +9092,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
         return true;
     case CMD_ENTITY_ACTION_PHONECALL:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         if (num == 1)
         {
@@ -9105,7 +9105,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_NAPRDELIVAUTE:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         if (num == 1)
         {
@@ -9122,7 +9122,7 @@ bool C_entity::DecodeParams(char *params, S_instruction &ins)
     }
     case CMD_ENTITY_FOLLOWPLAYER:
     {
-        ins.params = new int;
+        ins.SetParams(new int);
         int *v = (int *)ins.params;
         if (num == 1)
         {
@@ -11745,7 +11745,8 @@ void C_entity::scriptTick(uint time)
                         reached = true;
                 }
                 if (!reached) {
-                    if (HumanMoveTo(this, path->GetTarget(), time, (script_flags & ESCRIPTF_RUN) != 0, 0, true, true))
+                    S_vector target_pos = path->GetTarget();
+                    if (HumanMoveTo(this, target_pos, time, (script_flags & ESCRIPTF_RUN) != 0, 0, true, true))
                         break;
                 }
                 path->GetNextNormalWaypoint(frame->GetPos(), false);
@@ -11766,7 +11767,8 @@ void C_entity::scriptTick(uint time)
                 break;
             }
             case AIPATH_SPECIAL: {
-                if (HumanMoveTo(this, path->GetTarget(), time, (script_flags & ESCRIPTF_RUN) != 0, 0, true, true))
+                S_vector target_pos = path->GetTarget();
+                if (HumanMoveTo(this, target_pos, time, (script_flags & ESCRIPTF_RUN) != 0, 0, true, true))
                     break;
                 path->GetNextSpecWaypoint(frame->GetPos());
                 if (path->GetState() != AIPATH_END)

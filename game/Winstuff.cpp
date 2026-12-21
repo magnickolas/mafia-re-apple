@@ -10,6 +10,9 @@
 
 #include "IGraph/IGraph.h"
 #include "res/resource.h"
+#ifdef __APPLE__
+#include "files.h"
+#endif
 
 // The cases' bodies in the jump tables' order. MSGBOX_OK's own body gives the first table its entry, which points at
 // the default's: VC6 merges the two after building the table
@@ -51,6 +54,40 @@ int MsgBox(const char *text, const char *caption, int type)
 }
 
 // FUNCTION: GAME 0x5662a0
+#ifdef __APPLE__
+int LoadResString(HINSTANCE, uint id, char *buffer, int size)
+{
+    return snprintf(buffer, size, "%s", id == IDS_APP_TITLE ? "Mafia" : "");
+}
+
+void SetWindowIcon(HINSTANCE, HWND) {}
+
+bool FileExists(const char *name)
+{
+    return GetFileAttributesA(name) != INVALID_FILE_ATTRIBUTES;
+}
+
+bool FindGameFile(const char *name, char *path)
+{
+    if (!FileExists(name) || strlen(name) >= MAX_PATH)
+        return false;
+    strcpy(path, name);
+    return true;
+}
+
+bool CheckCD()
+{
+    return FileExists("a1.dta");
+}
+
+bool WaitForCD()
+{
+    if (CheckCD())
+        return true;
+    MessageBox(NULL, "Missing a1.dta in the game folder", "Mafia", MB_ICONERROR);
+    return false;
+}
+#else
 int LoadResString(HINSTANCE hinstance, uint id, char *buffer, int size)
 {
     return LoadString(hinstance, id, buffer, size);
@@ -175,6 +212,8 @@ bool CheckCD()
 // check: something here used a std::string, which the linker dropped, in template code, whose instantiations VC6
 // compiles at the file's end in the order of the calls (a plain function's string gives it before the AddDirs). This
 // stand-in, which the linker drops too, has that.
+#endif
+
 template<class T>
 void StringStandIn(const T *text)
 {

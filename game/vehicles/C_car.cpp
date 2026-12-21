@@ -43,7 +43,7 @@
 #define CAR_SEAT_INDEX 0xffff           // GetPlacementFromTCK's seat: the index in the low half,
 #define CAR_SEAT_LOCAL 0x80000000       // the flag that keeps the place in the car's frame above
 
-static I3DENUMRET __stdcall CbEnumRoof(I3D_frame *frm, uint user);
+static I3DENUMRET __stdcall CbEnumRoof(I3D_frame *frm, ptr_uint user);
 
 // The velocity the force feedback's impacts last saw (PC only, the name is ours): the file's first dynamic
 // initializer constructs it
@@ -107,8 +107,12 @@ bool record_playing;
 // own for each call and pushes the whole dword. The name is ours.
 inline uint I3DBoolAsInt(const bool &b)
 {
+#ifdef __APPLE__
+    return b;
+#else
     bool t = b;
     return *(uint *)&t;
+#endif
 }
 
 // The cutscene and the menus' cars come without a type of their own: an actor of type ACTOR_CAR whose vehicle calls
@@ -139,7 +143,7 @@ C_car::~C_car()
 
 // Takes the first frame (user points to a frame pointer); the linker folds it with C_Vehicle.cpp's copy
 // FUNCTION: GAME 0x4d0ea0 FOLDED
-static I3DENUMRET __stdcall CbEnumObj1(I3D_frame *frm, uint user)
+static I3DENUMRET __stdcall CbEnumObj1(I3D_frame *frm, ptr_uint user)
 {
     *(I3D_frame **)user = frm;
     return I3DENUMRET_OK;
@@ -182,10 +186,10 @@ bool C_car::Init(I3D_frame *frm)
             I3D_frame *ai1 = NULL;
             I3D_frame *ai0 = NULL;
             // STRING: GAME 0x632340
-            model_frame->EnumFrames(CbEnumObj1, (uint)&ai0, ENUMF_DUMMY, "AI00");
+            model_frame->EnumFrames(CbEnumObj1, (ptr_uint)&ai0, ENUMF_DUMMY, "AI00");
             if ((init_flags & VEHINITF_NO_RUNNING_GEAR) || ai0) {
                 // STRING: GAME 0x632338
-                model_frame->EnumFrames(CbEnumObj1, (uint)&ai1, ENUMF_DUMMY, "AI01");
+                model_frame->EnumFrames(CbEnumObj1, (ptr_uint)&ai1, ENUMF_DUMMY, "AI01");
                 if ((init_flags & VEHINITF_NO_RUNNING_GEAR) || ai1) {
                     if (ai0 && ai1) {
                         ai_point_front = ai0->GetPos() * body_frame->GetLocalMatrix();
@@ -477,8 +481,8 @@ bool C_car::LoadParticles()
                             p.emitor->SetParam(PP_DIR_TIME, gameParticleTable[i].dir_time);
                             p.emitor->SetParam(PP_DIR_TIME_RND, gameParticleTable[i].dir_time_rnd);
                             p.emitor->SetParam(PP_DIR_TIME_STRAY, I3DFloatAsInt(gameParticleTable[i].dir_time_stray));
-                            p.emitor->SetParam(PP_COLOR, (uint)gameParticleTable[i].color);
-                            p.emitor->SetParam(PP_COLOR_END, (uint)gameParticleTable[i].color_end);
+                            p.emitor->SetParam(PP_COLOR, (ptr_uint)gameParticleTable[i].color);
+                            p.emitor->SetParam(PP_COLOR_END, (ptr_uint)gameParticleTable[i].color_end);
                             p.emitor->Update();
                             model->Release();
                         } else {
@@ -1778,7 +1782,7 @@ void C_car::Update(uint time)
             while (j--) {
                 C_human *owner = v_seats[j].owner;
                 // the original compares the owner pointer with 100 too (PS2 as well)
-                if (owner && (int)owner > 100 && (owner->GetType() == ACTOR_PLAYER || owner->GetType() == ACTOR_ENTITY))
+                if (owner && (ptr_int)owner > 100 && (owner->GetType() == ACTOR_PLAYER || owner->GetType() == ACTOR_ENTITY))
                     owner->Hit(HIT_IN_CAR, dir, dir, dir, owner->GetProperty(HUMAN_PROPERTY_ENERGY) + 1.0f, NULL,
                         HIT_PART_BODY, NULL);
             }
@@ -2231,7 +2235,7 @@ C_car *C_car::ChcesMeSejmout(const S_vector &pos, float range)
 
 // Collects the frames into a vector (user points to it); the same callback as C_Vehicle's, folded with it
 // FUNCTION: GAME 0x4d0eb0 FOLDED
-static I3DENUMRET __stdcall CbEnumObj6(I3D_frame *frm, uint user)
+static I3DENUMRET __stdcall CbEnumObj6(I3D_frame *frm, ptr_uint user)
 {
     ((std::vector<I3D_frame *> *)user)->push_back(frm);
     return I3DENUMRET_OK;
@@ -2241,7 +2245,7 @@ static I3DENUMRET __stdcall CbEnumObj6(I3D_frame *frm, uint user)
 void C_car::SetShadowsToMe(bool on)
 {
     std::vector<I3D_frame *> frames;
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "*");
     uint i = frames.size();
     while (i--)
     {
@@ -2253,7 +2257,7 @@ void C_car::SetShadowsToMe(bool on)
 void C_car::SetTransparency(float alpha)
 {
     std::vector<I3D_frame *> frames;
-    model_frame->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "*");
+    model_frame->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "*");
     uint i = frames.size();
     while (i--)
     {
@@ -3008,7 +3012,7 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
     if (material == MAT_DEATH)
     {
         car->in_water = true;
-        if ((uint)car->GetOwner(0) > 100 && car->GetOwner(0)->GetType() == ACTOR_PLAYER && !car->net_direct)
+        if ((ptr_uint)car->GetOwner(0) > 100 && car->GetOwner(0)->GetType() == ACTOR_PLAYER && !car->net_direct)
         {
             C_game *game = act_mission->GetGame();
             game->SetGameFailed(true);
@@ -3024,7 +3028,7 @@ const void *C_car::Collision_Filter_Body(const void *context, const void *other,
             if (act_mission->GetOptions().particles >= OPTION_MEDIUM)
                 act_mission->GetEffects()->CreateParticle(PARTICLE_WATER_SPLASH, car->GetWorldPos(),
                     S_vector(0.0f, 0.0f, 1.0f), 0, NULL);
-            if ((uint)car->GetOwner(0) > 100 && car->GetOwner(0)->GetType() == ACTOR_PLAYER && !car->net_direct)
+            if ((ptr_uint)car->GetOwner(0) > 100 && car->GetOwner(0)->GetType() == ACTOR_PLAYER && !car->net_direct)
             {
                 C_game *game = act_mission->GetGame();
                 game->SetGameFailed(true);
@@ -4322,7 +4326,7 @@ void C_car::PrepareCarToShow(I3D_model *model)
 
     std::vector<I3D_frame *> lights;
     // STRING: GAME 0x6323ec
-    model->EnumFrames(CbEnumObj6, (uint)&lights, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "LIGHT*");
+    model->EnumFrames(CbEnumObj6, (ptr_uint)&lights, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "LIGHT*");
     for (uint l = 0; l < lights.size(); l++)
     {
         lights[l]->SetOn(false);
@@ -4332,7 +4336,7 @@ void C_car::PrepareCarToShow(I3D_model *model)
 
     std::vector<I3D_frame *> wheels;
     // STRING: GAME 0x6323e8
-    model->EnumFrames(CbEnumObj6, (uint)&wheels, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "WH*");
+    model->EnumFrames(CbEnumObj6, (ptr_uint)&wheels, ENUMF_VISUAL | ENUMF_DUMMY | ENUMF_WILDMASK, "WH*");
     char buf[128];
     for (uint w = wheels.size(); w;)
     {
@@ -4393,7 +4397,7 @@ void C_car::PrepareCarToShow(I3D_model *model)
 
     std::vector<I3D_frame *> frames;
     // STRING: GAME 0x6323d0
-    model->EnumFrames(CbEnumObj6, (uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "AXIS*");
+    model->EnumFrames(CbEnumObj6, (ptr_uint)&frames, ENUMF_VISUAL | ENUMF_WILDMASK, "AXIS*");
     std::vector<S_AXLE> middle;
     std::vector<S_AXLE> side;
     int base = strlen(name) + 6;
@@ -4559,7 +4563,7 @@ bool C_car::IsSeatLeft(int seat)
 bool C_car::OdjebajTuStrechu(I3D_model *model, bool off)
 {
     std::vector<I3D_frame *> roofs;
-    model->EnumFrames(CbEnumRoof, (uint)&roofs, ENUMF_VISUAL | ENUMF_WILDMASK, "*");
+    model->EnumFrames(CbEnumRoof, (ptr_uint)&roofs, ENUMF_VISUAL | ENUMF_WILDMASK, "*");
     if (!roofs.empty())
     {
         for (int i = roofs.size(); i--;)
@@ -4960,7 +4964,7 @@ S_vector C_car::GetRecordPos(int time)
 
 // OdjebajTuStrechu's callback (PS2 name): the frames whose property has a "[DEFORM ROOF]" in it into the vector (user)
 // FUNCTION: GAME 0x42cd80
-static I3DENUMRET __stdcall CbEnumRoof(I3D_frame *frm, uint user)
+static I3DENUMRET __stdcall CbEnumRoof(I3D_frame *frm, ptr_uint user)
 {
     std::vector<I3D_frame *> *roofs = (std::vector<I3D_frame *> *)user;
     const char *prop = frm->GetProperty();

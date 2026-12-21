@@ -100,7 +100,7 @@ public:
     void SetBoundVolume(const I3D_bvolume &bvol);
 
     // Insanity3D's name (its GetVisualType1); the game's by reference (see I3D_frame::SetRot)
-#ifdef LS3DF_ENGINE
+#if defined(LS3DF_ENGINE) || defined(__APPLE__)
     I3D_VISUAL_TYPE GetVisualType() const
     {
         return visual_type;

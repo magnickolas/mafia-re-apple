@@ -2195,9 +2195,9 @@ bool C_Vehicle::UpdateMotorParticles(uint time)
             S_vector *color = (S_vector *)v_particle[index].emitor->GetParam(PP_COLOR);
             S_vector *color_end = (S_vector *)v_particle[index].emitor->GetParam(PP_COLOR_END);
             S_vector c = *color * lightness;
-            v_particle[index].emitor->SetParam(PP_COLOR, (uint)&c);
+            v_particle[index].emitor->SetParam(PP_COLOR, (ptr_uint)&c);
             c = S_vector(color_end->x * lightness, color_end->y * lightness, color_end->z * lightness);
-            v_particle[index].emitor->SetParam(PP_COLOR_END, (uint)&c);
+            v_particle[index].emitor->SetParam(PP_COLOR_END, (ptr_uint)&c);
             v_particle[index].emitor->SetParam(PP_MAX_PARTICLES,
                 smoke_timer / v_particle[index].emitor->GetParam(PP_EMIT_TIME));
             S_vector pos = smoke_pos * model_matrix;
@@ -2219,8 +2219,8 @@ bool C_Vehicle::UpdateMotorParticles(uint time)
             v_particle[index].emitor->Update();
             v_particle[index].emitor->Tick(smoke_timer);
             smoke_timer = 0;
-            v_particle[index].emitor->SetParam(PP_COLOR, (uint)color);
-            v_particle[index].emitor->SetParam(PP_COLOR_END, (uint)color_end);
+            v_particle[index].emitor->SetParam(PP_COLOR, (ptr_uint)color);
+            v_particle[index].emitor->SetParam(PP_COLOR_END, (ptr_uint)color_end);
         }
     }
     result = false;
@@ -2304,7 +2304,7 @@ void C_Vehicle::UpdateSteeringWheels(float time)
 // FUNCTION: GAME 0x4de020
 void C_Vehicle::UpdateRotationWheels(float time)
 {
-    float k = 6.283185f / gear_ratios[gear] * rotations * time;
+    float k = 6.283185f / GearRatio(gear) * rotations * time;
     for (int i = num_wheels; i--;)
     {
         S_wheel *wheel = wheels[i];
@@ -2380,9 +2380,9 @@ void C_Vehicle::UpdateWheelParticles(uint time)
                 S_vector *color = (S_vector *)v_particle[part].emitor->GetParam(PP_COLOR);
                 S_vector *color_end = (S_vector *)v_particle[part].emitor->GetParam(PP_COLOR_END);
                 S_vector c = S_vector(color->x * lightness, color->y * lightness, color->z * lightness);
-                v_particle[part].emitor->SetParam(PP_COLOR, (uint)&c);
+                v_particle[part].emitor->SetParam(PP_COLOR, (ptr_uint)&c);
                 c = *color_end * lightness;
-                v_particle[part].emitor->SetParam(PP_COLOR_END, (uint)&c);
+                v_particle[part].emitor->SetParam(PP_COLOR_END, (ptr_uint)&c);
                 v_particle[part].emitor->SetParam(PP_MAX_PARTICLES,
                     (int)(wheels[i]->particle_timer / v_particle[part].emitor->GetParam(PP_EMIT_TIME)));
                 S_vector v2 = wheels[i]->ground_velocity;
@@ -2401,8 +2401,8 @@ void C_Vehicle::UpdateWheelParticles(uint time)
                 v_particle[part].emitor->Update();
                 v_particle[part].emitor->Tick((int)wheels[i]->particle_timer);
                 wheels[i]->particle_timer = 0.0f;
-                v_particle[part].emitor->SetParam(PP_COLOR, (uint)color);
-                v_particle[part].emitor->SetParam(PP_COLOR_END, (uint)color_end);
+                v_particle[part].emitor->SetParam(PP_COLOR, (ptr_uint)color);
+                v_particle[part].emitor->SetParam(PP_COLOR_END, (ptr_uint)color_end);
             }
         }
         part = v_materials[s_material_conv_tbl[wheels[i]->material]].wheel_fast_particle;
@@ -2414,9 +2414,9 @@ void C_Vehicle::UpdateWheelParticles(uint time)
                 S_vector *color = (S_vector *)v_particle[part].emitor->GetParam(PP_COLOR);
                 S_vector *color_end = (S_vector *)v_particle[part].emitor->GetParam(PP_COLOR_END);
                 S_vector c = S_vector(color->x * lightness, color->y * lightness, color->z * lightness);
-                v_particle[part].emitor->SetParam(PP_COLOR, (uint)&c);
+                v_particle[part].emitor->SetParam(PP_COLOR, (ptr_uint)&c);
                 c = *color_end * lightness;
-                v_particle[part].emitor->SetParam(PP_COLOR_END, (uint)&c);
+                v_particle[part].emitor->SetParam(PP_COLOR_END, (ptr_uint)&c);
                 v_particle[part].emitor->SetParam(PP_MAX_PARTICLES,
                     (int)(wheels[i]->particle_timer / v_particle[part].emitor->GetParam(PP_EMIT_TIME)));
                 S_vector t = wheels[i]->ground_velocity * .65f;
@@ -2436,8 +2436,8 @@ void C_Vehicle::UpdateWheelParticles(uint time)
                 v_particle[part].emitor->Update();
                 v_particle[part].emitor->Tick((int)wheels[i]->particle_timer);
                 wheels[i]->particle_timer = 0.0f;
-                v_particle[part].emitor->SetParam(PP_COLOR, (uint)color);
-                v_particle[part].emitor->SetParam(PP_COLOR_END, (uint)color_end);
+                v_particle[part].emitor->SetParam(PP_COLOR, (ptr_uint)color);
+                v_particle[part].emitor->SetParam(PP_COLOR_END, (ptr_uint)color_end);
             }
         }
     }
@@ -2462,9 +2462,9 @@ void C_Vehicle::UpdateExhaustParticles(uint time)
                 S_vector *color = (S_vector *)v_particle[exhaust_particle].emitor->GetParam(PP_COLOR);
                 S_vector *color_end = (S_vector *)v_particle[exhaust_particle].emitor->GetParam(PP_COLOR_END);
                 S_vector c = *color * lightness;
-                v_particle[exhaust_particle].emitor->SetParam(PP_COLOR, (uint)&c);
+                v_particle[exhaust_particle].emitor->SetParam(PP_COLOR, (ptr_uint)&c);
                 c = *color_end * lightness;
-                v_particle[exhaust_particle].emitor->SetParam(PP_COLOR_END, (uint)&c);
+                v_particle[exhaust_particle].emitor->SetParam(PP_COLOR_END, (ptr_uint)&c);
                 v_particle[exhaust_particle].emitor->SetParam(PP_MAX_PARTICLES,
                     exhaust_timer / v_particle[exhaust_particle].emitor->GetParam(PP_EMIT_TIME));
                 S_vector r1 = exhausts[j].dir * m;
@@ -2488,8 +2488,8 @@ void C_Vehicle::UpdateExhaustParticles(uint time)
                 v_particle[exhaust_particle].emitor->SetPos(pos);
                 v_particle[exhaust_particle].emitor->Update();
                 v_particle[exhaust_particle].emitor->Tick(exhaust_timer);
-                v_particle[exhaust_particle].emitor->SetParam(PP_COLOR, (uint)color);
-                v_particle[exhaust_particle].emitor->SetParam(PP_COLOR_END, (uint)color_end);
+                v_particle[exhaust_particle].emitor->SetParam(PP_COLOR, (ptr_uint)color);
+                v_particle[exhaust_particle].emitor->SetParam(PP_COLOR_END, (ptr_uint)color_end);
             }
             exhaust_timer = 0;
         }
@@ -2514,9 +2514,9 @@ bool C_Vehicle::UpdateBodyParticles(uint time, const S_vector *pos, int material
     S_vector *color = (S_vector *)v_particle[part].emitor->GetParam(PP_COLOR);
     S_vector *color_end = (S_vector *)v_particle[part].emitor->GetParam(PP_COLOR_END);
     S_vector c = *color * lightness;
-    v_particle[part].emitor->SetParam(PP_COLOR, (uint)&c);
+    v_particle[part].emitor->SetParam(PP_COLOR, (ptr_uint)&c);
     c = *color_end * lightness;
-    v_particle[part].emitor->SetParam(PP_COLOR_END, (uint)&c);
+    v_particle[part].emitor->SetParam(PP_COLOR_END, (ptr_uint)&c);
     v_particle[part].emitor->SetParam(PP_MAX_PARTICLES, time / v_particle[part].emitor->GetParam(PP_EMIT_TIME));
     S_vector v;
     S_vector d = *pos - world_pos;
@@ -2536,8 +2536,8 @@ bool C_Vehicle::UpdateBodyParticles(uint time, const S_vector *pos, int material
     scene->SetFrameSector(v_particle[part].emitor);
     v_particle[part].emitor->Update();
     v_particle[part].emitor->Tick(time);
-    v_particle[part].emitor->SetParam(PP_COLOR, (uint)color);
-    v_particle[part].emitor->SetParam(PP_COLOR_END, (uint)color_end);
+    v_particle[part].emitor->SetParam(PP_COLOR, (ptr_uint)color);
+    v_particle[part].emitor->SetParam(PP_COLOR_END, (ptr_uint)color_end);
     return true;
 }
 

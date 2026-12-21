@@ -1,0 +1,48 @@
+#pragma once
+#include <cstdint>
+
+struct SDL_Window;
+namespace metal {
+// Packed scalars mirrored by Uniforms in fixed.metal. The original D3D
+// row-vector matrices become column-vector matrices when read by Metal.
+struct Stage {
+    uint32_t color, first, second, alpha, alphaFirst, alphaSecond, uv;
+    float bias;
+};
+struct Uniforms {
+    float transform[16];
+    float viewport[4];
+    uint32_t stride, first, screen, color, specular, uv, pairs, factor;
+    Stage stage[2];
+    uint32_t alphaTest, alphaRef, fog, fogColor;
+    float fogStart, fogEnd, density, reserved;
+};
+static_assert(sizeof(Uniforms) == 208);
+
+struct State {
+    Uniforms uniforms;
+    void *textures[2];
+    unsigned samplers[2];
+    unsigned srcBlend, dstBlend, depthTest, cull;
+    int bias;
+    bool depthWrite, wireframe;
+    float zmin, zmax;
+};
+enum Primitive { Points, Lines, LineStrip, Triangles, TriangleStrip };
+
+bool start(SDL_Window *, int width, int height, bool vsync, bool stats, int samples);
+void stop();
+int width();
+int height();
+void clear(bool color, uint32_t argb, bool depth, float z);
+void draw(const State &, Primitive, const void *vertices, unsigned vertexCount,
+          const uint16_t *indices, unsigned count);
+void *texture(int width, int height, int levels);
+void upload(void *, int level, int width, int height, const void *bgra);
+void release(void *);
+void gamma(const uint16_t *r, const uint16_t *g, const uint16_t *b);
+void present();
+void readback(void *bgra);
+void readDepth(uint16_t *);
+bool capture(const char *path);
+}

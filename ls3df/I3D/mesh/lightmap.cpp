@@ -830,7 +830,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
                 stride = pitch / 2 - r.tex_sx;
                 r.u = (float)off.x / best->sx;
                 r.v = (float)off.y / best->sy;
-                uint c = (uint)r.data;
+                uint c = (uint)(ptr_uint)r.data;
                 uchar cr = c >> 16;
                 uchar cg = c >> 8;
                 uchar cb = c;
@@ -872,7 +872,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
                 stride = pitch - r.tex_sx * 4;
                 r.u = (float)off.x / best->sx;
                 r.v = (float)off.y / best->sy;
-                uint c = (uint)r.data;
+                uint c = (uint)(ptr_uint)r.data;
                 uchar cr = c >> 16;
                 uchar cg = c >> 8;
                 for (int y = 0; y < LM_SINGLE_COLOR_SIZE; y++) {
@@ -913,7 +913,7 @@ bool LightMap::m_CreateLM(ushort *indices, RECTANGLE_INFO *ri, int num, uint *me
                 stride = best->sx - r.tex_sx;
                 r.u = (float)off.x / best->sx;
                 r.v = (float)off.y / best->sy;
-                uint c = (uint)r.data;
+                uint c = (uint)(ptr_uint)r.data;
                 uchar cr = c >> 16;
                 uchar cg = c >> 8;
                 for (int y = 0; y < LM_SINGLE_COLOR_SIZE; y++) {

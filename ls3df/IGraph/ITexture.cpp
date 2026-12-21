@@ -6,7 +6,9 @@
 // (0x10078170, 1.1 0x10074fe0), as in IGraph.cpp (see tools/autopch.py).
 // 1.1 locks every surface with D3DLOCK_NOSYSLOCK too, and its Create has no ITC_ANYSIZE.
 #include "IGraph/IGraph.h"
+#ifndef __APPLE__
 #include "S3TC/s3_intrf.h"
+#endif
 #include "rw_data.h"
 #include "I3D/I3d_driver.h"
 #include "I3D/frames/I3d_camera.h"
@@ -1695,6 +1697,13 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
         uchar *dst = (uchar *)lr.pBits;
         int skip = lr.Pitch - sx * 2;
         if (!(m_Flags & ITC_DITHER)) {
+#ifdef __APPLE__
+            for (uint y = 0; y < sy; ++y) {
+                auto row = (ushort *)(dst + y * lr.Pitch);
+                for (uint x = 0; x < sx; ++x, src += 4)
+                    row[x] = ((src[0] & 0xf0) << 8) | ((src[1] & 0xf0) << 4) | (src[2] & 0xf0) | (src[3] >> 4);
+            }
+#else
             __asm {
                 mov esi, src
                 mov edi, dst
@@ -1730,6 +1739,7 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
                 dec ecx
                 jnz row_4444
             }
+#endif
         } else {
             int step = lr.Pitch >> 1;
             for (int y = 0; y < (int)sy; y++) {
@@ -1775,6 +1785,13 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
         uchar *dst = (uchar *)lr.pBits;
         int skip = lr.Pitch - sx * 2;
         if (!(m_Flags & ITC_DITHER)) {
+#ifdef __APPLE__
+            for (uint y = 0; y < sy; ++y) {
+                auto row = (ushort *)(dst + y * lr.Pitch);
+                for (uint x = 0; x < sx; ++x, src += 4)
+                    row[x] = ((src[1] & 0xf8) << 8) | ((src[2] & 0xfc) << 3) | (src[3] >> 3);
+            }
+#else
             __asm {
                 mov esi, src
                 mov edi, dst
@@ -1807,6 +1824,7 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
                 dec ecx
                 jnz row_565
             }
+#endif
         } else {
             int step = lr.Pitch >> 1;
             for (int y = 0; y < (int)sy; y++) {
@@ -1847,6 +1865,13 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
         uchar *dst = (uchar *)lr.pBits;
         int skip = lr.Pitch - sx * 2;
         if (!(m_Flags & ITC_DITHER)) {
+#ifdef __APPLE__
+            for (uint y = 0; y < sy; ++y) {
+                auto row = (ushort *)(dst + y * lr.Pitch);
+                for (uint x = 0; x < sx; ++x, src += 4)
+                    row[x] = ((src[0] & 0x80) << 8) | ((src[1] & 0xf8) << 7) | ((src[2] & 0xf8) << 2) | (src[3] >> 3);
+            }
+#else
             __asm {
                 mov esi, src
                 mov edi, dst
@@ -1883,6 +1908,7 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
                 dec ecx
                 jnz row_1555
             }
+#endif
         } else {
             int step = lr.Pitch >> 1;
             for (int y = 0; y < (int)sy; y++) {
@@ -1927,6 +1953,13 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
     case D3DFMT_A8R8G8B8: {
         uchar *dst = (uchar *)lr.pBits;
         int skip = lr.Pitch - sx * 4;
+#ifdef __APPLE__
+        for (uint y = 0; y < sy; ++y) {
+            auto row = (uint *)(dst + y * lr.Pitch);
+            for (uint x = 0; x < sx; ++x, src += 4)
+                row[x] = (uint(src[0]) << 24) | (src[1] << 16) | (src[2] << 8) | src[3];
+        }
+#else
         __asm {
             mov esi, src
             mov edi, dst
@@ -1959,6 +1992,7 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
             dec ecx
             jnz row_8888
         }
+#endif
         break;
     }
     case D3DFMT_L8: {
@@ -1987,6 +2021,10 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
 // FUNCTION: LS3DF11 0x100771f0
 bool CompressTexture(const char *name, int type, IDirect3DSurface8 *src, IDirect3DSurface8 *dst)
 {
+#ifdef __APPLE__
+    // The Metal device advertises uncompressed texture formats only.
+    return false;
+#else
     // S3TCencode's channel weights (R, G, B): linear luminance
     float weights[3] = {0.3086f, 0.6094f, 0.0820f};
     D3DSURFACE_DESC desc;
@@ -2039,6 +2077,7 @@ bool CompressTexture(const char *name, int type, IDirect3DSurface8 *src, IDirect
     src->UnlockRect();
     dst->UnlockRect();
     return true;
+#endif
 }
 
 // The texture manager (PC only, the functions' names guessed). A managed texture's levels are in the file Create would have saved,

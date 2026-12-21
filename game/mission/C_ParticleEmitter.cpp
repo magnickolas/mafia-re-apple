@@ -23,7 +23,7 @@ C_ParticleEmitter::~C_ParticleEmitter()
 // FUNCTION: GAME 0x448610
 void C_ParticleEmitter::Reset()
 {
-    for (C_ParticleType **type = types.begin(); type < types.end(); type++)
+    for (C_ParticleType **type = VectorData(types); type < VectorEnd(types); type++)
     {
         (*type)->Reset();
         particle_parts.push_back(*type);

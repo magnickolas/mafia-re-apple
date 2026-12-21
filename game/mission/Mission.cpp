@@ -189,7 +189,7 @@ void C_mission::DelAnimModel(I3D_model *model)
     {
         if (anim_models[i].model == model)
         {
-            anim_models.erase(&anim_models[i]);
+            anim_models.erase(anim_models.begin() + i);
             return;
         }
     }
@@ -343,7 +343,7 @@ bool C_mission::UnloadActor(C_actor *actor)
         if (actor == actors[i])
         {
             found = true;
-            actors.erase(&actors[i]);
+            actors.erase(actors.begin() + i);
             break;
         }
     }
@@ -351,7 +351,7 @@ bool C_mission::UnloadActor(C_actor *actor)
     {
         if (actor == not_me_actors[i])
         {
-            not_me_actors.erase(&not_me_actors[i]);
+            not_me_actors.erase(not_me_actors.begin() + i);
             break;
         }
     }
@@ -370,7 +370,7 @@ bool C_mission::DelActor(C_actor *actor)
             {
                 if (actor == not_me_actors[j])
                 {
-                    not_me_actors.erase(&not_me_actors[j]);
+                    not_me_actors.erase(not_me_actors.begin() + j);
                     break;
                 }
             }
@@ -385,7 +385,7 @@ bool C_mission::DelActor(C_actor *actor)
                 }
             }
             actors[i]->Release();
-            actors.erase(&actors[i]);
+            actors.erase(actors.begin() + i);
             return true;
         }
     }
@@ -435,7 +435,7 @@ void C_mission::DelNotMeActors()
                     }
                 }
                 actors[j]->Release();
-                actors.erase(&actors[j]);
+                actors.erase(actors.begin() + j);
                 break;
             }
         }
@@ -616,7 +616,7 @@ void ShowProgress(C_chunk *chunk)
     cbLoadScene(CBM_MISSION_PROGRESS, *(uint *)&progress, LOAD_PROGRESS_STEP, NULL);
 }
 
-static void __stdcall __SceneErrFnc(LS3D_CALLBACK_MESSAGE msg, uint prm1, uint prm2, void *context);
+static void __stdcall __SceneErrFnc(LS3D_CALLBACK_MESSAGE msg, ptr_uint prm1, uint prm2, void *context);
 static void cbSectorBitFill(I3D_frame *frm);
 
 // PS2's also copies the name into a buffer of its own first (with a prefix under a flag), opens its scripts' file
@@ -703,7 +703,7 @@ int C_mission::Open(const char *name, bool log, uint flags, bool progress)
 // What the scene's loader reports goes to the loading screen, but for its errors and log (PS2 name; PS2's tests CBM_LOG
 // first). Defined before Open in PS2's order; VC6 puts a static function after its first caller either way.
 // FUNCTION: GAME 0x540fd0
-static void __stdcall __SceneErrFnc(LS3D_CALLBACK_MESSAGE msg, uint prm1, uint prm2, void *context)
+static void __stdcall __SceneErrFnc(LS3D_CALLBACK_MESSAGE msg, ptr_uint prm1, uint prm2, void *context)
 {
     if (msg != CBM_ERROR && msg != CBM_LOG)
         cbLoadScene(msg, prm1, prm2, context);
@@ -829,7 +829,7 @@ struct S_sound_light_sector
 // The scene's frames by name (PC only): what the chunks find their frames in
 typedef std::map<C_str, I3D_frame *> t_frame_map;
 
-static I3DENUMRET __stdcall cbFrameMap(I3D_frame *frm, uint context);
+static I3DENUMRET __stdcall cbFrameMap(I3D_frame *frm, ptr_uint context);
 
 // The chunk's data, which it then leaves (PS2 names: PS2 has them out of line, the quaternion's components in another
 // order). PS2's ReadBBoxOld isn't the PC's: the original reads the dummy's box with Read and Descend written out
@@ -875,7 +875,7 @@ int C_mission::OpenBin(const char *dir, uint flags)
     if (!chunk.ROpen(C_fstr("%s\\scene2.bin", dir)))
         return OPENBIN_NOFILE;
     t_frame_map frames;
-    scene->EnumFrames(cbFrameMap, (uint)&frames, ENUMF_ALL | ENUMF_BACKDROP, NULL);
+    scene->EnumFrames(cbFrameMap, (ptr_uint)&frames, ENUMF_ALL | ENUMF_BACKDROP, NULL);
     frames[scene->GetPrimarySector()->GetName()] = scene->GetPrimarySector();
     frames[scene->backdrop_sector->GetName()] = scene->backdrop_sector;
     frames[scene->omni_sector->GetName()] = scene->omni_sector;
@@ -1256,7 +1256,7 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                         case SSD_REVERB_PAN:
                                             chunk.Read(&v, sizeof(v));
                                             ((I3D_sector *)frm)->SetSoundData((I3D_SECTOR_SOUND_DATA_INDEX)index,
-                                                (uint)&v);
+                                                (ptr_uint)&v);
                                             break;
                                         default:
                                             chunk.Read(&data, sizeof(data));
@@ -1365,7 +1365,7 @@ int C_mission::OpenBin(const char *dir, uint flags)
                                     // STRING: GAME 0x63620c
                                     name += ".i3d";
                                     if (model_cache.Open((I3D_model *)frm, name, 0, NULL, NULL, NULL) >= I3D_OK)
-                                        frm->EnumFrames(cbFrameMap, (uint)&frames, ENUMF_ALL, NULL);
+                                        frm->EnumFrames(cbFrameMap, (ptr_uint)&frames, ENUMF_ALL, NULL);
                                     break;
                                 }
                                 chunk.Descend();
@@ -1704,7 +1704,7 @@ fail:
 
 // Adds a frame to the map by its name (PC only, the name is ours)
 // FUNCTION: GAME 0x5455e0
-static I3DENUMRET __stdcall cbFrameMap(I3D_frame *frm, uint context)
+static I3DENUMRET __stdcall cbFrameMap(I3D_frame *frm, ptr_uint context)
 {
     (*(t_frame_map *)context)[frm->GetName()] = frm;
     return I3DENUMRET_OK;

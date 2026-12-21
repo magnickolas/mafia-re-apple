@@ -484,7 +484,7 @@ struct tgcPanak2
     S_vector pos_out;                   // 0x44, where the legs' sphere stops, for a hit
     S_vector normal;                    // 0x50, the surface's normal there
     uchar unknown_5c[4];                // 0x5c, the tests' callers never write or read it
-    int hits[10];                       // 0x60, TestPanak2's: the collision hit after each pass, 0 for none yet
+    ptr_int hits[10];                       // 0x60, TestPanak2's: the collision hit after each pass, 0 for none yet
     int last_pass;                      // 0x88, TestPanak2's: the index of its last pass
 };
 
@@ -581,10 +581,10 @@ public:
     void MovementIntern(uint time);
     // The collision the move runs into, a g_collision_header as TestLineV's int (MovementIntern reads its material), 0
     // for none
-    int TestMoveColl(const S_vector &from, const S_vector &dir, S_vector &result);
+    ptr_int TestMoveColl(const S_vector &from, const S_vector &dir, S_vector &result);
     // Inline (defined so in the .cpp): MovementIntern has it expanded, TestMoveColl calls its copy
     void DynSetNextCollOwnerMult();
-    int TestMoveCollInOwner(const S_vector &from, const S_vector &dir, S_vector &result);
+    ptr_int TestMoveCollInOwner(const S_vector &from, const S_vector &dir, S_vector &result);
     void Do_StopAnim();
     void Do_Breath();
     // The walks (PS2 names)
@@ -926,7 +926,7 @@ public:
     // ours)
     int steal_time;
     C_car *stealing_car;                // 0x478 (PS2 0x5c4), IFPLAYERSTEALCAR's (the name is ours)
-    int shadow;                         // 0x47c (PS2 0x5c8), C_game::AddFrameForShadow's (the name is ours)
+    ptr_int shadow;                         // 0x47c (PS2 0x5c8), C_game::AddFrameForShadow's (the name is ours)
     G_Inventory inventory;              // 0x480 (the name is ours)
     // The weapons' models, FRAME_MODELs named "weapon" (PS2 0x5f0 and 0x5f4): Update turns them off in a car, Hit
     // on in HUMAN_ACTION_STEAL (the names are ours)
@@ -1485,7 +1485,7 @@ public:
 
 // The notes of a human's animations (PS2 name), the callback of the model's "notify" frame, which GameInit and
 // _intern_ChangeModel set (a free function on PS2 too)
-uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message, uint param1, uint param2);
+uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message, ptr_uint param1, uint param2);
 
 // The notes, human_notify_callback's param1 (the names are ours, by value where what they do doesn't say more): the
 // weapons' effects are WEAPON_EFFECT_*'s

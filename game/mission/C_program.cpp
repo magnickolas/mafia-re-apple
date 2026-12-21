@@ -360,7 +360,7 @@ void C_program::Done()
         for (int i = sc->instructions.size(); i--;)
         {
             if (sc->instructions[i].params)
-                delete sc->instructions[i].params;
+                sc->instructions[i].FreeParams();
         }
     }
     else
@@ -368,7 +368,7 @@ void C_program::Done()
         for (int i = instructions.size(); i--;)
         {
             if (instructions[i].params)
-                delete instructions[i].params;
+                instructions[i].FreeParams();
         }
     }
     instructions.clear();
@@ -707,7 +707,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_EVENT:
         if (num == 1 || num == 2)
         {
-            ins.params = new int[2];
+            ins.SetArrayParams(new int[2]);
             int *v = (int *)ins.params;
             // STRING: GAME 0x632860
             if (!_stricmp(p[0], "use_AB"))
@@ -739,7 +739,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_BLOCK_BEGIN:
         if (num < 2)
         {
-            ins.params = new int;
+            ins.SetParams(new int);
             *(int *)ins.params = BLOCK_MODE_NONE;
             if (num == 1)
             {
@@ -780,7 +780,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_ISVALIDTAXIPASSENGER:
         if (num == 1)
         {
-            ins.params = new int;
+            ins.SetParams(new int);
             *(int *)ins.params = atoi(p[0]);
             return true;
         }
@@ -788,7 +788,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_POLICEMANAGER_ON:
         if (num >= 0 && num <= 2)
         {
-            ins.params = new int[2];
+            ins.SetArrayParams(new int[2]);
             int *v = (int *)ins.params;
             if (num > 0)
                 v[0] = atoi(p[0]);
@@ -815,7 +815,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_DETECTOR_WAITFORUSE:
         if (num >= 0 && num <= 2)
         {
-            ins.params = new int[2];
+            ins.SetArrayParams(new int[2]);
             int *v = (int *)ins.params;
             if (num > 0)
             {
@@ -836,7 +836,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_CAR_SETPROJECTOR: case CMD_VECT_SET:
         if (num == 4)
         {
-            ins.params = new S_vector_params;
+            ins.SetParams(new S_vector_params);
             S_vector_params *v = (S_vector_params *)ins.params;
             v->reg = atoi(p[0]);
             v->x = (float)atof(p[1]);
@@ -848,10 +848,10 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_LET:
         if (num == 1)
         {
-            ins.params = new S_let_params;
+            ins.SetParams(new S_let_params);
             if (DecodeLet(ins, p[0]))
                 return true;
-            delete ins.params;
+            ins.FreeParams();
             ins.params = NULL;
             break;
         }
@@ -859,7 +859,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_GOTO: case CMD_GOSUB:
         if (num == 1 && strlen(p[0]) < LABEL_SIZE)
         {
-            ins.params = new S_goto_params;
+            ins.SetParams(new S_goto_params);
             S_goto_params *g = (S_goto_params *)ins.params;
             if (_strnicmp(p[0], "flt[", 4))
                 strcpy(g->label, p[0]);
@@ -868,7 +868,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
                 strcpy(g->label, "");
                 if (!DecodeOperand(p[0], g->target.reg, g->target.value))
                 {
-                    delete ins.params;
+                    ins.FreeParams();
                     break;
                 }
             }
@@ -879,10 +879,10 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_FREERIDE_SCOREADD: case CMD_POLICE_SPEED_FACTOR:
         if (num == 1)
         {
-            ins.params = new S_operand;
+            ins.SetParams(new S_operand);
             if (DecodeOperand(p[0], ((S_operand *)ins.params)->reg, ((S_operand *)ins.params)->value))
                 return true;
-            delete ins.params;
+            ins.FreeParams();
             ins.params = NULL;
             break;
         }
@@ -890,7 +890,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_IF:
         if (num == 3 && strlen(p[1]) <= LABEL_SIZE - 1 && strlen(p[2]) <= LABEL_SIZE - 1)
         {
-            ins.params = new S_if_params;
+            ins.SetParams(new S_if_params);
             if (DecodeIf(ins, p[0]))
             {
                 S_if_params *c = (S_if_params *)ins.params;
@@ -898,7 +898,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
                 strcpy(c->label2, p[2]);
                 return true;
             }
-            delete ins.params;
+            ins.FreeParams();
             ins.params = NULL;
             break;
         }
@@ -906,7 +906,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_HUMAN_LOOKTOACTOR: case CMD_HUMAN_LOOKTOFRAME:
         if (num >= 1 && num <= 3)
         {
-            ins.params = new int[3];
+            ins.SetArrayParams(new int[3]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = -1;
@@ -921,7 +921,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_EMITPARTICLE:
         if (num == 2 || num == 3)
         {
-            ins.params = new int[3];
+            ins.SetArrayParams(new int[3]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = atoi(p[1]);
@@ -935,7 +935,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
         // The last one a bit, 0 to 12
         if (num == 3)
         {
-            ins.params = new int[3];
+            ins.SetArrayParams(new int[3]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = atoi(p[1]);
@@ -951,7 +951,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_HUMAN_SETFIRETARGET:
         if (num == 1 || num == 2)
         {
-            ins.params = new int[2];
+            ins.SetArrayParams(new int[2]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             if (num == 2)
@@ -964,7 +964,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_GROUP_DISBAND:
         if (num == 1)
         {
-            ins.params = new int[3];
+            ins.SetArrayParams(new int[3]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = 0;
@@ -975,7 +975,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_AUTOSAVEGAME: case CMD_AUTOSAVEGAMEFULL:
         if (num == 1 || num == 2)
         {
-            ins.params = new int[2];
+            ins.SetArrayParams(new int[2]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             if (num == 2)
@@ -1017,7 +1017,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_ENEMY_GETHOSTILESTATE: case CMD_HUMAN_SHUTUP: case CMD_PUMPER_CANWORK: case CMD_HUMAN_GETACTANIMID:
         if (num == 2)
         {
-            ins.params = new int[2];
+            ins.SetArrayParams(new int[2]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = atoi(p[1]);
@@ -1027,7 +1027,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_ZATMYSE:
         if (num == 1 || num == 2)
         {
-            ins.params = new int[2];
+            ins.SetArrayParams(new int[2]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             if (num == 2)
@@ -1041,7 +1041,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
         // The third from the second parameter again, as PS2's
         if (num == 2 || num == 3)
         {
-            ins.params = new int[3];
+            ins.SetArrayParams(new int[3]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = atoi(p[1]);
@@ -1055,13 +1055,13 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_PERSON_PLAYANIM:
         if (num >= 2 && num < 6)
         {
-            ins.params = new S_playanim_params;
+            ins.SetParams(new S_playanim_params);
             S_playanim_params *a = (S_playanim_params *)ins.params;
             a->reg = atoi(p[0]);
             char *anim = ExtrudeString(p[1]);
             if (!anim)
             {
-                delete ins.params;
+                ins.FreeParams();
                 break;
             }
             a->result_reg = -1;
@@ -1082,13 +1082,13 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_FUCKINGBOX_ADD_DEST: case CMD_STREAM_CREATE:
         if (num == 2)
         {
-            ins.params = new S_name_params;
+            ins.SetParams(new S_name_params);
             S_name_params *n = (S_name_params *)ins.params;
             n->reg = atoi(p[0]);
             char *name = ExtrudeString(p[1]);
             if (!name)
             {
-                delete ins.params;
+                ins.FreeParams();
                 break;
             }
             strcpy(n->name, name);
@@ -1098,7 +1098,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_FINDFRAME: case CMD_FINDACTOR: case CMD_RECADDACTOR:
         if (num > 0 && num < 3)
         {
-            ins.params = new S_name_params;
+            ins.SetParams(new S_name_params);
             S_name_params *n = (S_name_params *)ins.params;
             n->reg = atoi(p[0]);
             if (num == 2)
@@ -1106,7 +1106,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
                 char *name = ExtrudeString(p[1]);
                 if (!name)
                 {
-                    delete ins.params;
+                    ins.FreeParams();
                     break;
                 }
                 strcpy(n->name, name);
@@ -1119,7 +1119,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_IFFLTINRANGE:
         if (num == 4 && strlen(p[3]) <= LABEL_SIZE - 1)
         {
-            ins.params = new S_ifflt_params;
+            ins.SetParams(new S_ifflt_params);
             S_ifflt_params *r = (S_ifflt_params *)ins.params;
             r->reg = atoi(p[0]);
             r->min = (float)atof(p[1]);
@@ -1131,14 +1131,14 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_PLAYSOUND:
         if (num >= 4 && num <= 6)
         {
-            ins.params = new S_playsound_params;
+            ins.SetParams(new S_playsound_params);
             S_playsound_params *s = (S_playsound_params *)ins.params;
             char *name = ExtrudeString(p[0]);
             if (name)
                 strcpy(s->name, name);
             else
             {
-                delete ins.params;
+                ins.FreeParams();
                 break;
             }
             s->reg = atoi(p[1]);
@@ -1162,7 +1162,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_ACT_SETSTATE:
         if (num == 2)
         {
-            ins.params = new int[2];
+            ins.SetArrayParams(new int[2]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = ACT_STATE_NONE;
@@ -1178,7 +1178,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_GARAGE_ADDCARIDX:
         if (num > 0 && num < 4)
         {
-            ins.params = new int[3];
+            ins.SetArrayParams(new int[3]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = v[2] = 0;
@@ -1192,7 +1192,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_DETECTOR_ISSIGNAL:
         if (num == 3 && strlen(p[1]) <= LABEL_SIZE - 1 && strlen(p[2]) <= LABEL_SIZE - 1)
         {
-            ins.params = new S_signal_params;
+            ins.SetParams(new S_signal_params);
             S_signal_params *s = (S_signal_params *)ins.params;
             s->reg = atoi(p[0]);
             strcpy(s->label1, p[1]);
@@ -1203,7 +1203,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_SETEVENT:
         if (num == 3 && strlen(p[2]) <= 15)
         {
-            ins.params = new S_event_params;
+            ins.SetParams(new S_event_params);
             S_event_params *e = (S_event_params *)ins.params;
             e->value1 = atoi(p[0]);
             e->value2 = atoi(p[1]);
@@ -1214,7 +1214,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_SETNPCKILLEVENT:
         if (num == 3 && strlen(p[2]) <= 31)
         {
-            ins.params = new S_event_params;
+            ins.SetParams(new S_event_params);
             S_event_params *e = (S_event_params *)ins.params;
             e->value1 = atoi(p[0]);
             e->value2 = atoi(p[1]);
@@ -1223,7 +1223,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
                 strcpy(e->name, name);
             else
             {
-                delete ins.params;
+                ins.FreeParams();
                 break;
             }
             return true;
@@ -1233,7 +1233,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
         // -1 for an unknown control
         if (num == 2)
         {
-            ins.params = new int[2];
+            ins.SetArrayParams(new int[2]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = -1;
@@ -1252,7 +1252,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
         // -1 for an unknown type
         if (num == 3)
         {
-            ins.params = new int[3];
+            ins.SetArrayParams(new int[3]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = atoi(p[1]);
@@ -1271,7 +1271,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_ENDOFMISSION:
         if (num == 2 || num == 3)
         {
-            ins.params = new S_event_params;
+            ins.SetParams(new S_event_params);
             S_event_params *e = (S_event_params *)ins.params;
             e->value1 = atoi(p[0]);
             e->value2 = atoi(p[1]);
@@ -1280,7 +1280,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
                 char *name = ExtrudeString(p[2]);
                 if (!name)
                 {
-                    delete ins.params;
+                    ins.FreeParams();
                     break;
                 }
                 strcpy(e->name, name);
@@ -1293,7 +1293,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_POLICEMANAGER_FORCEARREST:
         if (num == 2 || num == 3)
         {
-            ins.params = new int[3];
+            ins.SetArrayParams(new int[3]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = atoi(p[1]);
@@ -1312,7 +1312,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_HUMAN_ENTERTOTRUCK: case CMD_PHOBJ_IMPULS: case CMD_CAR_DISABLE_UO: case CMD_POCZKURVENYCHBEDENCAR:
         if (num == 3)
         {
-            ins.params = new int[3];
+            ins.SetArrayParams(new int[3]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = atoi(p[1]);
@@ -1323,7 +1323,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_PLAYSOUNDSTOP:
         if (num == 1 || num == 2)
         {
-            ins.params = new S_int_float_params;
+            ins.SetParams(new S_int_float_params);
             S_int_float_params *s = (S_int_float_params *)ins.params;
             s->value1 = atoi(p[0]);
             s->value2 = 0;
@@ -1339,7 +1339,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_DETECTOR_INRANGE: case CMD_DOOR_SETOPENPOSE: case CMD_CAR_SETSPEED:
         if (num == 2)
         {
-            ins.params = new S_int_float_params;
+            ins.SetParams(new S_int_float_params);
             S_int_float_params *s = (S_int_float_params *)ins.params;
             s->value1 = atoi(p[0]);
             s->value2 = (float)atoi(p[1]);
@@ -1349,7 +1349,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_LABEL:
         if (num == 1)
         {
-            ins.params = new char[32];  // the label's length isn't checked (the original's slip)
+            ins.SetArrayParams(new char[32]);  // the label's length isn't checked (the original's slip)
             strcpy((char *)ins.params, p[0]);
             return true;
         }
@@ -1359,7 +1359,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
         // A quoted name, "unknown" without the quotes
         if (num == 1)
         {
-            ins.params = new char[48];  // nor is the name's
+            ins.SetArrayParams(new char[48]);  // nor is the name's
             char *name = ExtrudeString(p[0]);
             if (name)
                 strcpy((char *)ins.params, name);
@@ -1372,7 +1372,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_SOUNDFADE: case CMD_STREAM_FADEVOL: case CMD_CREATE_PHYSICALOBJECT: case CMD_GRABER_SETFOCUS:
         if (num == 4)
         {
-            ins.params = new S_fade_params;
+            ins.SetParams(new S_fade_params);
             S_fade_params *f = (S_fade_params *)ins.params;
             f->value1 = atoi(p[0]);
             f->value2 = atoi(p[1]);
@@ -1384,7 +1384,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_EXPLOSION: case CMD_POLICEMANAGER_SETSPEED: case CMD_CAMERA_SETRANGE:
         if (num == 2)
         {
-            ins.params = new float[2];
+            ins.SetArrayParams(new float[2]);
             float *f = (float *)ins.params;
             f[0] = (float)atof(p[0]);
             f[1] = (float)atof(p[1]);
@@ -1394,7 +1394,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_HUMAN_TALK:
         if (num == 2 || num == 3)
         {
-            ins.params = new int[4];
+            ins.SetArrayParams(new int[4]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = atoi(p[1]);
@@ -1409,7 +1409,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_GETACTORSDIST:
         if (num == 3 || num == 4)
         {
-            ins.params = new int[4];
+            ins.SetArrayParams(new int[4]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = atoi(p[1]);
@@ -1424,7 +1424,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_TIMERON: case CMD_HUMAN_ADDWEAPON: case CMD_RACING_MISSION6_INIT: case CMD_QUAT_SLERP:
         if (num == 4)
         {
-            ins.params = new int[4];
+            ins.SetArrayParams(new int[4]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = atoi(p[1]);
@@ -1440,7 +1440,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
             char *name2 = ExtrudeString(p[1]);
             if (name1 && name2)
             {
-                ins.params = new S_change_mission_params;
+                ins.SetParams(new S_change_mission_params);
                 S_change_mission_params *m = (S_change_mission_params *)ins.params;
                 strcpy(m->name1, name1);
                 strcpy(m->name2, name2);
@@ -1452,7 +1452,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_CAMERA_SETSWING: case CMD_POLICE_SUPPORT:
         if (num == 3)
         {
-            ins.params = new S_float_int_params;
+            ins.SetParams(new S_float_int_params);
             S_float_int_params *s = (S_float_int_params *)ins.params;
             s->value1 = atoi(p[0]);
             s->value = (float)atof(p[1]);
@@ -1463,7 +1463,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_AIRPLANE_START: case CMD_CAR_SETDOOROPEN:
         if (num == 3)
         {
-            ins.params = new S_float_int_params;
+            ins.SetParams(new S_float_int_params);
             S_float_int_params *s = (S_float_int_params *)ins.params;
             s->value1 = atoi(p[0]);
             s->value2 = atoi(p[1]);
@@ -1474,7 +1474,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_SETAIPRIORITY:
         if (num == 1)
         {
-            ins.params = new float;
+            ins.SetParams(new float);
             float *f = (float *)ins.params;
             *f = (float)atof(p[0]);
             return true;
@@ -1483,14 +1483,14 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_HUMAN_CHANGEANIM:
         if (num == 2 || num == 3)
         {
-            ins.params = new S_changeanim_params;
+            ins.SetParams(new S_changeanim_params);
             S_changeanim_params *a = (S_changeanim_params *)ins.params;
             a->reg = atoi(p[0]);
             a->anim2[0] = 0;
             char *anim = ExtrudeString(p[1]);
             if (!anim)
             {
-                delete ins.params;
+                ins.FreeParams();
                 break;
             }
             strcpy(a->anim1, anim);
@@ -1506,13 +1506,13 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_ENEMY_CHANGEANIM:
         if (num == 1 || num == 2)
         {
-            ins.params = new S_enemy_changeanim_params;
+            ins.SetParams(new S_enemy_changeanim_params);
             S_enemy_changeanim_params *a = (S_enemy_changeanim_params *)ins.params;
             a->anim2[0] = 0;
             char *anim = ExtrudeString(p[0]);
             if (!anim)
             {
-                delete ins.params;
+                ins.FreeParams();
                 break;
             }
             strcpy(a->anim1, anim);
@@ -1528,7 +1528,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_HUMAN_LINKTOHAND:
         if (num > 1 && num < 5)
         {
-            ins.params = new int[4];
+            ins.SetArrayParams(new int[4]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = atoi(p[1]);
@@ -1546,7 +1546,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_HUMAN_UNLINKFROMHAND:
         if (num > 1 && num < 6)
         {
-            ins.params = new int[5];
+            ins.SetArrayParams(new int[5]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = atoi(p[1]);
@@ -1565,7 +1565,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_CREATEWEAPONFROMFRAME:
         if (num > 1 && num < 5)
         {
-            ins.params = new int[4];
+            ins.SetArrayParams(new int[4]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = atoi(p[1]);
@@ -1581,7 +1581,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_COMPAREOWNERWITHEX:
         if (num == 4 && strlen(p[2]) <= 15 && strlen(p[3]) <= 15)
         {
-            ins.params = new S_compareowner_params;
+            ins.SetParams(new S_compareowner_params);
             S_compareowner_params *c = (S_compareowner_params *)ins.params;
             c->value1 = atoi(p[0]);
             c->value2 = atoi(p[1]);
@@ -1593,7 +1593,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_HUMAN_SETPROPERTY:
         if (num == 3)
         {
-            ins.params = new S_setproperty_params;
+            ins.SetParams(new S_setproperty_params);
             S_setproperty_params *s = (S_setproperty_params *)ins.params;
             s->reg = atoi(p[0]);
             if (!DecodeOperand(p[1], s->value_reg, s->value))
@@ -1619,7 +1619,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_HUMAN_GETPROPERTY:
         if (num == 3)
         {
-            ins.params = new int[3];
+            ins.SetArrayParams(new int[3]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = atoi(p[1]);
@@ -1641,7 +1641,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
         // An integer or a float, after the parameter
         if (num == 2)
         {
-            ins.params = new S_weather_params;
+            ins.SetParams(new S_weather_params);
             S_weather_params *w = (S_weather_params *)ins.params;
             w->param = -1;
             for (int i = NUM_WEATHER_PROPERTIES; i--;)
@@ -1685,7 +1685,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
         // The parameter's first character, in upper case
         if (num == 1)
         {
-            ins.params = new char;
+            ins.SetParams(new char);
             char *c = (char *)ins.params;
             _strupr(p[0]);
             *c = p[0][0];
@@ -1696,12 +1696,12 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_CAR_SETACTLEVEL: case CMD_FRM_GETCHILD:
         if (num == 2)
         {
-            ins.params = new S_reg_operand_params;
+            ins.SetParams(new S_reg_operand_params);
             S_reg_operand_params *s = (S_reg_operand_params *)ins.params;
             s->reg = atoi(p[0]);
             if (!DecodeOperand(p[1], s->value_reg, s->value))
             {
-                delete ins.params;
+                ins.FreeParams();
                 break;
             }
             return true;
@@ -1710,7 +1710,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_COLL_TESTLINE:
         if (num == 5)
         {
-            ins.params = new int[5];
+            ins.SetArrayParams(new int[5]);
             int *v = (int *)ins.params;
             v[0] = atoi(p[0]);
             v[1] = atoi(p[1]);
@@ -1723,7 +1723,7 @@ bool C_program::DecodeParams(char *params, S_instruction &ins)
     case CMD_HUMAN_THROWGRENADE:
         if (num == 3)
         {
-            ins.params = new S_grenade_params;
+            ins.SetParams(new S_grenade_params);
             S_grenade_params *g = (S_grenade_params *)ins.params;
             g->reg = atoi(p[0]);
             g->value1 = (float)atof(p[1]);
@@ -2551,7 +2551,7 @@ int C_program::DecodeInstruction(char *line, int &len)
         int name_len = strlen(commands[i].name);
         int line_len = strlen(line);
         int no_space = 1;
-        if (line[line_len - 1] == ' ')
+        if (line_len && line[line_len - 1] == ' ')
             no_space = 0;
         if (line_len < name_len - no_space)
             continue;
@@ -2922,7 +2922,7 @@ bool C_program::SaveGameSave(void **buf)
     s->block_mode = block_mode;
     *buf = (uchar *)*buf + sizeof(S_program_savegame);
     if (gosub_stack.size())
-        memcpy(*buf, gosub_stack.begin(), gosub_stack.size() * sizeof(ushort));
+        memcpy(*buf, VectorData(gosub_stack), gosub_stack.size() * sizeof(ushort));
     *buf = (uchar *)*buf + gosub_stack.size() * sizeof(ushort);
     if (num_float_regs)
         memcpy(*buf, float_regs, num_float_regs * sizeof(float));
@@ -2993,7 +2993,7 @@ bool C_program::SaveGameLoad(void **buf)
     if (s->num_gosub)
     {
         gosub_stack.resize(s->num_gosub);
-        memcpy(gosub_stack.begin(), *buf, s->num_gosub * sizeof(ushort));
+        memcpy(VectorData(gosub_stack), *buf, s->num_gosub * sizeof(ushort));
     }
     *buf = (uchar *)*buf + s->num_gosub * sizeof(ushort);
     if (num_float_regs)
@@ -8443,6 +8443,9 @@ void C_program::Process(uint time)
                 {
                 case 0:
                     {
+#ifdef __APPLE__
+                        disband_car = nullptr;
+#endif
                         for (int i = g->members.size() - 1; i >= 0; i--)
                         {
                             // A local: the element's operator[] comes before the constants' pushes
@@ -8451,7 +8454,11 @@ void C_program::Process(uint time)
                             ai_fight_followship *party = AIManager.fight.GetParty(e, NULL, &index);
                             if (party && party->type == FIGHTPARTY_IN_CAR)
                             {
+#ifdef __APPLE__
+                                disband_car = party->car;
+#else
                                 p[2] = (int)party->car;
+#endif
                                 act_mission->GetGame()->GetSledovacka()->SetActionStatus(party->car,
                                     C_sledovacka::STATUS_FAILED);
                             }
@@ -8489,8 +8496,14 @@ void C_program::Process(uint time)
                             AIManager.fight.LeaveParty(e, NULL);
                             AIManager.groups.AddFreeActor(e);
                         }
+#ifdef __APPLE__
+                        if (disband_car)
+                            AIManager.groups.AddFreeActor(disband_car);
+                        disband_car = nullptr;
+#else
                         if (p[2])
                             AIManager.groups.AddFreeActor((C_actor *)p[2]);
+#endif
                         for (i = g->cars.size() - 1; i >= 0; i--)
                             AIManager.groups.AddFreeActor(g->cars[i]);
                     }

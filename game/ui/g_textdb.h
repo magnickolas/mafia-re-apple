@@ -13,7 +13,11 @@ public:
     struct S_text
     {
         uint id;
+#ifdef __APPLE__
+        uint offset;
+#else
         char *text;
+#endif
     };
 
 private:

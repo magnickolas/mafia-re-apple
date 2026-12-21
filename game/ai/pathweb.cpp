@@ -235,6 +235,35 @@ int C_web_path::SelectLine(int, int)
 
 // Frees the nodes and reads the mission's nodes and their connections from the chunk's file (check.bin)
 // FUNCTION: GAME 0x54a8c0
+#ifdef __APPLE__
+// A mission stores 30-byte nodes. Connections follow the complete node array.
+// The saved Win32 pointer is a placeholder for the connection list.
+static void ReadWebNodes(C_chunk *chunk, C_web_node *nodes, uint count)
+{
+#pragma pack(push, 1)
+    struct Record {
+        S_vector pos;
+        ushort flags, id;
+        uint width, packed_desc, unused;
+        uchar capacity, size;
+    };
+#pragma pack(pop)
+    static_assert(sizeof(Record) == 30 && sizeof(C_web_connection) == 8);
+    std::vector<Record> records(count);
+    if (count)
+        chunk->Read(records.data(), count * sizeof(Record));
+    for (uint i = 0; i < count; ++i) {
+        const auto &s = records[i];
+        nodes[i].pos = s.pos;
+        nodes[i].flags = s.flags;
+        nodes[i].id = s.id;
+        nodes[i].width = s.width;
+        nodes[i].packed_desc = s.packed_desc;
+        nodes[i].num_conns = s.size;
+    }
+}
+#endif
+
 void C_web_path::LoadNodes(C_chunk *chunk)
 {
     delete[] nodes;
@@ -249,7 +278,11 @@ void C_web_path::LoadNodes(C_chunk *chunk)
         chunk->Read(&count, sizeof(count));
         Resize(count);
         num_nodes = count;
+#ifdef __APPLE__
+        ReadWebNodes(chunk, nodes, num_nodes);
+#else
         chunk->Read(nodes, num_nodes * sizeof(C_web_node));
+#endif
         for (uint i = 0; i < num_nodes; i++) {
             count = nodes[i].NumConns();
             nodes[i].SetMaxConns(0);
@@ -274,7 +307,11 @@ void C_web_path::MergeNodes(C_chunk *chunk)
         count = 0;
         chunk->Read(&count, sizeof(count));
         Resize(num_nodes + count);
+#ifdef __APPLE__
+        ReadWebNodes(chunk, nodes + num_nodes, count);
+#else
         chunk->Read(&nodes[num_nodes], count * sizeof(C_web_node));
+#endif
         uint first = num_nodes;
         num_nodes += count;
         for (uint i = first; i < num_nodes; i++) {

@@ -2250,7 +2250,7 @@ void C_traffic_element::Tick(uint time)
                             gifCollision.DynSetNextCollOwner(&coll, 0);
                             S_vector hp;
                             S_vector hn;
-                            int h = gifCollision.TestSphereB(anim_pos + S_vector(0.0f, 0.6f, 0.0f), mv, 0.5f, &hp,
+                            ptr_int h = gifCollision.TestSphereB(anim_pos + S_vector(0.0f, 0.6f, 0.0f), mv, 0.5f, &hp,
                                 &hn, DYNCOLLF_UPPER, 0);
                             gifCollision.DynSetNextCollOwner(NULL, 0);
                             if (h)
@@ -2303,7 +2303,7 @@ void C_traffic_element::Tick(uint time)
                     gifCollision.DynSetNextCollOwner(&coll, 0);
                     S_vector hp;
                     S_vector hn;
-                    int h = gifCollision.TestSphereB(anim_pos + S_vector(0.0f, 0.6f, 0.0f), mv, 0.5f, &hp, &hn,
+                    ptr_int h = gifCollision.TestSphereB(anim_pos + S_vector(0.0f, 0.6f, 0.0f), mv, 0.5f, &hp, &hn,
                         DYNCOLLF_UPPER, 0);
                     gifCollision.DynSetNextCollOwner(NULL, 0);
                     if (h)

@@ -55,6 +55,10 @@ class C_str {
         }
 
         // FUNCTION: GAME 0x408c90
+#ifdef __APPLE__
+        // Keep ordinary delete distinct from the placement deallocation function.
+        static void operator delete(void *p) { delete[] (char *)p; }
+#endif
         static void operator delete(void *p, size_t)
         {
             delete[] (char *)p;

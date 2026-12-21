@@ -47,7 +47,7 @@ public:
     // The scroll's range: the rows' height less the grid's
     void UpdateScrollMax();
 
-    virtual uint GetType() { return 'grid'; }
+    GM_COMPONENT_TYPE('grid')
     // The original kept GM_WindowClean's copy
     virtual bool CanBeParent() { return true; }
     virtual void GetClientOrigin(float &x, float &y)

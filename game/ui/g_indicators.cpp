@@ -1327,7 +1327,7 @@ uint G_IndicatorsClass::MissionHelpAdd(uint id)
 // FUNCTION: GAME 0x5f9ce0
 void G_IndicatorsClass::MissionHelpSetTime(uint time)
 {
-    for (G_MISubtitleStruct *p = mission_help.begin(); p < mission_help.end(); p++)
+    for (G_MISubtitleStruct *p = VectorData(mission_help); p < VectorEnd(mission_help); p++)
         p->alpha = time;
 }
 
@@ -1467,9 +1467,15 @@ void G_IndicatorsClass::RefullingIndicatorSetValue(float value)
 void G_IndicatorsClass::WideScreenSetRatio(float ratio)
 {
     float x = levyOkraj.x;
+#ifdef __APPLE__
+    float width = screen_size.x;
+    float height = screen_size.y;
+    ratio = min(height, ratio * width);
+#else
     float width = screen_scale.x * 801.0f;
     float height = screen_scale.y * 601.0f;
     ratio *= width;
+#endif
     float top = (height - ratio) * .5f;
     float bottom = ratio + top;
     _VtxWideScreen[0].x = x - 2.0f;
@@ -1633,7 +1639,7 @@ void G_IndicatorsClass::RadarAddCar(C_car *car, uint color)
     G_RadarCar rc;
     rc.car = car;
     rc.color = color | 0xff000000;
-    for (G_RadarCar *p = radar_cars.begin(); p < radar_cars.end(); p++)
+    for (G_RadarCar *p = VectorData(radar_cars); p < VectorEnd(radar_cars); p++)
     {
         if (p->car == car)
         {
@@ -1647,11 +1653,11 @@ void G_IndicatorsClass::RadarAddCar(C_car *car, uint color)
 // FUNCTION: GAME 0x5fa720
 void G_IndicatorsClass::RadarRemoveCar(C_car *car)
 {
-    for (G_RadarCar *p = radar_cars.begin(); p < radar_cars.end(); p++)
+    for (G_RadarCar *p = VectorData(radar_cars); p < VectorEnd(radar_cars); p++)
     {
         if (p->car == car)
         {
-            radar_cars.erase(p);
+            radar_cars.erase(radar_cars.begin() + (p - VectorData(radar_cars)));
             return;
         }
     }
@@ -1666,7 +1672,7 @@ void G_IndicatorsClass::RadarAddObject(tDynamicCollObject *object, uint color)
     G_RadarItem ri;
     ri.object = object;
     ri.color = color | 0xff000000;
-    for (G_RadarItem *p = radar_items.begin(); p < radar_items.end(); p++)
+    for (G_RadarItem *p = VectorData(radar_items); p < VectorEnd(radar_items); p++)
     {
         if (p->object == object)
         {
@@ -1680,11 +1686,11 @@ void G_IndicatorsClass::RadarAddObject(tDynamicCollObject *object, uint color)
 // FUNCTION: GAME 0x5fa990
 void G_IndicatorsClass::RadarRemoveObject(tDynamicCollObject *object)
 {
-    for (G_RadarItem *p = radar_items.begin(); p < radar_items.end(); p++)
+    for (G_RadarItem *p = VectorData(radar_items); p < VectorEnd(radar_items); p++)
     {
         if (p->object == object)
         {
-            radar_items.erase(p);
+            radar_items.erase(radar_items.begin() + (p - VectorData(radar_items)));
             return;
         }
     }
@@ -1885,7 +1891,18 @@ static inline bool CameraHidesCrosshair(const G_Camera &camera)
 // FUNCTION: GAME 0x5fb060
 void G_IndicatorsClass::DrawAll()
 {
+#ifdef __APPLE__
+    const S_vector2 centered((screen_size.x - 800 * screen_scale.x) * .5f, 0.0f);
+    const S_vector2 rightAligned(2 * centered.x, 0.0f);
+    // Three life digits per character, two three-digit ammo counts and a slash.
+    TLVERTEX verts[4 * (3 * (1 + MAX_WINGMEN) + 7)];
+    const uint verticesPerTriangle = 2;  // four vertices per indexed quad
+#else
+    const S_vector2 &centered = levyOkraj;
+    const S_vector2 &rightAligned = levyOkraj;
     TLVERTEX verts[80];
+    const uint verticesPerTriangle = 3;
+#endif
     igraph->SetState(DXS_ALPHA, ALPHASTATE_BLEND);
     driver->SetState(RS_USEZB, 0);
     // SetOverlayTexture's picture over the HUD's screen, a few pixels past its edges: drawn as it is with the fade over
@@ -2285,6 +2302,9 @@ void G_IndicatorsClass::DrawAll()
             {
                 // A bar under it, its frame and then its part for progress from 3% to 98%
                 float x = screen_scale.x * 336.0f;
+#ifdef __APPLE__
+                x += centered.x;
+#endif
                 float y = screen_scale.y * 92.0f;
                 float w = screen_scale.x * 128.0f;
                 float h = screen_scale.y * 16.0f;
@@ -2712,7 +2732,7 @@ void G_IndicatorsClass::DrawAll()
             igraph->DrawPrimitiveList(PT_TRIANGLESTRIP, 2, verts, LS3D_STREAM_TLVERTEX);
         }
         if (bonus_count != BONUS_NONE)
-            OutText(bonus_text, levyOkraj.x + screen_scale.x * 760.0f, screen_scale.y * 20.0f, screen_scale.x * 20.0f,
+            OutText(bonus_text, rightAligned.x + screen_scale.x * 760.0f, screen_scale.y * 20.0f, screen_scale.x * 20.0f,
                 screen_scale.y * 40.0f, 0xffffffff, OUTTEXT_RIGHT, 1, NULL);
         // The player's panel: the rows' backgrounds, then their numbers, the player's at the bottom and a row above it
         // for each wingman shown; rows counts them for what goes above the panel
@@ -2733,7 +2753,7 @@ void G_IndicatorsClass::DrawAll()
             if (show_flags & INDF_WINGMAN4)
                 _PridejWingPodklad(verts, &count, rows++, wingman_names[3]);
             igraph->SetTexture(texture_int);
-            igraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, count * 3, __idx, count, verts, LS3D_STREAM_TLVERTEX);
+            igraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, count * verticesPerTriangle, __idx, count, verts, LS3D_STREAM_TLVERTEX);
             count = 0;
             rows = 0;
             _PridejWingLives(verts, &count, rows, lives);
@@ -2749,7 +2769,7 @@ void G_IndicatorsClass::DrawAll()
             if (show_flags & INDF_WINGMAN4)
                 _PridejWingLives(verts, &count, rows++, wingman_lives[3]);
             igraph->SetTexture(texture_numbers);
-            igraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, count * 3, __idx, count, verts, LS3D_STREAM_TLVERTEX);
+            igraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, count * verticesPerTriangle, __idx, count, verts, LS3D_STREAM_TLVERTEX);
         }
         // An icon of the dials' texture above the panel, 33 pixels square
         if (!(show_flags & INDF_MENU) && panel_icon_alpha)
@@ -2808,7 +2828,7 @@ void G_IndicatorsClass::DrawAll()
         // PS2's thief indicator: a bar in a white frame, red from its left end to thief_indicator's, more so further on
         if (show_flags & INDF_THIEF)
         {
-            S_vector2 pos = levyOkraj + S_vector2(250.0f, 500.0f) * screen_scale;
+            S_vector2 pos = centered + S_vector2(250.0f, 500.0f) * screen_scale;
             S_vector2 size = S_vector2(300.0f, 10.0f) * screen_scale;
             verts[0].x = pos.x - 2.0f;
             verts[0].y = pos.y - 2.0f;
@@ -2882,7 +2902,7 @@ void G_IndicatorsClass::DrawAll()
         // PS2's refulling indicator, the same as the thief's
         if (show_flags & INDF_REFULLING)
         {
-            S_vector2 pos = levyOkraj + S_vector2(350.0f, 20.0f) * screen_scale;
+            S_vector2 pos = centered + S_vector2(350.0f, 20.0f) * screen_scale;
             S_vector2 size = S_vector2(100.0f, 8.0f) * screen_scale;
             verts[0].x = pos.x - 2.0f;
             verts[0].y = pos.y - 2.0f;
@@ -2965,7 +2985,14 @@ void G_IndicatorsClass::DrawAll()
             float y = screen_scale.y * 190.0f;
             float h = screen_scale.y * 22.0f;
             y += mission_help.size() * h * .5f;
-            for (G_MISubtitleStruct *s = mission_help.end(); s > mission_help.begin();)
+#ifdef __APPLE__
+            // Tall blocks of help text can otherwise start behind the radar.
+            if (show_flags & INDF_RADAR) {
+                float belowRadar = screen_scale.y * (29 + 144 + 6);
+                y = min(screen_size.y - h, max(y, belowRadar + (mission_help.size() - 1) * h));
+            }
+#endif
+            for (G_MISubtitleStruct *s = VectorEnd(mission_help); s > VectorData(mission_help);)
             {
                 s--;
                 uint color = s->alpha > 0xff ? 0xffffffff : s->alpha << 24 | 0xffffff;
@@ -3075,7 +3102,7 @@ void G_IndicatorsClass::DrawAll()
             S_matrix mat;
             S_vector corners[8];
             // Each car's box from above: the player's, and the others while their frames are on
-            for (G_RadarCar *rc = radar_cars.begin(); rc < radar_cars.end(); rc++)
+            for (G_RadarCar *rc = VectorData(radar_cars); rc < VectorEnd(radar_cars); rc++)
             {
                 uint color = rc->color;
                 if (radar_player_car == rc->car || rc->car->frame->IsOn())
@@ -3132,7 +3159,7 @@ void G_IndicatorsClass::DrawAll()
                 }
             }
             // The things' boxes
-            for (G_RadarItem *ri = radar_items.begin(); ri < radar_items.end(); ri++)
+            for (G_RadarItem *ri = VectorData(radar_items); ri < VectorEnd(radar_items); ri++)
             {
                 uint color = ri->color;
                 mat = *ri->object->matrix * m;
@@ -3395,9 +3422,15 @@ void G_IndicatorsClass::DrawAll()
             if (corner.y + .55f > 1.0f)
                 corner.y = 1.0f - .55f;
             // Drawn over the HUD's screen from .1 to .9 of its width and from .13 to .87 of its height
+#ifdef __APPLE__
+            S_vector2 size = S_vector2(800.0f, 600.0f) * screen_scale;
+            S_vector2 mapOrigin = (screen_size - size) * .5f;
+#else
             S_vector2 size = pravyOkraj - levyOkraj;
-            S_vector2 tl = levyOkraj + S_vector2(size.x * .1f, size.y * .13f);
-            S_vector2 br = levyOkraj + S_vector2(size.x * .9f, size.y * .87f);
+            const S_vector2 &mapOrigin = levyOkraj;
+#endif
+            S_vector2 tl = mapOrigin + S_vector2(size.x * .1f, size.y * .13f);
+            S_vector2 br = mapOrigin + S_vector2(size.x * .9f, size.y * .87f);
             verts[0].x = tl.x;
             verts[0].y = tl.y;
             verts[0].z = 0.0f;
@@ -3508,7 +3541,7 @@ void G_IndicatorsClass::DrawAll()
                 S_vector2 d(dir.x, -dir.z), n(dir.z, dir.x);
                 S_vector2 a = d * (screen_scale.y * 8.0f);
                 S_vector2 b = n * (screen_scale.y * 5.0f);
-                S_vector2 c = levyOkraj + size * .5f
+                S_vector2 c = mapOrigin + size * .5f
                     + (map_pos - corner - S_vector2(.2f, .275f)) * size * S_vector2(.8f / .4f, .74f / .55f);
                 S_vector2 p0 = c + b - a;
                 S_vector2 p1 = c - b - a;
@@ -3569,7 +3602,7 @@ void G_IndicatorsClass::DrawAll()
             }
             else
             {
-                OutText(text_out_of_city, levyOkraj.x + screen_scale.x * 350.0f, screen_scale.y * 290.0f,
+                OutText(text_out_of_city, centered.x + screen_scale.x * 350.0f, screen_scale.y * 290.0f,
                     screen_scale.x * 100.0f, screen_scale.y * 40.0f, 0xffff0000, OUTTEXT_CENTER, 1, NULL);
             }
             if (show_flags & INDF_COMPASS && compass_destination)
@@ -3603,7 +3636,7 @@ void G_IndicatorsClass::DrawAll()
                     e.y = .5f;
                     clipped = true;
                 }
-                S_vector2 m = levyOkraj + size * .5f + e * size * S_vector2(.8f, .74f);
+                S_vector2 m = mapOrigin + size * .5f + e * size * S_vector2(.8f, .74f);
                 if (!clipped)
                 {
                     // The marker, a square of 20 pixels from the dials' texture
@@ -3716,7 +3749,7 @@ void G_IndicatorsClass::DrawAll()
             {
                 uint color = (uint)(race_start_time * 255.0f) << 24 | 0xffffff;
                 S_vector2 size = S_vector2(256.0f, 256.0f) * screen_scale * race_start_time;
-                S_vector2 pos = levyOkraj + S_vector2(400.0f, 20.0f) * screen_scale;
+                S_vector2 pos = centered + S_vector2(400.0f, 20.0f) * screen_scale;
                 pos.x -= size.x * .5;
                 float u = race_start_flag & 1 ? .5f : 0.0f;
                 float v = race_start_flag & 2 ? .5f : 0.0f;
@@ -3755,7 +3788,7 @@ void G_IndicatorsClass::DrawAll()
             {
                 uint color = (uint)(race_start_last_time * 255.0f) << 24 | 0xffffff;
                 S_vector2 size = S_vector2(256.0f, 256.0f) * screen_scale * race_start_last_time;
-                S_vector2 pos = levyOkraj + S_vector2(400.0f, 20.0f) * screen_scale;
+                S_vector2 pos = centered + S_vector2(400.0f, 20.0f) * screen_scale;
                 pos.x -= size.x * .5;
                 float u = race_start_flag_last & 1 ? .5f : 0.0f;
                 float v = race_start_flag_last & 2 ? .5f : 0.0f;
@@ -3794,7 +3827,7 @@ void G_IndicatorsClass::DrawAll()
         // The race's texts at the right edge, one under the other
         if (show_flags & INDF_RACE)
         {
-            float x = levyOkraj.x + screen_scale.x * 780.0f;
+            float x = rightAligned.x + screen_scale.x * 780.0f;
             float h = screen_scale.y * 30.0f;
             OutText(race_time, x, h, 10.0f, h, 0xffffffff, OUTTEXT_RIGHT, 1, NULL);
             OutText(race_lap_time, x, h * 2.0f, 10.0f, h, 0xffffffff, OUTTEXT_RIGHT, 1, NULL);
@@ -3805,7 +3838,7 @@ void G_IndicatorsClass::DrawAll()
         // race_flash_text's lines, centred across the screen from a quarter of its height down, in race_flash_alpha
         if (show_flags & INDF_RACE_FLASH)
         {
-            S_vector2 pos = levyOkraj + S_vector2(390.0f, 150.0f) * screen_scale;
+            S_vector2 pos = centered + S_vector2(390.0f, 150.0f) * screen_scale;
             float sy = screen_scale.y * 30.0f;
             uint alpha = (uint)(race_flash_alpha * 255.0f);
             if (alpha > 0xff)
@@ -3816,7 +3849,7 @@ void G_IndicatorsClass::DrawAll()
         // racewrong.bmp, half transparent
         if (show_flags & INDF_RACE_WRONG)
         {
-            S_vector2 pos = levyOkraj + S_vector2(272.0f, 100.0f) * screen_scale;
+            S_vector2 pos = centered + S_vector2(272.0f, 100.0f) * screen_scale;
             S_vector2 size = S_vector2(256.0f, 128.0f) * screen_scale;
             verts[0].x = pos.x;
             verts[0].y = pos.y;
@@ -3854,6 +3887,9 @@ void G_IndicatorsClass::DrawAll()
     if (show_flags & ~INDF_MENU && texture_logo)
     {
         S_vector2 pos = S_vector2(687.0f, 20.0f) * screen_scale;
+#ifdef __APPLE__
+        pos += rightAligned;
+#endif
         S_vector2 size = S_vector2(93.0f, 128.0f) * screen_scale;
         verts[0].x = pos.x;
         verts[0].y = pos.y;
@@ -3930,8 +3966,8 @@ void G_IndicatorsClass::DrawAll()
             x = hud_size.x * .5f;
         float y = screen_scale.y * 550.0f;
         float h = screen_scale.y * 22.0f;
-        G_MISubtitleStruct *p = subtitles.end();
-        while (p > subtitles.begin())
+        G_MISubtitleStruct *p = VectorEnd(subtitles);
+        while (p > VectorData(subtitles))
         {
             p--;
             if (!p->hidden)
@@ -3943,12 +3979,12 @@ void G_IndicatorsClass::DrawAll()
     }
     if (intro_subtitles.size())
     {
-        for (G_MIIntroSubtitles *p = intro_subtitles.begin(); p < intro_subtitles.end(); p++)
+        for (G_MIIntroSubtitles *p = VectorData(intro_subtitles); p < VectorEnd(intro_subtitles); p++)
         {
             uint alpha = (uint)(min(p->alpha_out, p->alpha_in) * 255.0f);
             if (alpha > 0xff)
                 alpha = 0xff;
-            OutText(p->text, p->x * screen_scale.x + levyOkraj.x, p->y * screen_scale.y, 0.0f,
+            OutText(p->text, p->x * screen_scale.x + centered.x, p->y * screen_scale.y, 0.0f,
                 p->size * screen_scale.y, alpha << 24 | 0xffffff, 0, 0, p->end);
         }
     }
@@ -3969,6 +4005,14 @@ void G_IndicatorsClass::ResolutionChanged()
 {
     S_vector2 screen((float)igraph->Scrn_sx(), (float)igraph->Scrn_sy());
     parheliaIndex = PARHELIA_NONE;
+#ifdef __APPLE__
+    // One window even on ultrawide displays. Keep the 800x600 artwork
+    // proportional and anchor the instruments to the physical corners.
+    float scale = min(screen.x / 800.0f, screen.y / 600.0f);
+    levyOkraj = S_vector2(0, 0);
+    pravyOkraj = hud_size = screen_size = screen;
+    hud_scale = screen_scale = S_vector2(scale, scale);
+#else
     if (screen.x > screen.y * 2.0f)
         parheliaIndex = PARHELIA_DUAL;
     if (screen.x > screen.y * 3.0f)
@@ -4004,6 +4048,7 @@ void G_IndicatorsClass::ResolutionChanged()
         screen_scale = S_vector2((float)igraph->Scrn_sx() / 800.0f, (float)igraph->Scrn_sy() / 600.0f);
         hud_scale = S_vector2((float)igraph->Scrn_sx() / 800.0f, (float)igraph->Scrn_sy() / 600.0f);
     }
+#endif
     tachometr_pos = pravyOkraj - hud_scale * 189.0f;
     revs_pos = pravyOkraj - S_vector2(259.0f, 84.0f) * hud_scale;
     revs_pos.x += hud_scale.x * 11.0f;
@@ -4317,7 +4362,7 @@ void G_IndicatorsClass::Tick(uint time)
     }
     if (show_flags & INDF_SUBTITLES && subtitles.size())
     {
-        for (G_MISubtitleStruct *s = subtitles.begin(); s < subtitles.end(); s++)
+        for (G_MISubtitleStruct *s = VectorData(subtitles); s < VectorEnd(subtitles); s++)
         {
             if (s->hidden > time)
                 s->hidden -= time;
@@ -4325,7 +4370,7 @@ void G_IndicatorsClass::Tick(uint time)
                 s->hidden = 0;
             if (s->alpha < time)
             {
-                subtitles.erase(s);
+                subtitles.erase(subtitles.begin() + (s - VectorData(subtitles)));
                 s--;
             }
             else
@@ -4334,7 +4379,7 @@ void G_IndicatorsClass::Tick(uint time)
     }
     if (show_flags & INDF_MISSION_HELP && mission_help.size())
     {
-        for (G_MISubtitleStruct *s = mission_help.begin(); s < mission_help.end(); s++)
+        for (G_MISubtitleStruct *s = VectorData(mission_help); s < VectorEnd(mission_help); s++)
         {
             if (s->hidden > time)
                 s->hidden -= time;
@@ -4342,7 +4387,7 @@ void G_IndicatorsClass::Tick(uint time)
                 s->hidden = 0;
             if (s->alpha < time)
             {
-                mission_help.erase(s);
+                mission_help.erase(mission_help.begin() + (s - VectorData(mission_help)));
                 s--;
             }
             else
@@ -4454,27 +4499,27 @@ void G_IndicatorsClass::Tick(uint time)
     }
     if (intro_subtitles_waiting.size())
     {
-        for (G_MIIntroSubtitlesWaiting *w = intro_subtitles_waiting.begin(); w < intro_subtitles_waiting.end(); w++)
+        for (G_MIIntroSubtitlesWaiting *w = VectorData(intro_subtitles_waiting); w < VectorEnd(intro_subtitles_waiting); w++)
         {
             if (w->time > time)
                 w->time -= time;
             else
             {
                 IntroSubtitlesAddIntern(w->id, (float)(time - w->time));
-                intro_subtitles_waiting.erase(w);
+                intro_subtitles_waiting.erase(intro_subtitles_waiting.begin() + (w - VectorData(intro_subtitles_waiting)));
                 w--;
             }
         }
     }
     if (intro_subtitles.size())
     {
-        for (G_MIIntroSubtitles *s = intro_subtitles.begin(); s < intro_subtitles.end(); s++)
+        for (G_MIIntroSubtitles *s = VectorData(intro_subtitles); s < VectorEnd(intro_subtitles); s++)
         {
             s->alpha_out += dt;
             s->alpha_in -= dt;
             if (s->alpha_in < 0.0f)
             {
-                intro_subtitles.erase(s);
+                intro_subtitles.erase(intro_subtitles.begin() + (s - VectorData(intro_subtitles)));
                 s--;
             }
         }
@@ -4788,7 +4833,8 @@ void G_IndicatorsClass::OutTextMultiLine(const char *text, float x, float y, flo
         end = strchr(text, '~');
         OutText(text, x, y, sx, sy, color, flags, font, end);
         y += sy;
-        text = end + 1;
+        if (end)
+            text = end + 1;
     } while (end);
 }
 

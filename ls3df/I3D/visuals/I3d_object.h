@@ -89,7 +89,7 @@ protected:
 
 public:
     // Insanity3D's name; the game's by reference (see I3D_frame::SetRot)
-#ifdef LS3DF_ENGINE
+#if defined(LS3DF_ENGINE) || defined(__APPLE__)
     I3D_mesh_object *GetMesh() const
     {
         return mesh;

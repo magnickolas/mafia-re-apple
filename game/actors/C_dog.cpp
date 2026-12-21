@@ -388,7 +388,7 @@ void C_dog::AI(uint time)
         {
             S_vector from = pos + move_dir * .5f + S_vector(0.0f, .55f, 0.0f);
             gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
-            int blocked = gifCollision.TestLineH(from, move_dir * .7f, NULL, NULL, COLF_ALL, 0);
+            ptr_int blocked = gifCollision.TestLineH(from, move_dir * .7f, NULL, NULL, COLF_ALL, 0);
             gifCollision.DynSetNextCollOwner(NULL, NULL);
             if (!blocked)
                 state = DOG_STATE_FACE_ENEMY;
@@ -989,7 +989,7 @@ bool C_dog::TestCollision(S_vector &move)
     S_vector to = move + dir * .3f;
     gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
     S_vector hit, normal;
-    int coll = gifCollision.TestSphereB(from, to, .27f, &hit, &normal, DYNCOLLF_UPPER, 0);
+    ptr_int coll = gifCollision.TestSphereB(from, to, .27f, &hit, &normal, DYNCOLLF_UPPER, 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (coll)
     {
@@ -1098,7 +1098,7 @@ void C_dog::ground(uint time)
     gifCollision.SetStepActor(this);
     gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
     S_vector hit;
-    int coll = gifCollision.TestLineV(pos + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -2.5f, 0.0f), &hit,
+    ptr_int coll = gifCollision.TestLineV(pos + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -2.5f, 0.0f), &hit,
         &ground_normal, COLF_ALL & ~(DYNCOLLF_TRACK | DYNCOLLF_LOWER), 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     gifCollision.SetStepActor(NULL);
@@ -1108,7 +1108,7 @@ void C_dog::ground(uint time)
 }
 
 // FUNCTION: GAME 0x437dd0
-uint __stdcall dog_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message, uint param1, uint param2)
+uint __stdcall dog_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message, ptr_uint param1, uint param2)
 {
     if (!frm)
         return 0;
@@ -1320,7 +1320,7 @@ bool C_dog::TestEnemy()
         {
             gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
             S_vector hit;
-            int blocked = gifCollision.TestLineH(from, d, &hit, NULL, DYNCOLLF_UPPER, 0);
+            ptr_int blocked = gifCollision.TestLineH(from, d, &hit, NULL, DYNCOLLF_UPPER, 0);
             gifCollision.DynSetNextCollOwner(NULL, NULL);
             if (blocked)
             {

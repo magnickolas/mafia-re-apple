@@ -28,6 +28,9 @@
 #include <dinput.h>
 #include <dxerr8.h>
 
+#ifdef __APPLE__
+#include "host.h"
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -98,7 +101,9 @@ int m_CurrIndexPosition;
 
 // GLOBAL: LS3DF 0x101c5434
 // GLOBAL: LS3DF11 0x101c2534
+#ifndef __APPLE__
 IDirectInputDevice8A *m_pDIKeyboard8;
+#endif
 
 // GLOBAL: LS3DF 0x101c5458
 // GLOBAL: LS3DF11 0x101c2558
@@ -139,7 +144,9 @@ static uint m_KBLastKey;
 
 // GLOBAL: LS3DF 0x101c547c
 // GLOBAL: LS3DF11 0x101c257c
+#ifndef __APPLE__
 IDirect3D8 *m_pD3D8;
+#endif
 
 // What DrawPrimitiveList or SetVertexFormat (render.h) set last, a VERTEX_FORMAT
 // GLOBAL: LS3DF 0x101c5480
@@ -169,7 +176,9 @@ float m_CurrFogEnd;
 
 // GLOBAL: LS3DF 0x101c55ac
 // GLOBAL: LS3DF11 0x101c26ac
+#ifndef __APPLE__
 IDirectInput8A *m_pDI8;
+#endif
 
 // The sizes of IGraph's dynamic buffers (PC only, names guessed): vertices, and indices for faces of three
 #define IGRAPH_VB_SIZE 15000
@@ -203,7 +212,9 @@ uint m_HardwareCaps;
 // The mouse's capabilities (PC only)
 // GLOBAL: LS3DF 0x101c5640
 // GLOBAL: LS3DF11 0x101c2740
+#ifndef __APPLE__
 DIDEVCAPS m_MouseCaps;
+#endif
 
 // The characters of WM_CHAR, from index 1
 // GLOBAL: LS3DF 0x101c5670
@@ -225,7 +236,9 @@ uint m_CurrAlphaState;
 // The name of a key, from GetKeyName (PC only; the name is a guess: bucket 759..784)
 // GLOBAL: LS3DF 0x101c5718
 // GLOBAL: LS3DF11 0x101c2818
+#ifndef __APPLE__
 DIPROPSTRING m_KeyNameDesc;
+#endif
 
 // GLOBAL: LS3DF 0x101c5930
 // GLOBAL: LS3DF11 0x101c2a30
@@ -260,7 +273,9 @@ uint m_CurrFogColorH;
 
 // GLOBAL: LS3DF 0x101c595c
 // GLOBAL: LS3DF11 0x101c2a5c
+#ifndef __APPLE__
 IDirectInputDevice8A *m_pDIMouse8;
+#endif
 
 // GLOBAL: LS3DF 0x101c5960
 // GLOBAL: LS3DF11 0x101c2a60
@@ -534,7 +549,9 @@ IGraph::IGraph()
     memset(&m_D3DViewPort8, 0, sizeof(m_D3DViewPort8));
     m_MainHWnd = NULL;
     m_ChildHWnd = NULL;
+#ifndef __APPLE__
     m_pD3D8 = NULL;
+#endif
     m_pD3DDevice8 = NULL;
     m_MaxTextureWidth = 0;
     m_MaxTextureHeight = 0;
@@ -547,10 +564,16 @@ IGraph::IGraph()
     memset(&m_MouseData, 0, sizeof(m_MouseData));
     memset(&m_GlobalComplVBStr, 0, sizeof(m_GlobalComplVBStr));
     m_StateBlock = 0;
+#ifndef __APPLE__
     m_pDI8 = NULL;
+#endif
+#ifndef __APPLE__
     m_pDIKeyboard8 = NULL;
+#endif
     m_KeyboardInitIsOK = false;
+#ifndef __APPLE__
     m_pDIMouse8 = NULL;
+#endif
     m_MouseInitIsOK = false;
     m_MousePos.y = 0;
     m_MousePos.x = 0;
@@ -562,7 +585,9 @@ IGraph::IGraph()
     m_AlphaRefValue = 0x20;
     m_CachedTextureList.reserve(0x1000);
     m_UncachedTextureList.reserve(0x1000);
+#ifndef __APPLE__
     CoInitialize(NULL);
+#endif
     InitializeCriticalSection(&m_TextureManagerCriticalSection);
 }
 
@@ -572,7 +597,9 @@ IGraph::~IGraph()
 {
     if (m_InitIsOK)
         dbgPrintf("!! WARNING  IGraph was initialised, but not closed");
+#ifndef __APPLE__
     ClipCursor(NULL);
+#endif
     DeleteCriticalSection(&m_TextureManagerCriticalSection);
 }
 
@@ -690,7 +717,11 @@ void IGraph::SetAppName(const char *name)
 {
     if (strcmp(m_AppName, name)) {
         m_AppName = name;
+#ifdef __APPLE__
+        mafia::setTitle(m_AppName);
+#else
         SetWindowTextA(m_MainHWnd, m_AppName);
+#endif
     }
 }
 
@@ -699,7 +730,14 @@ void IGraph::SetAppName(const char *name)
 void IGraph::SetAppNameDebug(const char *format, ...)
 {
     char text[252];
+#ifdef __APPLE__
+    va_list args;
+    va_start(args, format);
+    vsnprintf(text, sizeof(text), format, args);
+    va_end(args);
+#else
     vsprintf(text, format, (va_list)(&format + 1));
+#endif
     SetAppName(text);
 }
 
@@ -733,6 +771,9 @@ bool IGraph::DeleteDlgHWND(void *hwnd)
 // FUNCTION: LS3DF11 0x10069ad0
 void IGraph::ProcessWinMessages()
 {
+#ifdef __APPLE__
+    mafia::events(m_KBLastKey, m_KBLastChar1, m_KeyBuffer, IGRAPH_KEY_BUFFER_SIZE);
+#else
     MSG msg;
     for (;;) {
         if (!PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
@@ -808,6 +849,7 @@ void IGraph::ProcessWinMessages()
             DispatchMessageA(&msg);
         }
     }
+#endif
 }
 
 // FUNCTION: LS3DF 0x1006cc50
@@ -1269,6 +1311,7 @@ LS3D_RESULT IGraph::DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, uint num_verts
 // the original inlines (and the source it adds puts the zero vector's $E after WindowProc, the original's place).
 // FUNCTION: LS3DF 0x1006da60
 // FUNCTION: LS3DF11 0x1006aaf0
+#ifndef __APPLE__
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 {
     switch (msg) {
@@ -1365,6 +1408,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
     }
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
+#endif
 
 // The cases are in the original's order, which isn't the enum's
 // FUNCTION: LS3DF 0x1006ded0
@@ -1490,6 +1534,7 @@ static DWORD F2DW(float f)
 
 // The DirectX 8 SDK sample's checks (PS2 names), external functions: Init inlines them and the linker drops their
 // copies.
+#ifndef __APPLE__
 BOOL IsDepthFormatOk(D3DFORMAT depth_format, D3DFORMAT adapter_format, D3DFORMAT back_buffer_format)
 {
     if (FAILED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, adapter_format,
@@ -1504,6 +1549,7 @@ BOOL IsTextureFormatOk(D3DFORMAT texture_format, D3DFORMAT adapter_format)
     return SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, adapter_format, 0,
         D3DRTYPE_TEXTURE, texture_format));
 }
+#endif
 
 // Frees what a lost device has to give up, resets the device (unless only the shaders and states are wanted again)
 // and creates IGraph's vertex shaders and the default render states again
@@ -1519,7 +1565,11 @@ LS3D_RESULT ResetDevice(bool reset)
         ReleaseAllManagedTextures();
     HRESULT hr;
     if (reset) {
+#ifdef __APPLE__
+        hr = D3D_OK;
+#else
         hr = m_pD3DDevice8->Reset(&m_D3DPresentParams);
+#endif
         if (FAILED(hr)) {
             DX_ERROR(hr, 1644);
             return I3DERR_GENERIC;
@@ -1635,6 +1685,43 @@ LS3D_VIEWPORT *IGraph::GetViewPort()
 // FUNCTION: LS3DF11 0x1006b820
 LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
 {
+#ifdef __APPLE__
+    if (!desc)
+        return I3DERR_INVALIDPARAMS;
+    Close();
+    m_InitDesc = *desc;
+    m_InitDesc.flags &= ~IGRAPH_RENDER_THREAD;
+    memset(&volumeStats, 0, sizeof(volumeStats));
+    m_pD3DDevice8 = mafia::openDisplay(m_MainHWnd, Scrn_sx(), Scrn_sy(),
+        m_InitDesc.flags & IGRAPH_VSYNC, m_InitDesc.flags & IGRAPH_FULLSCREEN,
+        m_InitDesc.flags & IGRAPH_FSAA4 ? 4 : m_InitDesc.flags & IGRAPH_FSAA2 ? 2 : 1);
+    if (!m_pD3DDevice8)
+        return I3DERR_NO3DHARDWARE;
+    m_ChildHWnd = m_MainHWnd;
+    m_D3DPresentParams.BackBufferFormat = D3DFMT_X8R8G8B8;
+    m_D3DPresentParams.BackBufferWidth = Scrn_sx();
+    m_D3DPresentParams.BackBufferHeight = Scrn_sy();
+    m_D3DPresentParams.AutoDepthStencilFormat = D3DFMT_D32;
+    m_D3DViewPort8 = {0, 0, (DWORD)Scrn_sx(), (DWORD)Scrn_sy(), 0.0f, 1.0f};
+    m_HardwareCaps = HWCAPS_HWTL | HWCAPS_SINGLEPASS | HWCAPS_TABLEFOG;
+    m_ProblemFlags = PROBLEM_NO_DXT;
+    m_Modulate2X = D3DTOP_MODULATE2X;
+    m_MaxTextureWidth = m_MaxTextureHeight = 8192;
+    m_TexturePixelFormat = D3DFMT_R5G6B5;
+    m_Alpha1TexturePixelFormat = D3DFMT_A1R5G5B5;
+    m_AlphaTexturePixelFormat = D3DFMT_A4R4G4B4;
+    m_TrueColorTexturePixelFormat = D3DFMT_A8R8G8B8;
+    if (ResetDevice(false) != I3D_OK)
+        return I3DERR_GENERIC;
+    m_pD3DDevice8->SetViewport(&m_D3DViewPort8);
+    for (int i = 0; i < 2; ++i) {
+        m_pD3DDevice8->SetTextureStageState(i, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+        m_pD3DDevice8->SetTextureStageState(i, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+        m_pD3DDevice8->SetTextureStageState(i, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+    }
+    m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
+    m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, m_AlphaRefValue);
+#else
     // DirectX 8.1 brought this DLL
     HMODULE dll = LoadLibraryA("dpnhpast.dll");
     if (!dll) {
@@ -2120,6 +2207,7 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
         return I3DERR_GENERIC;
     }
     m_LeftHandedMouse = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+#endif
     ResetRenderProps();
     if (m_HardwareCaps & HWCAPS_HWTL) {
         if (!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY,
@@ -2128,6 +2216,7 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
         if (!cIBMan.m_Alloc(D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, IGRAPH_IB_SIZE, m_GlobalComplIBStr))
             dbgPrintf("Error creating Global Index Buffer !");
     }
+#ifndef __APPLE__
     if (caps.Caps2 & D3DCAPS2_FULLSCREENGAMMA) {
         m_HardwareCaps |= HWCAPS_GAMMA;
         LS3DGAMMARAMP ramp;
@@ -2145,6 +2234,7 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
         m_hTextureManager = CreateThread(NULL, 0, RenderThreadProc, NULL, 0, &m_TextureManagerThreadID);
         SetThreadPriority(m_hTextureManager, THREAD_PRIORITY_NORMAL);
     }
+#endif
     Clear(0, 1.0f, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER);
     Present();
     Clear(0, 1.0f, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER);
@@ -2172,12 +2262,14 @@ IGRAPH_INIT_DESC *IGraph::GetResInitDesc()
 // FUNCTION: LS3DF11 0x1006d230
 void IGraph::Close()
 {
+#ifndef __APPLE__
     ClipCursor(NULL);
     if ((m_InitDesc.flags & IGRAPH_RENDER_THREAD) && m_TextureManagerThreadCanRun) {
         m_TextureManagerThreadCanRun = false;
         WaitForSingleObject(m_hTextureManager, INFINITE);
         CloseHandle(m_hTextureManager);
     }
+#endif
     m_LeftHandedMouse = false;
     if (m_GlobalComplVBStr.vb) {
         cVBMan.m_Free(m_GlobalComplVBStr);
@@ -2228,26 +2320,37 @@ void IGraph::Close()
     m_Modulate2X = D3DTOP_MODULATE;
     m_MaxTextureWidth = 0;
     m_MaxTextureHeight = 0;
+#ifndef __APPLE__
     if (m_pDI8) {
         m_pDI8->Release();
         m_pDI8 = NULL;
     }
+#endif
     if (m_pD3DDevice8) {
         m_pD3DDevice8->DeleteStateBlock(m_StateBlock);
         m_StateBlock = 0;
+#ifndef __APPLE__
         if (m_InitDesc.flags & IGRAPH_RENDER_THREAD) {
             TerminateThread(m_hTextureManager, 0);
             ReleaseAllManagedTextures();
         }
+#endif
         m_hTextureManager = NULL;
         m_pD3DDevice8->Release();
         m_pD3DDevice8 = NULL;
     }
+#ifdef __APPLE__
+    if (m_MainHWnd) {
+        mafia::closeDisplay();
+        m_MainHWnd = m_ChildHWnd = NULL;
+    }
+#else
     if (m_pD3D8) {
         m_pD3D8->Release();
         m_pD3D8 = NULL;
         CoUninitialize();
     }
+#endif
     m_InitIsOK = false;
 }
 
@@ -2756,6 +2859,13 @@ bool IGraph::SaveShot(const char *name, RECT *rect, uint flags, void *z_buffer)
 // FUNCTION: LS3DF11 0x1006e730
 LS3D_RESULT IGraph::KeyboardInit(uint flags)
 {
+#ifdef __APPLE__
+    KeyboardClose();
+    m_KBInitFlags = flags;
+    m_KeyboardInitIsOK = true;
+    mafia::textInput(flags & KBINIT_WINMESSAGES);
+    return I3D_OK;
+#else
     KeyboardClose();
     m_KBInitFlags = flags;
     HRESULT hr = m_pDI8->CreateDevice(GUID_SysKeyboard, &m_pDIKeyboard8, NULL);
@@ -2785,6 +2895,7 @@ LS3D_RESULT IGraph::KeyboardInit(uint flags)
     m_KBLastChar = 0;
     ClearCharBuffer();
     return I3D_OK;
+#endif
 }
 
 // FUNCTION: LS3DF 0x100717b0
@@ -2798,12 +2909,21 @@ bool IGraph::IsKeyboardInit()
 // FUNCTION: LS3DF11 0x1006e850
 void IGraph::KeyboardClose()
 {
+#ifdef __APPLE__
+    if (m_KeyboardInitIsOK)
+        mafia::textInput(false);
+    m_KeyboardInitIsOK = false;
+    m_KBLastKey = m_KBLastChar = m_KBLastChar1 = 0;
+    memset(m_KeyboardData, 0, sizeof(m_KeyboardData));
+    ClearCharBuffer();
+#else
     if (m_pDIKeyboard8) {
         m_pDIKeyboard8->Unacquire();
         m_pDIKeyboard8->Release();
         m_pDIKeyboard8 = NULL;
     }
     m_KeyboardInitIsOK = false;
+#endif
 }
 
 // Reads the keys, acquiring the keyboard again if it was lost. Ctrl+Alt+Shift+F12 switches the frame rate on or off
@@ -2812,6 +2932,13 @@ void IGraph::KeyboardClose()
 // FUNCTION: LS3DF11 0x1006e880
 LS3D_RESULT IGraph::UpdateKeyboardData()
 {
+#ifdef __APPLE__
+    if (!m_KeyboardInitIsOK)
+        return I3DERR_NOTINITIALIZED;
+    memcpy(m_OldKeyboardData, m_KeyboardData, sizeof(m_KeyboardData));
+    mafia::keyboard(m_KeyboardData);
+    return I3D_OK;
+#else
     if (!m_pDIKeyboard8)
         return I3DERR_NOTINITIALIZED;
     memcpy(m_OldKeyboardData, m_KeyboardData, sizeof(m_KeyboardData));
@@ -2831,6 +2958,7 @@ LS3D_RESULT IGraph::UpdateKeyboardData()
             m_F11Toggle = !m_F11Toggle;
     }
     return I3D_OK;
+#endif
 }
 
 // Takes the oldest character typed out of the buffer
@@ -2992,6 +3120,9 @@ uchar IGraph::TranslateKey(uchar key, uint shift_keys)
 // FUNCTION: LS3DF11 0x1006ecd0
 const char *IGraph::GetKeyName(int key)
 {
+#ifdef __APPLE__
+    return mafia::keyName(key);
+#else
     if (!m_pDIKeyboard8)
         return NULL;
     memset(&m_KeyNameDesc, 0, sizeof(m_KeyNameDesc));
@@ -3000,6 +3131,7 @@ const char *IGraph::GetKeyName(int key)
     m_KeyNameDesc.diph.dwObj = key;
     m_KeyNameDesc.diph.dwHow = DIPH_BYOFFSET;
     return m_pDIKeyboard8->GetProperty(DIPROP_KEYNAME, &m_KeyNameDesc.diph) ? NULL : (const char *)m_KeyNameDesc.wsz;
+#endif
 }
 
 // MOUSEMODE_*. Switching from the cursor to relative movement waits for the buttons to be released.
@@ -3007,6 +3139,14 @@ const char *IGraph::GetKeyName(int key)
 // FUNCTION: LS3DF11 0x1006ed30
 LS3D_RESULT IGraph::MouseInit(uint mode)
 {
+#ifdef __APPLE__
+    if (mode == MOUSEMODE_NONE)
+        return (LS3D_RESULT)m_MouseMode;
+    m_MouseMode = mode;
+    m_MouseInitIsOK = true;
+    mafia::relativeMouse(mode == MOUSEMODE_EXCLUSIVE);
+    return I3D_OK;
+#else
     if (mode == MOUSEMODE_NONE)
         return (LS3D_RESULT)m_MouseMode;
     if (m_pDIMouse8 && m_MouseMode == MOUSEMODE_CURSOR && mode == MOUSEMODE_EXCLUSIVE) {
@@ -3041,6 +3181,7 @@ LS3D_RESULT IGraph::MouseInit(uint mode)
     m_MouseMode = mode;
     m_MouseInitIsOK = true;
     return I3D_OK;
+#endif
 }
 
 // FUNCTION: LS3DF 0x10071dc0
@@ -3054,6 +3195,13 @@ bool IGraph::IsMouseInit()
 // FUNCTION: LS3DF11 0x1006ee60
 void IGraph::MouseClose()
 {
+#ifdef __APPLE__
+    if (m_MouseInitIsOK)
+        mafia::relativeMouse(false);
+    m_MouseInitIsOK = false;
+    m_MouseMode = MOUSEMODE_NONE;
+    m_MouseData = {};
+#else
     if (m_pDIMouse8) {
         m_pDIMouse8->Unacquire();
         m_pDIMouse8->Release();
@@ -3063,6 +3211,7 @@ void IGraph::MouseClose()
     m_MouseMode = MOUSEMODE_NONE;
     memset(&m_MouseData, 0, sizeof(m_MouseData));
     m_MouseInitIsOK = false;
+#endif
 }
 
 // Reads the mouse. With the cursor, the window's position is computed but not used.
@@ -3070,6 +3219,12 @@ void IGraph::MouseClose()
 // FUNCTION: LS3DF11 0x1006eeb0
 LS3D_RESULT IGraph::UpdateMouseData()
 {
+#ifdef __APPLE__
+    if (!m_MouseInitIsOK)
+        return I3DERR_NOTINITIALIZED;
+    mafia::mouse(m_MouseData, m_MousePos, m_MouseMode == MOUSEMODE_EXCLUSIVE);
+    return I3D_OK;
+#else
     if (!m_pDIMouse8)
         return I3DERR_NOTINITIALIZED;
     if (FAILED(m_pDIMouse8->GetDeviceState(sizeof(m_MouseData), &m_MouseData))) {
@@ -3107,6 +3262,7 @@ LS3D_RESULT IGraph::UpdateMouseData()
         m_MouseData.rgbButtons[1] = b;
     }
     return I3D_OK;
+#endif
 }
 
 // FUNCTION: LS3DF 0x10071f90
@@ -3137,6 +3293,10 @@ void IGraph::SetMousePos(int x, int y)
 {
     m_MousePos.x = x;
     m_MousePos.y = y;
+#ifdef __APPLE__
+    if (m_MouseMode == MOUSEMODE_CURSOR)
+        mafia::warp(x, y);
+#else
     if (!(m_InitDesc.flags & IGRAPH_FULLSCREEN)) {
         RECT rc;
         if (m_InitDesc.flags & IGRAPH_CHILD_WINDOW)
@@ -3155,6 +3315,7 @@ void IGraph::SetMousePos(int x, int y)
     }
     if (m_MouseMode == MOUSEMODE_CURSOR)
         SetCursorPos(m_MousePos.x, m_MousePos.y);
+#endif
 }
 
 // FUNCTION: LS3DF 0x100720a0
@@ -3190,6 +3351,9 @@ uint IGraph::GetMouseButtons()
 // FUNCTION: LS3DF11 0x1006f180
 void IGraph::NullTimer()
 {
+#ifdef __APPLE__
+    mafia::resetFrameClock();
+#endif
     m_InternalTimer = timeGetTime();
 }
 
@@ -3198,6 +3362,13 @@ void IGraph::NullTimer()
 // FUNCTION: LS3DF11 0x1006f190
 uint IGraph::GetTimer(uint min_time, uint max_time)
 {
+#ifdef __APPLE__
+    if (min_time == 16 && !mafia::options.step) {
+        uint time = mafia::nextFrameTime(max_time);
+        m_InternalTimer = timeGetTime();
+        return time;
+    }
+#endif
     uint last = m_InternalTimer;
     NullTimer();
     uint time = m_InternalTimer - last;
@@ -3365,7 +3536,7 @@ void IGraph::ClearMapDirs()
 // FUNCTION: LS3DF11 0x1006f760
 ITexture **IGraph::GetCachedTextures()
 {
-    return &m_CachedTextureList[0];
+    return m_CachedTextureList.begin();
 }
 
 // FUNCTION: LS3DF 0x100726e0
@@ -3379,7 +3550,7 @@ uint IGraph::GetCachedTextureCnt()
 // FUNCTION: LS3DF11 0x1006f780
 ITexture **IGraph::GetUncachedTextures()
 {
-    return &m_UncachedTextureList[0];
+    return m_UncachedTextureList.begin();
 }
 
 // FUNCTION: LS3DF 0x10072700

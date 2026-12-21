@@ -237,6 +237,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
     if (!I3DIsInit)
         return I3DERR_NOTINITIALIZED;
     // The FPU's state: its exception summary is reported, and it computes in single precision, rounding to nearest
+#ifndef __APPLE__
     uint fpu;
     __asm fnstsw word ptr fpu
     if (fpu & 0x80)
@@ -244,6 +245,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
     __asm fnstcw word ptr fpu
     fpu &= 0xf0ff;
     __asm fldcw word ptr fpu
+#endif
     if (rendering && !renderCB) {
         dbgPrintf("!! Rendering is NOT reentrant   Render()");
         return I3DERR_GENERIC;
@@ -352,7 +354,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
                 }
                 area = area->next_in_scene;
             }
-            I3D_area **pa = &CurrentActiveAreaList[0];
+            I3D_area **pa = CurrentActiveAreaList.begin();
             for (int k = CurrentActiveAreaList.size(); k--; pa++) {
                 for (int j = (*pa)->sounds.size(); j--; ) {
                     I3D_sound *snd = (*pa)->sounds[j];
@@ -463,14 +465,14 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
                         i--;
                         continue;
                     }
-                    sct->sound_blend = max(sct->sound_blend - step, 0.0);
+                    sct->sound_blend = max(sct->sound_blend - step, 0.0f);
                 } else {
                     if (IsMrgZeroLess(1.0 - sct->sound_blend)) {
                         sectors.erase(i);
                         i--;
                         continue;
                     }
-                    sct->sound_blend = min(sct->sound_blend + step, 1.0);
+                    sct->sound_blend = min(sct->sound_blend + step, 1.0f);
                 }
                 if (sct == pLastCameraSector && pPrevLastCameraSector)
                     scene->m_UpdateSoundProperties(sct, pPrevLastCameraSector, sct->sound_blend);
@@ -480,7 +482,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
             scene->m_UpdateSoundProperties(pCurrentCamera->sector, NULL, 1.0f);
 
         if (m_HardwareCaps & HWCAPS_HWTL) {
-            I3D_mirror **pm = &scene->mirrors[0];
+            I3D_mirror **pm = scene->mirrors.begin();
             for (int i = scene->mirrors.size(); i--; pm++)
                 (*pm)->Tick(0);
         }
@@ -493,7 +495,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
     AddFGHlpStruct.scene = scene;
     AddFGHlpStruct.sector = NULL;
     if (renderState[RS_USESHADOWS]) {
-        I3D_shadow **ps = &scene->shadows[0];
+        I3D_shadow **ps = scene->shadows.begin();
         for (int i = scene->shadows.size(); i--; ps++)
             (*ps)->Prepare();
     }
@@ -541,7 +543,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
             scene->SetViewProjMatrix(*pViewProjMatrix);
             m_pD3DDevice8->SetTransform(D3DTS_VIEW, &pCurrentCamera->m_view);
             m_pD3DDevice8->SetTransform(D3DTS_PROJECTION, &pCurrentCamera->m_proj);
-            I3D_mirror **pm = &scene->mirrors[0];
+            I3D_mirror **pm = scene->mirrors.begin();
             for (int i = n; i--; pm++) {
                 (*pm)->TestVisibility();
                 if ((*pm)->mirror_flags & MIRF_VISIBLE) {
@@ -568,7 +570,7 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
                 m_pD3DDevice8->Clear(0, NULL, m_HardwareCaps & HWCAPS_STENCIL ? D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL :
                     D3DCLEAR_ZBUFFER, 0, 1.0f, 0);
                 m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, 0);
-                I3D_mirror **pm2 = &scene->mirrors[0];
+                I3D_mirror **pm2 = scene->mirrors.begin();
                 for (int j = scene->mirrors.size(); j--; pm2++) {
                     if ((*pm2)->mirror_flags & MIRF_VISIBLE) {
                         // A reflecting mirror's faces almost transparent (alpha 1, with the alpha reference 0): the

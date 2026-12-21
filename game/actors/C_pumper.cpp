@@ -691,7 +691,7 @@ void C_pumper::ground()
 {
     gifCollision.DynSetNextCollOwnerMult(colls, 2, NULL);
     S_vector hit, normal;
-    int coll = gifCollision.TestLineV(pos + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -2.5f, 0.0f), &hit,
+    ptr_int coll = gifCollision.TestLineV(pos + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -2.5f, 0.0f), &hit,
         &normal, COLF_ALL & ~(DYNCOLLF_TRACK | DYNCOLLF_LOWER), 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (coll)
@@ -1022,7 +1022,7 @@ int C_pumper::CanPump(C_car *car)
 // cigarette's sounds, the cigarettes' models and smoke, the smoker's breath. Open: the original shares one return
 // (pop esi, xor eax, eax) and saves esi after the first test.
 // FUNCTION: GAME 0x4809c0
-uint __stdcall pumper_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message, uint param1, uint param2)
+uint __stdcall pumper_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message, ptr_uint param1, uint param2)
 {
     if (!frm)
         return 0;

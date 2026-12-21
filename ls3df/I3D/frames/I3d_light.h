@@ -69,6 +69,14 @@ public:
     virtual void __stdcall SetMode(uint mode);
     virtual void __stdcall SetRange(float near1, float far1);
     virtual void __stdcall SetCone(float inner, float outer);
+#ifdef __APPLE__
+    float SpotFactor(float cosine) const
+    {
+        if (cosine <= outer_cos || cosine < 0.0f)
+            return 0.0f;
+        return cosine >= inner_cos ? 1.0f : (cosine - outer_cos) * cone_scale;
+    }
+#endif
 
     C_list<I3D_sector *> sectors;       // 0x140, the sectors it lights (Insanity3D's light_sectors)
 private:

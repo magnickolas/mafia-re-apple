@@ -131,7 +131,7 @@ I3D_sector::~I3D_sector()
         occluder->sector = NULL;
         occluder = NULL;
     }
-    I3D_light **lp = &lights[0];
+    I3D_light **lp = lights.begin();
     int i;
     for (i = lights.size(); i--; lp++)
         (*lp)->sectors.fast_pop(this);
@@ -395,7 +395,7 @@ bool I3D_sector::CheckPoint(const S_vector &pos)
 // with operator*= VC6 sums the squares in another order).
 // FUNCTION: LS3DF 0x1004fdb0
 // FUNCTION: LS3DF11 0x1004dc10
-LS3D_RESULT I3D_sector::SetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index, uint data)
+LS3D_RESULT I3D_sector::SetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index, ptr_uint data)
 {
     if (index >= SSD_LAST)
         return I3DERR_INVALIDPARAMS;
@@ -471,13 +471,13 @@ LS3D_RESULT I3D_sector::SetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index, uint dat
 // A pan's address
 // FUNCTION: LS3DF 0x10050140
 // FUNCTION: LS3DF11 0x1004dfa0
-uint I3D_sector::GetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index) const
+ptr_uint I3D_sector::GetSoundData(I3D_SECTOR_SOUND_DATA_INDEX index) const
 {
     switch (index) {
     case SSD_REFLECTIONS_PAN:
-        return (uint)&sound_props.reflections_pan;
+        return (ptr_uint)&sound_props.reflections_pan;
     case SSD_REVERB_PAN:
-        return (uint)&sound_props.reverb_pan;
+        return (ptr_uint)&sound_props.reverb_pan;
     }
     return ((const uint *)&sound_props)[index];
 }

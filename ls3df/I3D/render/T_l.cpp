@@ -163,6 +163,32 @@ static inline int GetTempLightIndex()
 static inline uint LightVertex()
 {
     float t;
+#ifdef __APPLE__
+    const auto &vertex = *(const POS_NORM *)pCurrentVert;
+    S_vector color = GlobalAmbientEmissive;
+    for (uint i = 0; i < GlobalLightCount; ++i) {
+        auto &light = TempLights[i];
+        float intensity;
+        if (light.light->ltype == I3DLIGHT_DIRECTIONAL) {
+            intensity = vertex.normal.Dot(light.dir);
+        } else {
+            S_vector delta = light.pos - vertex.pos;
+            float sq = delta.Magnitude2();
+            if (sq > light.range_f_2 || sq <= 0)
+                continue;
+            float distance = sqrtf(sq);
+            intensity = vertex.normal.Dot(delta) / distance;
+            if (distance > light.range_n)
+                intensity *= (light.range_f - distance) * light.range_delta;
+            if (light.light->ltype == I3DLIGHT_SPOT)
+                intensity *= light.light->SpotFactor(light.dir.Dot(delta) / distance);
+        }
+        if (intensity >= MRG_ZERO)
+            color += light.color * intensity;
+    }
+    auto channel = [](float f) { return std::clamp(FloatToInt(f * 128.0f), 0, 255); };
+    return AlphaDWord | channel(color.x) << 16 | channel(color.y) << 8 | channel(color.z);
+#else
     __asm {
         mov ecx, GlobalLightCount
         lea esi, TempLights
@@ -391,6 +417,7 @@ red_ok:
         shl ecx, 0x10
         or eax, ecx
     }
+#endif
 }
 #pragma warning(pop)
 
@@ -437,7 +464,7 @@ bool LightingProcess(void *dst, uint dst_stride, I3D_mesh_level *level, const vo
     uint key = 0;
     int i = pCurrentSector->lights.size();
     GlobalLightCount = 0;
-    I3D_light **lp = &pCurrentSector->lights[0];
+    I3D_light **lp = pCurrentSector->lights.begin();
     for (; i--; lp++) {
         pTempLight = *lp;
         if (!(pTempLight->mode & mode) || !pTempLight->IsOn())
@@ -693,7 +720,7 @@ void VertexLightingProcess(S_vector &out, S_vector pos, S_vector normal, I3D_mat
     uint num_back = 0;
     uint num_rays = 0;
     S_vector color, dir, from;
-    I3D_light **lp = &pCurrentSector->lights[0];
+    I3D_light **lp = pCurrentSector->lights.begin();
     for (int n = pCurrentSector->lights.size(); n--; lp++) {
         if (!((*lp)->mode & I3DLIGHTMODE_LIGHTMAP) || !(*lp)->IsOn())
             continue;
@@ -836,6 +863,20 @@ void EnvProcess(void *dst, uint dst_stride, void *src, uint src_stride, uint cou
     case ENVMODE_REFLECT_Z: {
         S_vector norm;
         float t;
+#ifdef __APPLE__
+        for (uint i = 0; i < count; ++i) {
+            auto &v = *(const POS_NORM *)((const uchar *)src + i * src_stride);
+            auto uv = (float *)((uchar *)dst + i * dst_stride);
+            S_vector view = cam_pos - v.pos * m;
+            norm = v.normal.RotateByMatrix(m);
+            S_vector reflected = norm * (2 * norm.Dot(view)) - view;
+            reflected.Normalize();
+            const float denominator = 1.0f + reflected.z;
+            const float factor = denominator < MRG_ZERO ? 0 : 1.0f / (scale * sqrtf(denominator));
+            uv[0] = 0.5f + reflected.x * factor + u_ofs;
+            uv[1] = 0.5f - reflected.y * factor + v_ofs;
+        }
+#else
         __asm {
             mov ecx, count
             mov esi, src
@@ -981,11 +1022,26 @@ sphere_z_center:
             align 16
 sphere_z_end:
         }
+#endif
         break;
     }
     case ENVMODE_REFLECT_Y: {
         S_vector norm;
         float t;
+#ifdef __APPLE__
+        for (uint i = 0; i < count; ++i) {
+            auto &v = *(const POS_NORM *)((const uchar *)src + i * src_stride);
+            auto uv = (float *)((uchar *)dst + i * dst_stride);
+            S_vector view = cam_pos - v.pos * m;
+            norm = v.normal.RotateByMatrix(m);
+            S_vector reflected = norm * (2 * norm.Dot(view)) - view;
+            reflected.Normalize();
+            const float denominator = 1.0f + reflected.y;
+            const float factor = denominator < MRG_ZERO ? 0 : 1.0f / (scale * sqrtf(denominator));
+            uv[0] = 0.5f + reflected.x * factor + u_ofs;
+            uv[1] = 0.5f + reflected.z * factor + v_ofs;
+        }
+#else
         __asm {
             mov ecx, count
             mov esi, src
@@ -1128,6 +1184,7 @@ sphere_y_center:
             jne sphere_z
 sphere_y_end:
         }
+#endif
         break;
     }
     case ENVMODE_PROJECT_Y: {
@@ -1204,6 +1261,12 @@ sphere_y_end:
 // FUNCTION: LS3DF11 0x10065640
 void TransformProcess(POS_NORM *dst, I3D_vertex *src, int count, const S_matrix &m, const S_matrix &mn)
 {
+#ifdef __APPLE__
+    for (int i = 0; i < count; ++i) {
+        dst[i].pos = src[i].pos * m;
+        dst[i].normal = src[i].normal.RotateByMatrix(mn);
+    }
+#else
     __asm {
         mov ecx, count
         mov esi, src
@@ -1274,6 +1337,7 @@ transform_loop:
         dec ecx
         jne transform_loop
     }
+#endif
 }
 
 // The same blended: weights[i] of the first matrices' result, the rest of the second's (the name is a guess)
@@ -1282,6 +1346,13 @@ transform_loop:
 void TransformProcessW(POS_NORM *dst, I3D_vertex *src, int count, const S_matrix &m1, const S_matrix &mn1,
     float *weights, const S_matrix &m2, const S_matrix &mn2)
 {
+#ifdef __APPLE__
+    for (int i = 0; i < count; ++i) {
+        float w = weights[i];
+        dst[i].pos = (src[i].pos * m1) * w + (src[i].pos * m2) * (1 - w);
+        dst[i].normal = src[i].normal.RotateByMatrix(mn1) * w + src[i].normal.RotateByMatrix(mn2) * (1 - w);
+    }
+#else
     __asm {
         mov ecx, count
         mov esi, src
@@ -1433,6 +1504,7 @@ blend_loop:
         jne blend_loop
         pop ebx
     }
+#endif
 }
 
 // The vertices' fog (the byte at dst) from their depth at src (z, or z / w for z below 1) and the fog light's ranges,
@@ -1450,6 +1522,16 @@ void FogProcess(uchar *dst, float *src, uint stride, uint count, I3D_light *ligh
         float range_n = range_f * light->range_n;
         float scale = 255.0f / (range_f - range_n);
         float t;
+#ifdef __APPLE__
+        for (uint i = 0; i < count; ++i) {
+            float z = src[0];
+            if (z >= 0 && z < 1)
+                z /= src[1];
+            *dst = z >= range_f ? 0 : z < range_n ? 255 : FloatToInt((range_f - z) * scale);
+            dst += stride;
+            src = (float *)((uchar *)src + stride);
+        }
+#else
         __asm {
             mov ecx, count
             mov esi, src
@@ -1501,6 +1583,7 @@ fog_next:
             jne fog_loop
             fstp t
         }
+#endif
         break;
     }
     case FOGPROC_ALPHA: {
@@ -1508,6 +1591,16 @@ fog_next:
         float range_n = range_f * light->range_n;
         float scale = 255.0f / (range_f - range_n);
         float t;
+#ifdef __APPLE__
+        for (uint i = 0; i < count; ++i) {
+            float z = src[0];
+            if (z >= 0 && z < 1)
+                z /= src[1];
+            *dst = z >= range_f ? 255 : z < range_n ? 0 : FloatToInt((z - range_n) * scale);
+            dst += stride;
+            src = (float *)((uchar *)src + stride);
+        }
+#else
         __asm {
             mov ecx, count
             mov esi, src
@@ -1560,6 +1653,7 @@ fog_inv_next:
             jne fog_inv_loop
             fstp t
         }
+#endif
         break;
     }
     }

@@ -509,7 +509,7 @@ bool C_human::PlaceAtTime(int time)
                     if (!strcmp(act_mission->GetActors()[i]->GetFrame()->GetName(), name))
                     {
                         act = act_mission->GetActors()[i];
-                        cutscene.SetAnimValue(id, (int)act);
+                        cutscene.SetAnimValue(id, (ptr_int)act);
                         break;
                     }
                 }
@@ -798,7 +798,7 @@ extern bool do_snd_car_door;
 // Open: the step reads the game's time twice (ours reuses the first load), and the camera's distance squares z, y,
 // x (ours x, y, z)
 // FUNCTION: GAME 0x56d130
-uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message, uint param1, uint param2)
+uint __stdcall human_notify_callback(I3D_frame *frm, LS3D_CALLBACK_MESSAGE message, ptr_uint param1, uint param2)
 {
     if (!frm)
         return 0;
@@ -2605,7 +2605,7 @@ void C_human::Update(uint time)
             {
             S_vector d = pos - track_test_pos;
             S_vector to;
-            int hit;
+            ptr_int hit;
             if (car)
                 hit = TestMoveCollInOwner(track_test_pos, d, to);
             else
@@ -5302,7 +5302,7 @@ void C_human::MovementIntern(uint time)
 // new place into result, where the legs' sphere stops for a hit, else from + dir. A dead human lies: his spheres along
 // his direction.
 // FUNCTION: GAME 0x57cb60
-int C_human::TestMoveColl(const S_vector &from, const S_vector &dir, S_vector &result)
+ptr_int C_human::TestMoveColl(const S_vector &from, const S_vector &dir, S_vector &result)
 {
     tgcPanak2 p;
     memset(&p, 0, sizeof(p));
@@ -5325,7 +5325,7 @@ int C_human::TestMoveColl(const S_vector &from, const S_vector &dir, S_vector &r
     if (this != act_mission->GetGame()->GetPlayer())
         p.flags2 |= COLF2_PLAYER_ONLY;
     DynSetNextCollOwnerMult();
-    int hit = gifCollision.TestPanak2(&p);
+    ptr_int hit = gifCollision.TestPanak2(&p);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (!hit)
         result = from + dir;
@@ -5357,10 +5357,10 @@ inline void C_human::DynSetNextCollOwnerMult()
 // The same in the vehicle the human is in, against its collisions, from his local place: the truck's for a human on
 // it (no seat), the rail vehicle's of his wagon
 // FUNCTION: GAME 0x57d0e0
-int C_human::TestMoveCollInOwner(const S_vector &from, const S_vector &dir, S_vector &result)
+ptr_int C_human::TestMoveCollInOwner(const S_vector &from, const S_vector &dir, S_vector &result)
 {
     tgcPanak2 p;
-    int hit = 0;
+    ptr_int hit = 0;
     p.legs = frame->GetPos() + S_vector(0.0f, .4f, 0.0f);
     p.body = p.legs + S_vector(0.0f, .75f, 0.0f);
     p.head = p.legs + S_vector(0.0f, 1.0f, 0.0f);
@@ -6144,7 +6144,7 @@ void C_human::Do_Crouched(bool crouch)
         pos.y += 1.0f;
         gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
         S_vector dir(0.0f, .55f, 0.0f);
-        int hit = gifCollision.TestSphereB(pos, dir, .3f, NULL, NULL, DYNCOLLF_UPPER, 0);
+        ptr_int hit = gifCollision.TestSphereB(pos, dir, .3f, NULL, NULL, DYNCOLLF_UPPER, 0);
         gifCollision.DynSetNextCollOwner(NULL, NULL);
         if (hit)
             crouch = true;
@@ -6585,8 +6585,8 @@ void C_human::ZasrateVybliknutiZAuta_ve3rano()
     pos += side;
     pos.y += _get_delta_y_(pos);
     S_vector from = pos + S_vector(0.0f, .5f, 0.0f) - dir * 1.3f;
-    int coll1 = gifCollision.TestSphereB(from, dir * 1.6f, .25f, NULL, NULL, DYNCOLLF_UPPER, 0);
-    int coll2 = gifCollision.TestSphereB(pos + S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, .5f, 0.0f), .3f, NULL, NULL,
+    ptr_int coll1 = gifCollision.TestSphereB(from, dir * 1.6f, .25f, NULL, NULL, DYNCOLLF_UPPER, 0);
+    ptr_int coll2 = gifCollision.TestSphereB(pos + S_vector(0.0f, .5f, 0.0f), S_vector(0.0f, .5f, 0.0f), .3f, NULL, NULL,
         DYNCOLLF_UPPER, 0);
     if (coll1 || coll2) {
         // Beside the other point, on the other side
@@ -7815,7 +7815,7 @@ bool C_human::Do_Climb()
     d = dir * .5f;
     d.Normalize();
     gifCollision.DynSetNextCollOwnerMult(colls, num_colls, NULL);
-    int hit = gifCollision.TestLineH(from, d, &hit_pos, &normal, DYNCOLLF_UPPER, 0);
+    ptr_int hit = gifCollision.TestLineH(from, d, &hit_pos, &normal, DYNCOLLF_UPPER, 0);
     gifCollision.DynSetNextCollOwner(NULL, NULL);
     if (hit)
         return false;

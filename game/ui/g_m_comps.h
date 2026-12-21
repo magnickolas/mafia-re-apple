@@ -47,6 +47,13 @@
 // BaseAfterMove and the children's insertion are in g_menu.cpp, as PS2's, and FindComponentAt after them. PS2's has the
 // members in the same order, 4 bytes lower (its vtable is at the end).
 // VTABLE: GAME 0x625ff8
+// Factory registration happens before any component instance exists.
+#ifdef __APPLE__
+#define GM_COMPONENT_TYPE(code) static constexpr uint ComponentType = code; virtual uint GetType() { return code; }
+#else
+#define GM_COMPONENT_TYPE(code) virtual uint GetType() { return code; }
+#endif
+
 class GM_Component
 {
 public:
@@ -57,7 +64,7 @@ public:
     GM_Component(GM_Component *component);
     virtual ~GM_Component() {}
     virtual uint GetFlags() { return 0; }
-    virtual uint GetType() { return 'comp'; }
+    GM_COMPONENT_TYPE('comp')
     // Where the children are placed from
     virtual void GetClientOrigin(float &x, float &y)
     {
@@ -199,7 +206,7 @@ public:
     GM_Nahrada(GM_DesignStruct *design, GM_Component *parent) : GM_Component(design, parent) {}
     GM_Nahrada(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'xxxx'; }
+    GM_COMPONENT_TYPE('xxxx')
     virtual void GetClientOrigin(float &x, float &y)
     {
         x = this->x;
@@ -225,7 +232,7 @@ public:
     GM_UpUp(GM_DesignStruct *design, GM_Component *parent) : GM_Component(design, parent) {}
     GM_UpUp(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'upup'; }
+    GM_COMPONENT_TYPE('upup')
     virtual void Draw(uint draw_flags)
     {
         SetViewport(0, 0, igraph->Scrn_sx(), igraph->Scrn_sy());
@@ -241,7 +248,7 @@ public:
     GM_Window(GM_DesignStruct *design, GM_Component *parent) : GM_Component(design, parent) {}
     GM_Window(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'wind'; }
+    GM_COMPONENT_TYPE('wind')
     virtual void GetClientOrigin(float &x, float &y)
     {
         x = this->x;
@@ -303,7 +310,7 @@ public:
     GM_WindowClean(GM_DesignStruct *design, GM_Component *parent) : GM_Component(design, parent) {}
     GM_WindowClean(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'winc'; }
+    GM_COMPONENT_TYPE('winc')
     virtual bool CanBeParent() { return true; }
     // PS2's is its own empty function, the PC's folded with the base's
     virtual void Draw(uint draw_flags) {}
@@ -338,7 +345,7 @@ public:
         bar_width = GM_Menu::menuScreenScale.x * SCROLL_BAR_WIDTH;
     }
 
-    virtual uint GetType() { return 'wins'; }
+    GM_COMPONENT_TYPE('wins')
     // The original kept GM_WindowClean's copy
     virtual bool CanBeParent() { return true; }
     virtual void GetClientOrigin(float &x, float &y)
@@ -501,7 +508,7 @@ public:
     GM_StaticText(GM_DesignStruct *design, GM_Component *parent) : GM_Component(design, parent) {}
     GM_StaticText(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'stxt'; }
+    GM_COMPONENT_TYPE('stxt')
     virtual void Draw(uint draw_flags)
     {
         uint color;
@@ -529,7 +536,7 @@ public:
     GM_StaticTextMem(GM_DesignStruct *design, GM_Component *parent) : GM_Component(design, parent) {}
     GM_StaticTextMem(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'mtxt'; }
+    GM_COMPONENT_TYPE('mtxt')
     // The copy's buffer becomes the text
     virtual void SetText(uchar *text)
     {
@@ -573,7 +580,7 @@ public:
         buffer[0] = 0;
     }
 
-    virtual uint GetType() { return 'ntxt'; }
+    GM_COMPONENT_TYPE('ntxt')
     virtual void SetDword(uint value)
     {
         if (text)
@@ -617,7 +624,7 @@ public:
         buffer[0] = 0;
     }
 
-    virtual uint GetType() { return 'htxt'; }
+    GM_COMPONENT_TYPE('htxt')
     virtual void SetDword(uint value)
     {
         if (!text)
@@ -655,7 +662,7 @@ public:
     GM_Line(GM_DesignStruct *design, GM_Component *parent) : GM_Component(design, parent) {}
     GM_Line(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'line'; }
+    GM_COMPONENT_TYPE('line')
     virtual void Draw(uint draw_flags)
     {
         if (flags & COMPF_ALTERNATE_COLOR)
@@ -674,7 +681,7 @@ public:
     GM_Rectangle(GM_DesignStruct *design, GM_Component *parent) : GM_Component(design, parent) {}
     GM_Rectangle(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'rect'; }
+    GM_COMPONENT_TYPE('rect')
     virtual void Draw(uint draw_flags)
     {
         if (flags & COMPF_ALTERNATE_STYLE)
@@ -703,7 +710,7 @@ public:
     GM_Orezavac(GM_DesignStruct *design, GM_Component *parent) : GM_Component(design, parent) {}
     GM_Orezavac(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'orez'; }
+    GM_COMPONENT_TYPE('orez')
     virtual void Draw(uint draw_flags)
     {
         SetViewport((int)x, (int)y, (int)sx, (int)sy);
@@ -730,7 +737,7 @@ public:
             texture->Release();
     }
 
-    virtual uint GetType() { return 'rctt'; }
+    GM_COMPONENT_TYPE('rctt')
     virtual void Draw(uint draw_flags)
     {
         if (texture)
@@ -766,7 +773,7 @@ public:
         value = 0.0f;
     }
 
-    virtual uint GetType() { return 'pbar'; }
+    GM_COMPONENT_TYPE('pbar')
     virtual void Draw(uint draw_flags)
     {
         RectangleProgress(x, y, sx, sy, 0x5f7f7f7f, 1.0f, GM_Menu::textureProgress);
@@ -790,7 +797,7 @@ public:
     }
     GM_MenuItem(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'item'; }
+    GM_COMPONENT_TYPE('item')
     // Underlined while active, black (or red) while enabled, grey otherwise
     virtual void Draw(uint draw_flags)
     {
@@ -842,7 +849,7 @@ public:
     }
     GM_MenuItemMem(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'itmm'; }
+    GM_COMPONENT_TYPE('itmm')
     // The menu item's
     virtual void Draw(uint draw_flags)
     {
@@ -918,7 +925,7 @@ public:
         _snprintf(buffer, MENUITEMNUM_SIZE, (char *)text, value);
     }
 
-    virtual uint GetType() { return 'iten'; }
+    GM_COMPONENT_TYPE('iten')
     // The range, and the value moved into it
     virtual void SetRangeDword(uint min, uint max)
     {
@@ -1059,7 +1066,7 @@ public:
         locked_text = (uchar *)textDatabase.GetText(TEXT_ROUND_LOCKED);
     }
 
-    virtual uint GetType() { return 'rari'; }
+    GM_COMPONENT_TYPE('rari')
     // Completed or not
     virtual void SetBool(bool value)
     {
@@ -1134,7 +1141,7 @@ public:
     }
     GM_Button(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'butt'; }
+    GM_COMPONENT_TYPE('butt')
     virtual void Draw(uint draw_flags)
     {
         uint text_flags = 0;
@@ -1218,7 +1225,7 @@ public:
     }
     GM_ButtonClean(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'butc'; }
+    GM_COMPONENT_TYPE('butc')
     virtual bool CanBeParent() { return true; }
     // PS2's is its own empty function, the PC's folded with the base's
     virtual void Draw(uint draw_flags) {}
@@ -1252,7 +1259,7 @@ public:
         value = ((GM_Slider *)component)->value;
     }
 
-    virtual uint GetType() { return 'slid'; }
+    GM_COMPONENT_TYPE('slid')
     virtual void SetFloat(float value)
     {
         this->value = value;
@@ -1375,7 +1382,7 @@ public:
         value = ((GM_SliderInteger *)component)->max_value;
     }
 
-    virtual uint GetType() { return 'sldi'; }
+    GM_COMPONENT_TYPE('sldi')
     virtual void SetDword(uint value)
     {
         this->value = value;
@@ -1521,7 +1528,7 @@ public:
     }
     GM_NetPlayer(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'netp'; }
+    GM_COMPONENT_TYPE('netp')
     virtual void SetPointer(void *value) { player = value; }
     virtual void *GetPointer() { return player; }
     virtual void Draw(uint draw_flags)
@@ -1610,7 +1617,7 @@ public:
         max_length = TEXTEDIT_SIZE - 1;
     }
 
-    virtual uint GetType() { return 'edit'; }
+    GM_COMPONENT_TYPE('edit')
     // The cursor where the text ends, while the component is active and the cursor's blink shows it
     virtual void Draw(uint draw_flags)
     {
@@ -1683,7 +1690,7 @@ public:
         checked = ((GM_CheckBox *)component)->checked;
     }
 
-    virtual uint GetType() { return 'chck'; }
+    GM_COMPONENT_TYPE('chck')
     virtual void Draw(uint draw_flags)
     {
         if (flags & COMPF_ENABLED)
@@ -1753,7 +1760,7 @@ public:
     }
     GM_ButtonSelect(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'bsel'; }
+    GM_COMPONENT_TYPE('bsel')
     // The range's first and last ids
     virtual void SetRangeDword(uint min, uint max)
     {
@@ -1815,7 +1822,7 @@ public:
     }
     GM_ButtonSelectBool(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'bslb'; }
+    GM_COMPONENT_TYPE('bslb')
     // The two ids
     virtual void SetRangeDword(uint min, uint max)
     {
@@ -1905,7 +1912,7 @@ public:
         _snprintf(buffer, MENUITEMNUM_SIZE, "%d", value);
     }
 
-    virtual uint GetType() { return 'edin'; }
+    GM_COMPONENT_TYPE('edin')
     virtual void SetRangeDword(uint min, uint max)
     {
         min_value = min;

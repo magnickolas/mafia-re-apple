@@ -338,7 +338,7 @@ void I3D_projector::m_AddFGroups()
 // FUNCTION: LS3DF11 0x100449c0
 void ProcessProjectors()
 {
-    I3D_projector **pp = &ProjectorsToRender[0];
+    I3D_projector **pp = ProjectorsToRender.begin();
     int i = ProjectorsToRender.size();
     if (i) {
         do {
@@ -705,7 +705,7 @@ void I3D_projector::ProcessProjector()
     I3D_visual **rp = ShadowReceivers;
     const I3D_bvolume &bvol = GetWBoundVolume();
     uint bits = sector->group_bits;
-    RENDER_FG_HELP_STRUCT *fg = &AddFGHlpStruct.fgroups[0];
+    RENDER_FG_HELP_STRUCT *fg = AddFGHlpStruct.fgroups.begin();
     int i;
     for (i = AddFGHlpStruct.fgroups.size(); i--; fg++) {
         if (last == fg->vis)

@@ -27,7 +27,7 @@ void g_collision::LocalityInNonface(g_volume_triface *vol, const S_vector &pos, 
         float r = half.Magnitude() + radius;
         if ((pos - center).Magnitude2() > r * r)
             break;
-        for (g_collision_header **it = colls.begin(); it < colls.end(); it++)
+        for (g_collision_header **it = VectorData(colls); it < VectorEnd(colls); it++)
         {
             if (*it == (g_collision_header *)vol)
                 return;
@@ -44,7 +44,7 @@ void g_collision::LocalityInNonface(g_volume_triface *vol, const S_vector &pos, 
         float r = half.Magnitude() + radius;
         if ((pos - center).Magnitude2() > r * r)
             break;
-        for (g_collision_header **it = colls.begin(); it < colls.end(); it++)
+        for (g_collision_header **it = VectorData(colls); it < VectorEnd(colls); it++)
         {
             if (*it == (g_collision_header *)vol)
                 return;
@@ -60,7 +60,7 @@ void g_collision::LocalityInNonface(g_volume_triface *vol, const S_vector &pos, 
         float r = half.Magnitude() + radius;
         if ((pos - center).Magnitude2() > r * r)
             break;
-        for (g_collision_header **it = colls.begin(); it < colls.end(); it++)
+        for (g_collision_header **it = VectorData(colls); it < VectorEnd(colls); it++)
         {
             if (*it == (g_collision_header *)vol)
                 return;

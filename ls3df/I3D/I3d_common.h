@@ -247,7 +247,7 @@ enum I3DENUMRET {
 #define ENUMF_CASESENS 0x20000
 
 typedef void __stdcall I3D_ENUMVISUALPROC(I3D_VISUAL_TYPE type, const char *name);
-typedef I3DENUMRET __stdcall I3D_ENUMPROC(I3D_frame *frame, uint context);
+typedef I3DENUMRET __stdcall I3D_ENUMPROC(I3D_frame *frame, ptr_uint context);
 
 // A bounding sphere (PS2 I3D_bsphere)
 struct I3D_bsphere {
@@ -304,7 +304,11 @@ inline float I3DIntAsFloat(int i)
     FRMFLAGS_INTERPOLATOR | FRMFLAGS_FFTREE | FRMFLAGS_UPDATE | FRMFLAGS_WEATHER)
 
 // What a frame's callback is told (PS2 type, H&D's CBM_ names at other values); SetCallback's flags are the messages.
-enum LS3D_CALLBACK_MESSAGE {
+enum LS3D_CALLBACK_MESSAGE
+#ifdef __APPLE__
+    : int  // The game also sends CBM_MISSION_PROGRESS (10000).
+#endif
+{
     LS3D_CALLBACK_MESSAGE_0,
     CBM_PROGRESS = 8,                   // a loader's progress (I3D_LOAD_CB_PROC; Insanity3D's name, its value is 0)
     CBM_ERROR = 0x10,                   // Insanity3D's next two, its 1 and 2: the game's scene loader ignores both, and
@@ -324,12 +328,12 @@ enum LS3D_CALLBACK_MESSAGE {
                                         // name is a guess)
 
 // A frame's callback (PS2's parameters; the calling convention isn't confirmed)
-typedef uint __stdcall I3D_CALLBACK(I3D_frame *frame, LS3D_CALLBACK_MESSAGE message, uint param1, uint param2);
+typedef uint __stdcall I3D_CALLBACK(I3D_frame *frame, LS3D_CALLBACK_MESSAGE message, ptr_uint param1, uint param2);
 
 // The callback the Open functions' loaders report to (Insanity3D's name, PS2's parameters; Load.cpp): CBM_PROGRESS with
 // the progress from 0 to 1 as a float's bits and 0 at the start, 1 on the way and 2 at the end, then the caller's
 // context. The flags of the Open functions say what to report (Insanity3D's names and values).
-typedef void __stdcall I3D_LOAD_CB_PROC(LS3D_CALLBACK_MESSAGE msg, uint prm1, uint prm2, void *context);
+typedef void __stdcall I3D_LOAD_CB_PROC(LS3D_CALLBACK_MESSAGE msg, ptr_uint prm1, uint prm2, void *context);
 #define I3DLOAD_LOG 0x1                 // kept without a callback
 #define I3DLOAD_PROGRESS 0x2
 #define I3DLOAD_ERRORS 0x4              // C_mission::Open passes it; no loader of LS3DF's tests it

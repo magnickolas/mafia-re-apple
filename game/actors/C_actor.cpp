@@ -1015,7 +1015,7 @@ void C_actor::GameInit()
             if (!p)
             {
                 p = new C_actor *;
-                frm->m_UserData = (uint)p;
+                frm->m_UserData = (ptr_uint)p;
             }
             *p = this;
             SetFrameActor(frame, p);

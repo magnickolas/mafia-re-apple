@@ -77,7 +77,7 @@ public:
         if (count == res_num && !ReAllocate(res_num * 2))
             return false;
         base[count].sort_value = sort_value;
-        base[count].data = (uint)t;
+        base[count].data = (ptr_uint)t;
         count++;
         return true;
     }

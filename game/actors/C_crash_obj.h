@@ -57,7 +57,7 @@ public:
         return material_id;
     }
     // The model's file name (PS2 name), which CreateActor gives the pieces
-    void SetModelFileName(char *name);
+    void SetModelFileName(const char *name);
     // Of the game's temporary actors, the crash object farthest from the camera gets flag 0x8000 at its 0x38c (PS2
     // name): C_game::Tick calls it while there are more than 20
     static void DestroyOuterMostCrashObject();
@@ -88,7 +88,7 @@ public:
 
 // The crash actors of a model, broken off at pos along dir with the power (PS2 name; the parameters' names are ours):
 // numbered says name has a digit before its '.', levels how many parents up from the hit frame the crash starts
-bool CreateCrashActors(I3D_frame *frm, S_vector &pos, S_vector &dir, float power, char *name, bool numbered,
+bool CreateCrashActors(I3D_frame *frm, S_vector &pos, S_vector &dir, float power, const char *name, bool numbered,
     uchar number, int levels, bool all_roots, bool physics);
 // The crash model a shot breaks off the frame (PS2 name; the parameters' names are ours): at pos along dir, with
 // the shot's power

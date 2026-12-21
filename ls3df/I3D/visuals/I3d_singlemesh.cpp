@@ -810,7 +810,7 @@ void I3D_singlemesh::LoadImage()
         }
         def->info = info;
         while (num--) {
-            dtaRead(LoadImageHandle, info, sizeof(SM_INFO) - sizeof(info->weights));
+            dtaRead(LoadImageHandle, info, offsetof(SM_INFO, bbox) + sizeof(info->bbox));
             if (info->m_vertNum) {
                 info->weights = new float[info->m_vertNum];
                 if (!info->weights) {

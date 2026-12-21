@@ -259,7 +259,7 @@ public:
         ForceUpdate();
     }
 
-    virtual uint GetType() { return 'vidc'; }
+    GM_COMPONENT_TYPE('vidc')
     // The binding's name into the text. The device is tested through the accessor: written out, VC6 shares the binding's
     // offset with the next read, where the original computes it again. The text is set in each branch, which keeps
     // the joystick's branch a region of its own for the register it saves.
@@ -462,13 +462,13 @@ public:
         selected = NULL;
     }
 
-    virtual uint GetType() { return 'comb'; }
+    GM_COMPONENT_TYPE('comb')
     // The items, the first one selected
     virtual void SetPointer(void *value)
     {
         items = (std::vector<GM_ComboBoxStruct> *)value;
         if (items && items->size())
-            selected = items->begin();
+            selected = VectorData(*items);
         else
             selected = NULL;
     }
@@ -481,7 +481,7 @@ public:
         for (it = items->begin(); it < items->end(); it++)
             if (it->value == value)
             {
-                selected = it;
+                selected = &*it;
                 break;
             }
         if (it >= items->end())
@@ -547,7 +547,7 @@ public:
     GM_ComboWindow(GM_DesignStruct *design, GM_Component *parent) : GM_Component(design, parent) {}
     GM_ComboWindow(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'cmbw'; }
+    GM_COMPONENT_TYPE('cmbw')
     // The original kept GM_WindowClean's copy
     virtual bool CanBeParent() { return true; }
     virtual void Draw(uint draw_flags)
@@ -592,7 +592,7 @@ public:
         items = NULL;
     }
 
-    virtual uint GetType() { return 'list'; }
+    GM_COMPONENT_TYPE('list')
     // The items, and the range for their rows
     virtual void SetPointer(void *value)
     {
@@ -718,7 +718,7 @@ public:
         row_height = GM_Menu::menuScreenScale.y * LISTCARS_ROW_HEIGHT;
     }
 
-    virtual uint GetType() { return 'lstc'; }
+    GM_COMPONENT_TYPE('lstc')
     // The original kept the progress bar's copy, the same code
     virtual void SetPointer(void *value) { items = (std::vector<uchar *> *)value; }
     // The row, selected at once
@@ -820,7 +820,7 @@ public:
         speed_y = 0.0f;
     }
 
-    virtual uint GetType() { return 'vscr'; }
+    GM_COMPONENT_TYPE('vscr')
     virtual void GetRangeFloat(float &min, float &max)
     {
         min = speed_x;
@@ -855,7 +855,7 @@ public:
     GM_TextInput(GM_DesignStruct *design, GM_Component *parent) : GM_Component(design, parent) {}
     GM_TextInput(GM_Component *component) : GM_Component(component) {}
 
-    virtual uint GetType() { return 'tinp'; }
+    GM_COMPONENT_TYPE('tinp')
     // The original kept this copy for the stand-in's, the same code
     virtual void Draw(uint draw_flags)
     {
@@ -922,7 +922,7 @@ public:
         } while (brk);
     }
 
-    virtual uint GetType() { return 'stxb'; }
+    GM_COMPONENT_TYPE('stxb')
     virtual void SetText(uchar *text)
     {
         Clear();

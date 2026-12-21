@@ -45,7 +45,7 @@ bool g_collision::LineInDynamics(tCLineParam &p)
             tDynamicPolicko *cell = dyn_grid->cells[x + z * dyn_grid->width];
             if (!cell)
                 continue;
-            for (tDynamicCollObject **it = cell->objects.begin(); it < cell->objects.end(); it++)
+            for (tDynamicCollObject **it = VectorData(cell->objects); it < VectorEnd(cell->objects); it++)
             {
                 if ((*it)->flags & p.flags)
                     continue;
@@ -153,7 +153,7 @@ bool g_collision::LineInDynamicsInnerDyn(tCLineParam &p)
             tDynamicPolicko *cell = dyn_grid->cells[x + z * dyn_grid->width];
             if (!cell)
                 continue;
-            for (tDynamicCollObject **it = cell->objects.begin(); it < cell->objects.end(); it++)
+            for (tDynamicCollObject **it = VectorData(cell->objects); it < VectorEnd(cell->objects); it++)
             {
                 if ((*it)->flags & p.flags)
                     continue;
@@ -635,7 +635,7 @@ bool g_collision::LineInTreeLevel(tCollTreeLevel *cell, tCLineParam &p)
 // end (TestLineHStatic and _TestLineH walk only the cells the line crosses). The hit's place into pos, its normal
 // turned against the line and normalized into normal; the volume or moving object hit returned, 0 for none.
 // FUNCTION: GAME 0x5c6b10
-int g_collision::_TestLineV(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
+ptr_int g_collision::_TestLineV(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
     uint flags2)
 {
     if (!level)
@@ -694,12 +694,12 @@ int g_collision::_TestLineV(const S_vector &from, const S_vector &dir, S_vector 
         *normal = -p.normal;
         normal->Normalize();
     }
-    return (int)p.hit;
+    return (ptr_int)p.hit;
 }
 
 // _TestLineV with the moving objects tested through LineInDynamicsInnerDyn (PS2's), instruction for instruction
 // FUNCTION: GAME 0x5c6ff0
-int g_collision::_TestLineVInnerDyn(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal,
+ptr_int g_collision::_TestLineVInnerDyn(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal,
     uint flags, uint flags2)
 {
     if (!level)
@@ -758,7 +758,7 @@ int g_collision::_TestLineVInnerDyn(const S_vector &from, const S_vector &dir, S
         *normal = -p.normal;
         normal->Normalize();
     }
-    return (int)p.hit;
+    return (ptr_int)p.hit;
 }
 
 // A line from from along dir against the level's static collisions (PS2's): a line nearly upright goes to _TestLineV
@@ -769,7 +769,7 @@ int g_collision::_TestLineVInnerDyn(const S_vector &from, const S_vector &dir, S
 // nearest hit so far. The hit's place into pos, its normal turned against the line and normalized into normal; the
 // volume hit returned, 0 for none.
 // FUNCTION: GAME 0x5c74d0
-int g_collision::TestLineHStatic(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal,
+ptr_int g_collision::TestLineHStatic(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal,
     uint flags2)
 {
     if (fabs(dir.x) + fabs(dir.z) < MRG_ZERO)
@@ -1010,7 +1010,7 @@ int g_collision::TestLineHStatic(const S_vector &from, const S_vector &dir, S_ve
         n = -p.normal;
         n.Normalize();
     }
-    return (int)p.hit;
+    return (ptr_int)p.hit;
 }
 
 // A line from from along dir against the moving objects' collisions only, through LineInDynamicsInnerDyn (PS2's):
@@ -1053,7 +1053,7 @@ tDynamicCollObject *g_collision::TestLineHDynamic(const S_vector &from, const S_
 // column or row. The hit's place into pos, its normal turned against the line and normalized into normal; the volume
 // or moving object hit returned, 0 for none.
 // FUNCTION: GAME 0x5c8770
-int g_collision::_TestLineH(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
+ptr_int g_collision::_TestLineH(const S_vector &from, const S_vector &dir, S_vector *pos, S_vector *normal, uint flags,
     uint flags2)
 {
     if (fabs(dir.x) + fabs(dir.z) < MRG_ZERO)
@@ -1308,7 +1308,7 @@ int g_collision::_TestLineH(const S_vector &from, const S_vector &dir, S_vector 
         n = -p.normal;
         n.Normalize();
     }
-    return (int)p.hit;
+    return (ptr_int)p.hit;
 }
 
 // The line against a vehicle's collisions (nothing for a null line), but those with one of the line's flags and the
@@ -1407,7 +1407,7 @@ bool g_collision::LineInVehicle(std::vector<tDynamicCollObject *> *colls, tCLine
 // (LineInVehicle): the collision hit, NULL for none, its place into pos and the hit's normal negated and normalized into
 // normal where they aren't NULL. PS2's adds a flag of its own to flags.
 // FUNCTION: GAME 0x5c9b80
-int g_collision::TestLineInVehicle(std::vector<tDynamicCollObject *> *colls, const S_vector &from, const S_vector &dir,
+ptr_int g_collision::TestLineInVehicle(std::vector<tDynamicCollObject *> *colls, const S_vector &from, const S_vector &dir,
     S_vector *pos, S_vector *normal, uint flags)
 {
     tCLineParam p;
@@ -1427,7 +1427,7 @@ int g_collision::TestLineInVehicle(std::vector<tDynamicCollObject *> *colls, con
             *normal = -p.normal;
             normal->Normalize();
         }
-        return (int)p.hit;
+        return (ptr_int)p.hit;
     }
     return 0;
 }

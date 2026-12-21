@@ -17,6 +17,9 @@
 #include "ui/g_textdb.h"
 #include "input/controls.h"
 #include "mission/Mission.h"
+#ifdef __APPLE__
+#include "host.h"
+#endif
 #include "mission/game.h"
 
 #include <stdio.h>
@@ -803,7 +806,12 @@ void GM_Menu::CreateCompsByDef(const char *name)
         {
             root = component;
             parent = component;
+#ifdef __APPLE__
+            component->rel_x += (igraph->Scrn_sx() - menuScreenScale.x * 800.0f) * .5f;
+            component->rel_y += (igraph->Scrn_sy() - menuScreenScale.y * 600.0f) * .5f;
+#else
             component->rel_x += levyOkraj.x;
+#endif
         }
         if (component->CanBeParent())
             parent = component;
@@ -1494,6 +1502,9 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
     bool controls_read = false;
     if (!menu)
         return 0;
+#ifdef __APPLE__
+    menuScreenScale = mafiaIndicators.GetScreenScale();
+#else
     switch (parheliaIndex)
     {
     case PARHELIA_DUAL:
@@ -1506,6 +1517,7 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
         menuScreenScale.x = igraph->Scrn_sx() / 800.0f;
     }
     menuScreenScale.y = igraph->Scrn_sy() / 600.0f;
+#endif
     mafiaIndicators.PushFlags();
     mafiaIndicators.SetFlags((mafiaIndicators.GetShowFlags() & (INDF_WIDESCREEN | INDF_FADE | INDF_SNIPER)) |
         INDF_MENU);
@@ -1518,6 +1530,18 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
     {
         uint time = igraph->GetTimer(16, 249);
         igraph->ProcessWinMessages();
+#ifdef __APPLE__
+        if (mafia::quitRequested)
+        {
+            while (activeMenuWindow->parent)
+            {
+                GM_Menu *child = activeMenuWindow;
+                activeMenuWindow = child->parent;
+                child->Destroy();
+            }
+            break;
+        }
+#endif
         igraph->UpdateMouseData();
         igraph->UpdateKeyboardData();
         uchar key = igraph->ReadKey();

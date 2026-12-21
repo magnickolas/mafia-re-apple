@@ -105,7 +105,7 @@ void C_Vehicle::Tick(uint time)
         if (clutch_smoothed > clutch_value)
             clutch_smoothed = clutch_value;
     }
-    float rotations_diff = rotations - speed / drive_wheel_circumference * gear_ratios[gear];
+    float rotations_diff = rotations - speed / drive_wheel_circumference * GearRatio(gear);
     can_shift = true;
     if (fabs(rotations_diff) > 3.0 && rotations_diff > 0.0f)
         can_shift = false;
@@ -207,7 +207,7 @@ void C_Vehicle::Tick(uint time)
         force_f = force_r;
         if (auto_gearing && (gear_flags & (GEARF_ENGAGING | GEARF_DISENGAGING)) && !(gear_flags & GEARF_SLIPPING))
         {
-            float limit = gear_ratios[gear] * clutch_engagement * clutch_moment * power_boost;
+            float limit = GearRatio(gear) * clutch_engagement * clutch_moment * power_boost;
             if ((force_f * 2 > limit && !(gear_flags & GEARF_ENGAGING)) || force_f * 2 * 0.8f > limit)
             {
                 float k = limit / (force_f * 2);
@@ -267,7 +267,7 @@ void C_Vehicle::Tick(uint time)
     {
         if (gear != 0)
         {
-            value = speed / drive_wheel_circumference * gear_ratios[gear];
+            value = speed / drive_wheel_circumference * GearRatio(gear);
             gear_flags &= ~GEARF_IDLE;
             if (rotations <= min_rotations)
             {
@@ -276,13 +276,17 @@ void C_Vehicle::Tick(uint time)
                 if (power_forward_applied > idle_throttle)
                 {
                     if (auto_gearing && !(gear_flags & (GEARF_ENGAGING | GEARF_DISENGAGING)) &&
+#ifdef __APPLE__
+                        gear > 1 && value < downshift_rotations[gear])
+#else
                         value < downshift_rotations[gear] && gear > 1)
+#endif
                     {
                         j = gear;
                         do
                         {
-                            if (1.0f / gear_ratios[gear] * gear_ratios[j - 1] * value >= downshift_rotations[j - 1] &&
-                                rotations / gear_ratios[i - 1] * gear_ratios[j - 1] < upshift_rotations[j - 1])
+                            if (1.0f / GearRatio(gear) * gear_ratios[j - 1] * value >= downshift_rotations[j - 1] &&
+                                rotations / GearRatio(i - 1) * gear_ratios[j - 1] < upshift_rotations[j - 1])
                                 break;
                             j--;
                         } while (j > 1);
@@ -319,7 +323,7 @@ void C_Vehicle::Tick(uint time)
                         gear_flags &= ~GEARF_ENGAGING;
                         if (rotations < clutch_full_rotations && slip_engagement < 0.0f)
                         {
-                            clutch_engagement = (force_r + force_f) / (gear_ratios[gear] * clutch_moment * power_boost * 2);
+                            clutch_engagement = (force_r + force_f) / (GearRatio(gear) * clutch_moment * power_boost * 2);
                         }
                         else
                         {
@@ -332,7 +336,7 @@ void C_Vehicle::Tick(uint time)
                             {
                                 if (slip_engagement < 0.0f)
                                 {
-                                    clutch_engagement = (force_r + force_f) / (gear_ratios[gear] * clutch_moment * power_boost);
+                                    clutch_engagement = (force_r + force_f) / (GearRatio(gear) * clutch_moment * power_boost);
                                     if (clutch_engagement > 1.0f)
                                         clutch_engagement = 1.0f;
                                     slip_engagement = clutch_engagement;
@@ -671,7 +675,7 @@ int C_Vehicle::Update(uint time)
     }
     if (!skip_gear && (!(detail_flags & VEHDETAIL_DAMAGE) || gearbox_energy > 0.0f)) {
         if (engine_on && auto_gearing && gear && (drive_wheel_grounded || has_strips) && wanted_gear > 0) {
-            float r = speed / drive_wheel_circumference * gear_ratios[gear];
+            float r = speed / drive_wheel_circumference * GearRatio(gear);
             if (num_gears > 1 && r < downshift_rotations[2])
                 SetGear(1);
             else if (num_gears > 2 && r < downshift_rotations[3])
@@ -715,7 +719,7 @@ float C_Vehicle::MotorForce(float dt, float throttle)
             engine_load = 1.0f;
         else if (engine_load < 0.0f)
             engine_load = 0.0f;
-        moment *= gear_ratios[g - 1];
+        moment *= GearRatio(g - 1);
         if (speed > speed_limit)
             moment = -1.0f;
         if (rotations > max_rotations)
@@ -773,9 +777,9 @@ void C_Vehicle::MotorRot(float dt, float moment)
     // GLOBAL: GAME 0x634cd4
     static bool rot_above;
     float max_change = clutch_moment * power_boost * clutch_engagement;
-    float inv = 1.0f / gear_ratios[gear];
+    float inv = 1.0f / GearRatio(gear);
     float change = inv * wheel_grip_moment;
-    float target = (gear_ratios[gear] * speed) / drive_wheel_circumference;
+    float target = (GearRatio(gear) * speed) / drive_wheel_circumference;
     float w = inv * moment;
     if (change > max_change)
         change = max_change;
@@ -933,7 +937,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     S_vector force(0.0f, 0.0f, 0.0f);
     S_vector torque(0.0f, 0.0f, 0.0f);
     bool odd = false;
-    float drive_speed = rotations / gear_ratios[gear] * drive_wheel_circumference;
+    float drive_speed = rotations / GearRatio(gear) * drive_wheel_circumference;
     float sum_b = 0.0f;
     float sum_a = 0.0f;
     int i = num_wheels;
@@ -1162,7 +1166,7 @@ bool C_Vehicle::Move(float dt, float drag_force, float downforce_front, float do
     S_vector drag = velocity_dir * neg_drag;
     float drive_f = force_f;
     force += drag;
-    float max_drive = gear_ratios[gear] * clutch_engagement * clutch_moment * power_boost * 0.5f;
+    float max_drive = GearRatio(gear) * clutch_engagement * clutch_moment * power_boost * 0.5f;
     if (fabs(force_f) > max_drive)
     {
         if (force_f < 0.0f)
@@ -1723,8 +1727,8 @@ static inline bool RayPlane(const S_vector &from, const S_vector &dir, const S_v
 // FUNCTION: GAME 0x4e6af0
 S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool settle)
 {
-    int front_hit = 0;
-    int back_hit = 0;
+    ptr_int front_hit = 0;
+    ptr_int back_hit = 0;
     S_vector result(0.0f, 0.0f, 0.0f);
     bool resting = false;
     S_vector dir, from, p, lp, impuls, nrm, front_normal, back_normal, dvel_sum, dang_sum, r;
@@ -1806,7 +1810,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
         else
             dir = gravity * (w->radius + w->spring_length + w->bump.z);
         from = (S_vector(1.0f, 0.0f, 0.0f) * w->cam_offset + w->pos) * model_matrix;
-        int hit;
+        ptr_int hit;
         if (!(detail_flags & VEHDETAIL_WHEEL_RAYS) && !resting)
         {
             if (w->pos.z > empty_center_of_mass.z)
@@ -1848,7 +1852,7 @@ S_vector C_Vehicle::DoWheelsCollision(float time, const S_vector &gravity, bool 
             hit = gifCollision.TestLineV(from, dir, &p, &nrm, wheel_coll_flags, wheel_coll_flags2);
         w->ground_coll = (g_collision_header *)hit;
         if (callback_CFW && hit)
-            hit = (int)callback_CFW(callback_context, (const void *)hit, i);
+            hit = (ptr_int)callback_CFW(callback_context, (const void *)hit, i);
         if (hit && w->tyre_id >= 0)
         {
             w->ground_normal = nrm;
@@ -2094,7 +2098,7 @@ bool C_Vehicle::BodyCollision(std::vector<S_COLBODY_HEAD> *heads, S_vector &leve
     {
         bool deform = false;
         S_COLBODY_HEAD *h = &(*heads)[sorted_heads[hi].index];
-        int hit = 0;
+        ptr_int hit = 0;
         S_vector pos = h->start_pos;
         if (special_dynamic_colls)
             gifCollision.DynSetNextCollOwnerMult(&special_coll_ptrs[0], special_coll_ptrs.size(), NULL);

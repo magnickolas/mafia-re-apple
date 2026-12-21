@@ -20,7 +20,11 @@ struct S_vector;
 
 // The game itself: loads the settings setup.exe saved, starts the engine and runs the main menu until the player quits.
 // VC6 keeps main __cdecl under /Gr.
+#ifdef __APPLE__
+int MafiaMain(HINSTANCE hInstance);
+#else
 int main(HINSTANCE hInstance);
+#endif
 
 // Runs the loaded mission until it ends
 void GameLoopSingle();

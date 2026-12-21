@@ -145,7 +145,7 @@ I3D_pose_set::I3D_pose_set()
 // FUNCTION: LS3DF11 0x10043c40
 I3D_pose_set::~I3D_pose_set()
 {
-    I3D_pose **p = &poses[0];
+    I3D_pose **p = poses.begin();
     for (int i = poses.size(); i--; p++)
         (*p)->Release();
 }
@@ -154,7 +154,7 @@ I3D_pose_set::~I3D_pose_set()
 void I3D_pose_set::ReleasePoses()
 {
     int i = poses.size();
-    I3D_pose **p = &poses[0];
+    I3D_pose **p = poses.begin();
     while (i--)
         (*p++)->Release();
 }

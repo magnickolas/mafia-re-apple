@@ -187,12 +187,12 @@ LS3D_RESULT LoadImage(const char *file_name, const FILETIME *time)
     // moves the list's last frame into its place, so the pointer stays. The list is tested before its count is read
     // for the loop, as each target's count is read before its frames.
     if (LoadTargetList.size()) {
-        I3D_target **pt = &LoadTargetList[0];
+        I3D_target **pt = LoadTargetList.begin();
         for (int n = LoadTargetList.size(); n--; pt++) {
             int k = (*pt)->frames.size();
-            I3D_frame **pf = &(*pt)->frames[0];
+            I3D_frame **pf = (*pt)->frames.begin();
             while (k--) {
-                int index = (int)*pf;
+                int index = (int)(ptr_int)*pf;
                 if (index > LoadFramu) {
                     ImageErrFlg = I3DERR_FILECORRUPTED;
                     *pf = NULL;
@@ -335,18 +335,18 @@ LS3D_RESULT LoadShadowImage(ShadowDef *def, const char *file_name, const FILETIM
     dtaRead(LoadImageHandle, &ShadowInfo, sizeof(ShadowInfo));
     if (ShadowInfo.num_verts) {
         def->verts.reserve(ShadowInfo.num_verts);
-        dtaRead(LoadImageHandle, &def->verts[0], ShadowInfo.num_verts * sizeof(S_vector));
+        dtaRead(LoadImageHandle, def->verts.begin(), ShadowInfo.num_verts * sizeof(S_vector));
         def->verts.used_size = ShadowInfo.num_verts;
     }
     if (ShadowInfo.num_indices) {
         def->faces.reserve(ShadowInfo.num_indices);
-        dtaRead(LoadImageHandle, &def->faces[0], ShadowInfo.num_indices * sizeof(ushort));
+        dtaRead(LoadImageHandle, def->faces.begin(), ShadowInfo.num_indices * sizeof(ushort));
         def->faces.used_size = ShadowInfo.num_indices;
     }
     if (ShadowInfo.num_parts) {
         def->parts.reserve(ShadowInfo.num_parts);
         def->parts.used_size = ShadowInfo.num_parts;
-        SHADOWOBJDEF *part = &def->parts[0];
+        SHADOWOBJDEF *part = def->parts.begin();
         while (ShadowInfo.num_parts--) {
             // num_verts and num_faces
             dtaRead(LoadImageHandle, &part->num_verts, 8);
