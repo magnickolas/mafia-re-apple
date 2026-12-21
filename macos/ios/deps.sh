@@ -1,0 +1,56 @@
+#!/bin/zsh
+# deps.sh [WORK]
+# Builds the iPhone's libraries, static and arm64, into WORK/prefix (default build/ios-deps),
+# or with SDK=iphonesimulator the Simulator's into WORK/prefix-sim:
+#   SDL3 3.4.22, libogg 1.3.6, libvorbis 1.3.7, and FFmpeg 9.1 with only what Mafia's
+#   movies need (Bink and AVI with Indeo, MS ADPCM and PCM audio) plus swscale and swresample.
+# Needs Xcode, CMake, Ninja and curl.
+set -euo pipefail
+here=${0:A:h:h:h}
+w=${1:-$here/build/ios-deps}
+sdkname=${SDK:-iphoneos}
+src=$w/src
+if [[ $sdkname == iphonesimulator ]]; then
+  prefix=$w/prefix-sim tag=-sim minflag=-mios-simulator-version-min=17.0
+else
+  prefix=$w/prefix tag= minflag=-miphoneos-version-min=17.0
+fi
+mkdir -p $src
+cd $src
+fetch() { [[ -d $2 ]] || curl -fsSL $1 | tar x${3:-z}; }
+fetch https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz SDL3-3.4.22
+fetch https://downloads.xiph.org/releases/ogg/libogg-1.3.6.tar.gz libogg-1.3.6
+fetch https://downloads.xiph.org/releases/vorbis/libvorbis-1.3.7.tar.gz libvorbis-1.3.7
+fetch https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz ffmpeg-9.1 J
+
+sdk=$(xcrun --sdk $sdkname --show-sdk-path)
+cmake_common=(-G Ninja -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64
+              -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 -DCMAKE_BUILD_TYPE=Release
+              -DCMAKE_INSTALL_PREFIX=$prefix -DCMAKE_PREFIX_PATH=$prefix
+              -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_OSX_SYSROOT=$sdkname)
+build() {  # name source-dir cmake-args...
+  local name=$1 dir=$2; shift 2
+  echo "== $name"
+  cmake -S $dir -B $w/build-$name$tag $cmake_common "$@" > $w/$name$tag.log
+  cmake --build $w/build-$name$tag >> $w/$name$tag.log
+  cmake --install $w/build-$name$tag >> $w/$name$tag.log
+}
+[[ -f $prefix/lib/libSDL3.a ]] || build sdl3 SDL3-3.4.22 -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF -DSDL_EXAMPLES=OFF
+[[ -f $prefix/lib/libogg.a ]] || build ogg libogg-1.3.6 -DBUILD_SHARED_LIBS=OFF -DINSTALL_DOCS=OFF -DBUILD_TESTING=OFF
+build vorbis libvorbis-1.3.7 -DBUILD_SHARED_LIBS=OFF -DOGG_INCLUDE_DIR=$prefix/include -DOGG_LIBRARY=$prefix/lib/libogg.a
+
+echo "== ffmpeg"
+mkdir -p $w/build-ffmpeg$tag
+(cd $w/build-ffmpeg$tag &&
+ $src/ffmpeg-9.1/configure --prefix=$prefix --enable-cross-compile --target-os=darwin \
+   --arch=aarch64 --cc="$(xcrun --sdk $sdkname -f clang)" --sysroot="$sdk" \
+   --extra-cflags="-arch arm64 $minflag" \
+   --extra-ldflags="-arch arm64 $minflag" \
+   --enable-static --disable-shared --disable-programs --disable-doc --disable-everything \
+   --disable-network --disable-autodetect --enable-avcodec --enable-avformat --enable-avutil \
+   --enable-swscale --enable-swresample \
+   --enable-decoder=bink,binkaudio_rdft,binkaudio_dct,indeo3,indeo4,indeo5,adpcm_ms,adpcm_ima_wav,pcm_s16le,pcm_u8,mp3,mp3float \
+   --enable-demuxer=bink,avi,wav,mp3 --enable-parser=mpegaudio --enable-protocol=file \
+   > $w/ffmpeg$tag.log &&
+ make -j"$(sysctl -n hw.ncpu)" >> $w/ffmpeg$tag.log && make install >> $w/ffmpeg$tag.log)
+echo "== done: $prefix"

@@ -11,6 +11,10 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <TargetConditionals.h>
+#if TARGET_OS_IPHONE
+#include "ios/ios.h"
+#endif
 
 namespace mafia {
 static SDL_Window *window;
@@ -27,11 +31,22 @@ static Uint64 intervalNS;
 
 // Keep the original game's roughly 60 Hz simulation. An absolute deadline
 // prevents rounding a 16.67 ms display interval down to 16 ms every frame.
+// Other limits (options.frameLimit) take a whole fraction of the refresh rate when one is
+// close, so frames keep an even rhythm, and otherwise the limit itself. 0 follows the display.
 static void displayChanged() {
     auto *mode = window ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window)) : nullptr;
     double hz = mode && mode->refresh_rate > 0 ? mode->refresh_rate : 60.0;
-    if (hz > 62.5) hz /= std::max(1.0, std::round(hz / 60.0));
-    if (hz < 48 || hz > 62.5) hz = 60.0;
+    const int limit = options.frameLimit;
+    if (limit == 60) {
+        if (hz > 62.5) hz /= std::max(1.0, std::round(hz / 60.0));
+        if (hz < 48 || hz > 62.5) hz = 60.0;
+    } else {
+        if (hz < 24 || hz > 480) hz = 60.0;
+        if (limit > 0 && hz > limit + 2.5) {
+            const double fraction = hz / std::max(1.0, std::round(hz / limit));
+            hz = std::fabs(fraction - limit) < 2.5 ? fraction : limit;
+        }
+    }
     intervalNS = std::llround(1e9 / hz);
     resetFrameClock();
 }
@@ -228,8 +243,18 @@ struct WindowMapping {
 void mouse(DIMOUSESTATE &state, POINT &pos, bool relative) {
     float x = 0, y = 0;
     unsigned held = window && !options.replay ? SDL_GetRelativeMouseState(&x, &y) : buttons;
-    state.lX = lroundf(x) + replayX;
-    state.lY = lroundf(y) + replayY;
+    int midiX = 0, midiY = 0;
+#if TARGET_OS_IPHONE
+    // A USB MIDI mouse adapter adds its own counts, wheel and buttons.
+    int midiWheel;
+    unsigned midiButtons;
+    if (ios::midiMouse(midiX, midiY, midiWheel, midiButtons)) {
+        wheel += midiWheel * 120;
+        held |= midiButtons;
+    }
+#endif
+    state.lX = lroundf(x) + replayX + midiX;
+    state.lY = lroundf(y) + replayY + midiY;
     state.lZ = wheel;
     replayX = replayY = wheel = 0;
     state.rgbButtons[0] = held & SDL_BUTTON_LMASK ? 0x80 : 0;
@@ -239,8 +264,10 @@ void mouse(DIMOUSESTATE &state, POINT &pos, bool relative) {
     else if (window) {
         SDL_GetMouseState(&x, &y);
         WindowMapping view;
-        pos = {std::clamp(int((x - view.left) / view.scale), 0, metal::width() - 1),
-               std::clamp(int((y - view.top) / view.scale), 0, metal::height() - 1)};
+        pos = {std::clamp(int((x - view.left) / view.scale) + midiX, 0, metal::width() - 1),
+               std::clamp(int((y - view.top) / view.scale) + midiY, 0, metal::height() - 1)};
+        // Keep SDL's pointer, which taps also move, where the adapter took the cursor.
+        if (midiX || midiY) warp(pos.x, pos.y);
     }
 }
 void warp(int x, int y) {

@@ -1,0 +1,102 @@
+// iPhone and iPad glue: the app's folders, its options from the Settings app, and a
+// mouse through a USB MIDI adapter (github.com/magnickolas/midi-mouse, vendored in
+// midi_mouse/).
+#import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
+
+#include "ios.h"
+#include "midi_mouse/midi_mouse_coremidi.h"
+
+#include <SDL3/SDL.h>
+#include <algorithm>
+#include <atomic>
+#include <cstdio>
+
+namespace mafia::ios {
+
+std::filesystem::path documents() {
+    NSString *path = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+    return path.fileSystemRepresentation;
+}
+
+std::filesystem::path profile() {
+    NSString *path = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject;
+    return std::filesystem::path(path.fileSystemRepresentation) / "mafia-re";
+}
+
+// Settings.bundle registers the same defaults for the Settings app.
+static NSUserDefaults *defaults() {
+    static NSUserDefaults *d = [] {
+        NSUserDefaults *u = NSUserDefaults.standardUserDefaults;
+        [u registerDefaults:@{
+            @"resolution": @"screen", @"msaa": @4, @"fps": @60, @"movies": @YES,
+            @"airplay": @YES, @"midi_mouse": @YES,
+        }];
+        return u;
+    }();
+    return d;
+}
+
+Options options() {
+    Options o;
+    NSString *resolution = [defaults() stringForKey:@"resolution"];
+    if ([resolution isEqualToString:@"1080p"]) { o.width = 1920; o.height = 1080; }
+    else if ([resolution isEqualToString:@"720p"]) { o.width = 1280; o.height = 720; }
+    else {
+        // The screen's own pixels, landscape. SDL_GetDesktopDisplayMode gives points here.
+        CGRect bounds = UIScreen.mainScreen.nativeBounds;
+        int a = int(bounds.size.width), b = int(bounds.size.height);
+        o.width = std::min(std::max(a, b), 4096);
+        o.height = std::min(std::min(a, b), 4096);
+        if ([resolution isEqualToString:@"half"]) { o.width /= 2; o.height /= 2; }
+        if (o.height < 480) { o.width = o.width * 480 / std::max(o.height, 1); o.height = 480; }
+    }
+    o.width &= ~1;
+    o.height &= ~1;
+    NSInteger msaa = [defaults() integerForKey:@"msaa"];
+    o.samples = msaa == 1 || msaa == 2 ? int(msaa) : 4;
+    NSInteger fps = [defaults() integerForKey:@"fps"];
+    o.frameLimit = fps == 0 || fps == 30 || fps == 40 || fps == 120 ? int(fps) : 60;
+    o.movies = [defaults() boolForKey:@"movies"];
+    o.airplay = [defaults() boolForKey:@"airplay"];
+    o.midiMouse = [defaults() boolForKey:@"midi_mouse"];
+    return o;
+}
+
+// The adapter's events arrive on CoreMIDI's thread; the game takes them once a frame.
+static std::atomic<int> dx, dy, wheel;
+static std::atomic<unsigned> held;
+static std::atomic<bool> announced;
+
+static void received(const midi_mouse_event *e, void *) {
+    if (!announced.exchange(true)) fprintf(stderr, "midi mouse: first message received\n");
+    switch (e->kind) {
+    case MIDI_MOUSE_MOTION: dx += e->a; dy += e->b; break;
+    case MIDI_MOUSE_SCROLL: wheel += e->b; break;
+    case MIDI_MOUSE_BUTTON: {
+        // The game's three buttons: left, right, middle.
+        static const unsigned masks[] = {SDL_BUTTON_LMASK, SDL_BUTTON_RMASK, SDL_BUTTON_MMASK};
+        if (e->button < 3) {
+            if (e->down) held |= masks[e->button];
+            else held &= ~masks[e->button];
+        }
+        break;
+    }
+    }
+}
+
+void startMidiMouse() {
+    int32_t status = midi_mouse_coremidi_start("Mafia", received, nullptr);
+    fprintf(stderr, status ? "midi mouse: CoreMIDI error %d\n" : "midi mouse: on\n", int(status));
+}
+
+bool midiMouse(int &x, int &y, int &z, unsigned &buttons) {
+    if (!midi_mouse_coremidi_seen()) return false;
+    x = dx.exchange(0);
+    y = dy.exchange(0);
+    z = wheel.exchange(0);
+    buttons = held;
+    return true;
+}
+
+}

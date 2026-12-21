@@ -12,6 +12,7 @@ struct Options {
     bool trace = false;
     int frames = 0;
     int step = 0;
+    int frameLimit = 60;  // frames per second at most; 0 follows the display's refresh
     const char *replay = nullptr;
     const char *capture = nullptr;
 };

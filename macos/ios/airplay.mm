@@ -1,0 +1,327 @@
+// The game on an AirPlay or cabled display (iPhone and iPad). Adapted from Liberty Pro Max
+// (src/airplay_ios.mm at 8b8ace7). Info.plist
+// declares the external display scene role, so iOS gives that display to
+// MafiaAirPlayDelegate as a screen of its own instead of a mirror of the
+// device. Once the game runs, its SDL window is moved into that scene: the
+// Metal device sizes its drawable from the window every frame
+// (SDL_GetWindowSizeInPixels, which follows the window's screen), so the
+// game draws at the display's size, with the back buffer's aspect kept.
+// The device meanwhile shows a black "Playing on AirPlay" cover that takes
+// the touches: on the display the game is played with a controller, a
+// keyboard or the MIDI mouse. When the display goes, the window comes back.
+// Before the game's window exists the display shows the app's name.
+
+#import <UIKit/UIKit.h>
+#import <objc/runtime.h>
+
+#include <SDL3/SDL.h>
+#include "ios.h"
+
+#include <cstdarg>
+#include <cstdio>
+
+namespace {
+
+// A trace of what iOS does with scenes, in Library/Caches/airplay.txt (written
+// directly: some of it happens before the game's log is open).
+void Trace(NSString* fmt, ...) NS_FORMAT_FUNCTION(1, 2);
+void Trace(NSString* fmt, ...) {
+  va_list ap;
+  va_start(ap, fmt);
+  NSString* line = [[NSString alloc] initWithFormat:fmt arguments:ap];
+  va_end(ap);
+  std::fprintf(stderr, "airplay: %s\n", line.UTF8String);
+  NSString* path = [NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject
+      stringByAppendingPathComponent:@"airplay.txt"];
+  NSString* stamped = [NSString stringWithFormat:@"%@ %@\n", NSDate.date, line];
+  NSFileHandle* h = [NSFileHandle fileHandleForWritingAtPath:path];
+  if (!h) {
+    [stamped writeToFile:path atomically:NO encoding:NSUTF8StringEncoding error:nil];
+    return;
+  }
+  [h seekToEndOfFile];
+  [h writeData:[stamped dataUsingEncoding:NSUTF8StringEncoding]];
+  [h closeFile];
+}
+
+UIWindowScene* g_external = nil;   // the display's scene, while connected
+UIWindow* g_placeholder = nil;     // on the display before the game
+UIWindow* g_cover = nil;           // on the device: behind the game, or the cover
+UILabel* g_cover_label = nil;
+UIWindowScene* g_home = nil;       // the game window's own scene
+bool g_started = false;            // startAirPlay has run
+bool g_away = false;               // the game window is on the display
+NSTimer* g_retry = nil;
+
+UIWindow* GameWindow() {
+  if (!(SDL_WasInit(SDL_INIT_VIDEO) & SDL_INIT_VIDEO)) return nil;
+  int n = 0;
+  SDL_Window** windows = SDL_GetWindows(&n);
+  UIWindow* w = nil;
+  if (windows && n > 0)
+    w = (__bridge UIWindow*)SDL_GetPointerProperty(SDL_GetWindowProperties(windows[0]),
+                                                   SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
+  SDL_free(windows);
+  return w;
+}
+
+// The views under `v` drawn at `scale` (SDL's Metal view keeps the scale
+// of the screen it was made on).
+void SetScale(UIView* v, CGFloat scale) {
+  v.contentScaleFactor = scale;
+  v.layer.contentsScale = scale;
+  for (UIView* s in v.subviews) SetScale(s, scale);
+  [v setNeedsLayout];
+}
+
+UILabel* Label(NSString* text, CGRect frame) {
+  UILabel* l = [[UILabel alloc] initWithFrame:frame];
+  l.text = text;
+  l.textColor = UIColor.whiteColor;
+  l.textAlignment = NSTextAlignmentCenter;
+  l.font = [UIFont systemFontOfSize:22 weight:UIFontWeightSemibold];
+  l.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  return l;
+}
+
+UIWindow* BlackWindow(UIWindowScene* scene, NSString* text) {
+  UIWindow* w = [[UIWindow alloc] initWithWindowScene:scene];
+  UIViewController* vc = [UIViewController new];
+  vc.view.backgroundColor = UIColor.blackColor;
+  [vc.view addSubview:Label(text, vc.view.bounds)];
+  w.rootViewController = vc;
+  return w;
+}
+
+// The device's own window, made once with the game's: its view controller
+// registers the display (iOS 27 connects the display's scene only to an
+// app that registers a scene accessory from a view controller on screen,
+// and the game's own moves to the display). Behind the game, clear and
+// letting touches through; while the game is away, a black cover with a
+// label in front, taking them.
+void ShowCover(bool on) {
+  if (!g_cover) return;
+  g_cover.windowLevel = on ? UIWindowLevelAlert + 1 : UIWindowLevelNormal - 1;
+  g_cover.userInteractionEnabled = on;
+  g_cover.rootViewController.view.backgroundColor = on ? UIColor.blackColor : UIColor.clearColor;
+  g_cover_label.hidden = !on;
+}
+
+void MakeCover(UIWindowScene* scene) {
+  if (g_cover || !scene) return;
+  g_cover = [[UIWindow alloc] initWithWindowScene:scene];
+  UIViewController* vc = [NSClassFromString(@"MafiaPhoneController") new];
+  g_cover_label = Label(@"Playing on AirPlay", vc.view.bounds);
+  [vc.view addSubview:g_cover_label];
+  g_cover.rootViewController = vc;
+  ShowCover(false);
+  g_cover.hidden = NO;  // not key: the game's window keeps the keyboard and controllers
+}
+
+void ToDisplay(UIWindow* game) {
+  g_home = game.windowScene;
+  [g_placeholder setHidden:YES];
+  g_placeholder = nil;
+  game.windowScene = g_external;
+  game.frame = g_external.coordinateSpace.bounds;
+  SetScale(game, g_external.screen.scale);
+  [game makeKeyAndVisible];
+  g_away = true;
+  ShowCover(true);
+  const CGSize s = g_external.coordinateSpace.bounds.size;
+  Trace(@"game on the external display, %.0fx%.0f points @%.0fx", s.width, s.height, g_external.screen.scale);
+}
+
+void ToDevice(UIWindow* game) {
+  g_away = false;
+  ShowCover(false);
+  if (!game || !g_home) return;
+  game.windowScene = g_home;
+  game.frame = g_home.coordinateSpace.bounds;
+  SetScale(game, g_home.screen.scale);
+  [game makeKeyAndVisible];
+  Trace(@"game back on the device");
+}
+
+// Puts everything where it belongs now (main thread).
+void Update() {
+  if (!g_started) {
+    if (g_external && !g_placeholder) {
+      g_placeholder = BlackWindow(g_external, @"Mafia");
+      g_placeholder.hidden = NO;
+    }
+    return;
+  }
+  UIWindow* game = GameWindow();
+  if (game && !g_cover) MakeCover(game.windowScene);
+  if (!game) {
+    // The game's window is made a moment after the start: look again.
+    if (!g_retry)
+      g_retry = [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer* t) {
+        if (GameWindow()) {
+          [t invalidate];
+          g_retry = nil;
+          Update();
+        }
+      }];
+    return;
+  }
+  if (g_external && !g_away) {
+    ToDisplay(game);
+  } else if (!g_external && g_away) {
+    ToDevice(game);
+  }
+}
+
+}  // namespace
+
+@interface MafiaAirPlayDelegate : UIResponder <UIWindowSceneDelegate>
+@end
+
+// The device window's view controller (MakeCover): registers the display.
+@interface MafiaPhoneController : UIViewController
+@end
+
+namespace {
+id g_registration = nil;  // UISceneAccessoryRegistration: kept, or the registration ends
+BOOL g_available = NO;
+}  // namespace
+
+@implementation MafiaPhoneController
+
+- (void)viewDidAppear:(BOOL)animated {
+  [super viewDidAppear:animated];
+  if (g_registration) return;
+  if (@available(iOS 27.0, *)) {
+    UISceneConfiguration* c = [[UISceneConfiguration alloc] initWithName:@"AirPlay"
+                                                             sessionRole:UIWindowSceneSessionRoleExternalDisplayNonInteractive];
+    c.sceneClass = UIWindowScene.class;
+    c.delegateClass = MafiaAirPlayDelegate.class;
+    UISceneAccessoryRegistration* r =
+        [self registerSceneAccessory:[UISceneAccessory externalNonInteractiveSceneAccessoryWithConfiguration:c]];
+    r.enabled = YES;
+    g_registration = r;
+    Trace(@"scene accessory registered (available %d)", r.available);
+  } else {
+    Trace(@"before iOS 27: the display's scene comes from Info.plist");
+  }
+}
+
+- (void)viewDidLayoutSubviews {
+  [super viewDidLayoutSubviews];
+  if (@available(iOS 27.0, *)) {
+    UISceneAccessoryRegistration* r = g_registration;
+    if (r && r.available != g_available) {
+      g_available = r.available;
+      Trace(@"scene accessory available: %d", g_available);
+    }
+  }
+}
+
+@end
+
+@implementation MafiaAirPlayDelegate
+
+// SDL's application delegate (SDLUIKitSceneDelegate) answers
+// application:configurationForConnectingSceneSession:options: with its
+// own scene delegate for every role, which wins over Info.plist: the
+// display would go to SDL, which leaves it mirroring. Before
+// UIApplicationMain, that answer is changed for the external display's
+// role only.
++ (void)load {
+  // Off in the Settings app: SDL keeps the display, which then mirrors the device.
+  id on = [NSUserDefaults.standardUserDefaults objectForKey:@"airplay"];
+  if (on && ![on boolValue]) {
+    Trace(@"external display: mirroring (off in Settings)");
+    return;
+  }
+  Class sdl = NSClassFromString(@"SDLUIKitSceneDelegate");
+  const SEL sel = @selector(application:configurationForConnectingSceneSession:options:);
+  Method m = sdl ? class_getInstanceMethod(sdl, sel) : nullptr;
+  if (!m) {
+    Trace(@"SDL's scene configuration not found (class %@)", sdl);
+    return;
+  }
+  using Config = UISceneConfiguration* (*)(id, SEL, UIApplication*, UISceneSession*, UISceneConnectionOptions*);
+  const Config sdl_config = (Config)method_getImplementation(m);
+  IMP ours = imp_implementationWithBlock(
+      ^UISceneConfiguration*(id self_, UIApplication* app, UISceneSession* session, UISceneConnectionOptions* options) {
+        Trace(@"configuration asked for role %@", session.role);
+        if ([session.role isEqualToString:UIWindowSceneSessionRoleExternalDisplayNonInteractive]) {
+          UISceneConfiguration* c = [[UISceneConfiguration alloc] initWithName:@"AirPlay" sessionRole:session.role];
+          c.sceneClass = UIWindowScene.class;
+          c.delegateClass = MafiaAirPlayDelegate.class;
+          return c;
+        }
+        return sdl_config(self_, sel, app, session, options);
+      });
+  method_setImplementation(m, ours);
+  Trace(@"scene configuration routed (launch)");
+  NSDictionary* manifest = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIApplicationSceneManifest"];
+  Trace(@"Info.plist scene roles: %@, bundle %@",
+        [[manifest[@"UISceneConfigurations"] allKeys] componentsJoinedByString:@", "] ?: @"(no manifest)",
+        NSBundle.mainBundle.bundleIdentifier);
+  // Every scene and screen iOS connects, whoever's delegate it gets.
+  [NSNotificationCenter.defaultCenter addObserverForName:UISceneWillConnectNotification object:nil queue:nil
+      usingBlock:^(NSNotification* n) {
+        UIScene* sc = n.object;
+        Trace(@"scene connects: role %@, config %@, delegate %@", sc.session.role,
+              sc.session.configuration.name, NSStringFromClass(sc.session.configuration.delegateClass));
+      }];
+  [NSNotificationCenter.defaultCenter addObserverForName:UISceneDidDisconnectNotification object:nil queue:nil
+      usingBlock:^(NSNotification* n) {
+        Trace(@"scene disconnects: role %@", ((UIScene*)n.object).session.role);
+      }];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+  [NSNotificationCenter.defaultCenter addObserverForName:UIScreenDidConnectNotification object:nil queue:nil
+      usingBlock:^(NSNotification* n) { Trace(@"screen connects: %@", n.object); }];
+#pragma clang diagnostic pop
+}
+
+- (void)scene:(UIScene*)scene
+    willConnectToSession:(UISceneSession*)session
+                 options:(UISceneConnectionOptions*)options {
+  if (![scene isKindOfClass:UIWindowScene.class]) return;
+  g_external = (UIWindowScene*)scene;
+  Trace(@"external display connected: %@", g_external.screen);
+  Update();
+}
+
+- (void)sceneDidDisconnect:(UIScene*)scene {
+  if (scene != g_external) return;
+  g_external = nil;
+  g_placeholder = nil;
+  Trace(@"external display disconnected");
+  Update();
+}
+
+@end
+
+// main.cpp: before the game opens its window, on the main thread. Update waits for the window.
+void mafia::ios::startAirPlay() {
+  g_started = true;
+  Trace(@"game started; %lu scenes connected", (unsigned long)UIApplication.sharedApplication.connectedScenes.count);
+  for (UIScene* sc in UIApplication.sharedApplication.connectedScenes)
+    Trace(@"  scene role %@, delegate %@", sc.session.role, NSStringFromClass([sc.delegate class]));
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+  for (UIScreen* scr in UIScreen.screens)
+    Trace(@"  screen %@ mirrored %@", scr, scr.mirroredScreen);
+#pragma clang diagnostic pop
+  // Every few seconds while there is no external scene: how many screens iOS reports.
+  [NSTimer scheduledTimerWithTimeInterval:5.0 repeats:YES block:^(NSTimer* t) {
+    static NSUInteger last = 1;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    const NSUInteger n = UIScreen.screens.count;
+#pragma clang diagnostic pop
+    if (n != last) Trace(@"screens now %lu, scenes %lu", (unsigned long)n,
+                         (unsigned long)UIApplication.sharedApplication.connectedScenes.count);
+    last = n;
+  }];
+  Update();
+}
+
+// Whether the game is on the external display.
+bool mafia::ios::onAirPlay() { return g_away; }

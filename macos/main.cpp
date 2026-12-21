@@ -7,6 +7,11 @@
 #include <fstream>
 #include <string_view>
 #include <vector>
+#include <TargetConditionals.h>
+#if TARGET_OS_IPHONE
+#include <SDL3/SDL_main.h>
+#include "ios/ios.h"
+#endif
 
 static bool noSound;
 static int renderWidth, renderHeight;
@@ -39,6 +44,7 @@ static int fail(const std::string &message, int code = 2) {
     fprintf(stderr, "%s\n", message.c_str());
     if (inBundle && !mafia::options.headless)
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Mafia", message.c_str(), nullptr);
+    if (SDL_WasInit(0)) SDL_Quit();
     return code;
 }
 
@@ -79,6 +85,17 @@ int main(int argc, char **argv) {
     if (const char *base = SDL_GetBasePath())
         inBundle = std::string_view(base).find(".app/Contents/") != std::string_view::npos;
     bool windowed = false;
+#if TARGET_OS_IPHONE
+    // No command line from the home screen: the Settings app holds the options.
+    inBundle = true;
+    const auto device = mafia::ios::options();
+    renderWidth = device.width;
+    renderHeight = device.height;
+    samples = device.samples;
+    mafia::options.noMovies = !device.movies;
+    mafia::options.frameLimit = device.frameLimit;
+    fullscreen = true;
+#endif
     auto &opts = mafia::options;
     fs::path data, profile;
     std::string capture, replay;
@@ -89,6 +106,13 @@ int main(int argc, char **argv) {
         else if (flag == "--no-movies") opts.noMovies = true;
         else if (flag == "--fullscreen") fullscreen = true;
         else if (flag == "--windowed") windowed = true;
+        else if (flag == "--fps") {
+            if (++i >= argc) { fprintf(stderr, "Expected --fps N or --fps off\n"); return 2; }
+            int n = 0;
+            if (std::string_view(argv[i]) == "off") opts.frameLimit = 0;
+            else if (positive(argv[i], n) && n >= 20 && n <= 480) opts.frameLimit = n;
+            else { fprintf(stderr, "Expected --fps 20 to 480, or off\n"); return 2; }
+        }
         else if (flag == "--stats") opts.stats = true;
         else if (flag == "--trace") opts.trace = true;
         else if (flag == "--msaa") {
@@ -112,7 +136,7 @@ int main(int argc, char **argv) {
         else if (i+1 < argc && flag == "--step-ms" && positive(argv[++i], opts.step)) {}
         else {
             fprintf(stderr, "Usage: %s [--assets DIR] [--profile DIR] [--no-movies] [--tutorial] [--no-sound] [--headless]"
-                " [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]\n", argv[0]);
+                " [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed] [--fps N|off] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]\n", argv[0]);
             return flag == "--help" ? 0 : 2;
         }
     }
@@ -125,6 +149,12 @@ int main(int argc, char **argv) {
     // Finder launches the app without arguments, so play fullscreen unless asked otherwise.
     if (inBundle && !windowed && !opts.headless) fullscreen = true;
     if (windowed) fullscreen = false;
+#if TARGET_OS_IPHONE
+    if (profile.empty()) profile = mafia::ios::profile();
+    if (data.empty()) data = mafia::ios::documents();
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+    SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "2");
+#endif
     if (profile.empty()) {
         const char *home = getenv("HOME");
         if (!home) return fail("HOME is not set.");
@@ -137,7 +167,10 @@ int main(int argc, char **argv) {
     const fs::path remembered = profile / "game-folder.txt";
     if (!data.empty()) {
         if (!installation(data)) {
-            SDL_Quit();
+#if TARGET_OS_IPHONE
+            return fail("The game's files are missing. Connect the device to a computer and copy the Mafia "
+                "folder (the one with a1.dta) into this app's files: Finder, the device, Files, Mafia.");
+#endif
             return fail("Missing a1.dta in " + data.string() + ". Use --assets /path/to/Mafia");
         }
     } else {
@@ -163,7 +196,6 @@ int main(int argc, char **argv) {
             chosen = !data.empty();
         }
         if (data.empty()) {
-            SDL_Quit();
             return fail("Missing a1.dta. Use --assets /path/to/Mafia");
         }
         data = fs::absolute(data);
@@ -175,7 +207,6 @@ int main(int argc, char **argv) {
     }
     auto relative = fs::weakly_canonical(profile).lexically_relative(fs::canonical(data));
     if (relative.empty() || *relative.begin() != "..") {
-        SDL_Quit();
         return fail("Choose a profile outside the installation.");
     }
     mafia::set_asset_root(data);
@@ -183,9 +214,12 @@ int main(int argc, char **argv) {
     fs::create_directories(profile, ec);
     if (!ec) fs::current_path(profile, ec);
     if (ec) {
-        SDL_Quit();
         return fail("Cannot use profile " + profile.string() + ": " + ec.message());
     }
+#if TARGET_OS_IPHONE
+    if (device.midiMouse) mafia::ios::startMidiMouse();
+    if (device.airplay) mafia::ios::startAirPlay();
+#endif
     StartEngine();
     int result = MafiaMain(nullptr);
     SDL_Quit();

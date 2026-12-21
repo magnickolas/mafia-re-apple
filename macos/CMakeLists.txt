@@ -36,6 +36,15 @@ string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," dib "${dib}")
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/font_data.h"
     CONTENT "alignas(4) static const unsigned char font_data[] = {${dib}};\n")
 
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    set(IOS TRUE)
+    # macos/ios/deps.sh builds the device's static libraries into this prefix.
+    set(MAFIA_IOS_PREFIX "${CMAKE_SOURCE_DIR}/build/ios-deps/prefix" CACHE PATH "iOS libraries")
+    list(APPEND CMAKE_FIND_ROOT_PATH "${MAFIA_IOS_PREFIX}")
+    list(APPEND CMAKE_PREFIX_PATH "${MAFIA_IOS_PREFIX}")
+    set(ENV{PKG_CONFIG_LIBDIR} "${MAFIA_IOS_PREFIX}/lib/pkgconfig")
+    set(ENV{PKG_CONFIG_SYSROOT_DIR} "")
+endif()
 find_package(SDL3 CONFIG REQUIRED)
 add_executable(Mafia main.cpp host.cpp sound.cpp)
 target_link_libraries(Mafia PRIVATE game ls3df rw_data SDL3::SDL3)
@@ -53,8 +62,29 @@ pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET
     libavformat libavcodec libavutil libswscale libswresample vorbisfile)
 target_sources(Mafia PRIVATE show.cpp)
 set_source_files_properties(show.cpp PROPERTIES COMPILE_DEFINITIONS LS3DF_ENGINE)
-target_link_libraries(Mafia PRIVATE PkgConfig::FFMPEG)
+if(IOS)
+    # Static FFmpeg and Vorbis: their private dependencies too.
+    target_include_directories(Mafia PRIVATE ${FFMPEG_STATIC_INCLUDE_DIRS})
+    target_link_directories(Mafia PRIVATE ${FFMPEG_STATIC_LIBRARY_DIRS})
+    target_link_libraries(Mafia PRIVATE ${FFMPEG_STATIC_LIBRARIES})
+    target_sources(Mafia PRIVATE ios/ios.mm ios/airplay.mm ios/midi_mouse/midi_mouse_coremidi.c)
+    set_source_files_properties(ios/ios.mm ios/airplay.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(Mafia PRIVATE "-framework UIKit" "-framework CoreMIDI" "-framework CoreFoundation")
+else()
+    target_link_libraries(Mafia PRIVATE PkgConfig::FFMPEG)
+endif()
 target_sources(game PRIVATE collision.cpp diagnostics.cpp)
+
+if(IOS)
+    # An unsigned .ipa without game data: cmake --build build/ios --target ipa
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_custom_target(ipa
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/ios/make_ipa.py"
+            "$<TARGET_FILE:Mafia>" "${CMAKE_BINARY_DIR}/Mafia.ipa"
+        DEPENDS Mafia ios/make_ipa.py ios/Info.plist ios/icon1024.png ios/Settings.bundle/Root.plist
+        COMMENT "Packaging Mafia.ipa")
+    return()
+endif()
 
 # A Finder app around the same executable: cmake --build build/macos --target app
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

@@ -163,10 +163,15 @@ bool start(SDL_Window *window, int w, int h, bool vsync, bool stats, int request
             layer = (__bridge CAMetalLayer *)SDL_Metal_GetLayer(view);
             layer.pixelFormat = format;
             layer.device = gpu;
+#if TARGET_OS_OSX
             layer.displaySyncEnabled = vsync;
+            const int synced = layer.displaySyncEnabled;
+#else
+            const int synced = 1;  // iOS always presents on the display's refresh
+#endif
             measurePresentation = stats;
             if (stats) fprintf(stderr, "Drawable %.0fx%.0f, sync %d, buffers %lu\n",
-                layer.drawableSize.width, layer.drawableSize.height, int(layer.displaySyncEnabled),
+                layer.drawableSize.width, layer.drawableSize.height, synced,
                 (unsigned long)layer.maximumDrawableCount);
         }
         NSError *error = nil;
@@ -343,8 +348,10 @@ void present() {
                 [out setFragmentBytes:curve length:sizeof(curve) atIndex:0];
                 [out drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
                 [out endEncoding];
+#if !TARGET_OS_SIMULATOR  // the Simulator's drawables report no presentation
                 if (measurePresentation)
                     [drawable addPresentedHandler:^(id<MTLDrawable> d) { displayTiming(d.presentedTime); }];
+#endif
                 [commands presentDrawable:drawable];
             }
         }

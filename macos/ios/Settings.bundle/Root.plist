@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>StringsTable</key><string>Root</string>
+	<key>PreferenceSpecifiers</key>
+	<array>
+		<dict>
+			<key>Type</key><string>PSGroupSpecifier</string>
+			<key>Title</key><string>Video</string>
+			<key>FooterText</key><string>Takes effect the next time Mafia starts. TV sizes fill a 16:9 AirPlay display. The game was tuned at 60 fps: other frame limits may change how cars handle. Off follows the screen, up to 120 fps.</string>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSMultiValueSpecifier</string>
+			<key>Title</key><string>Resolution</string>
+			<key>Key</key><string>resolution</string>
+			<key>DefaultValue</key><string>screen</string>
+			<key>Titles</key><array><string>Screen</string><string>Half screen</string><string>1080p TV</string><string>720p TV</string></array>
+			<key>Values</key><array><string>screen</string><string>half</string><string>1080p</string><string>720p</string></array>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSMultiValueSpecifier</string>
+			<key>Title</key><string>Antialiasing</string>
+			<key>Key</key><string>msaa</string>
+			<key>DefaultValue</key><integer>4</integer>
+			<key>Titles</key><array><string>Off</string><string>2×</string><string>4×</string></array>
+			<key>Values</key><array><integer>1</integer><integer>2</integer><integer>4</integer></array>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSMultiValueSpecifier</string>
+			<key>Title</key><string>Frame limit</string>
+			<key>Key</key><string>fps</string>
+			<key>DefaultValue</key><integer>60</integer>
+			<key>Titles</key><array><string>30</string><string>40</string><string>60 (original)</string><string>120</string><string>Off</string></array>
+			<key>Values</key><array><integer>30</integer><integer>40</integer><integer>60</integer><integer>120</integer><integer>0</integer></array>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSToggleSwitchSpecifier</string>
+			<key>Title</key><string>Movies</string>
+			<key>Key</key><string>movies</string>
+			<key>DefaultValue</key><true/>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSGroupSpecifier</string>
+			<key>Title</key><string>Displays and input</string>
+			<key>FooterText</key><string>AirPlay on: an AirPlay or cabled display becomes the game's screen. Off: it mirrors the device. The MIDI mouse adapter is described at github.com/magnickolas/midi-mouse.</string>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSToggleSwitchSpecifier</string>
+			<key>Title</key><string>Game on AirPlay display</string>
+			<key>Key</key><string>airplay</string>
+			<key>DefaultValue</key><true/>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSToggleSwitchSpecifier</string>
+			<key>Title</key><string>MIDI mouse adapter</string>
+			<key>Key</key><string>midi_mouse</string>
+			<key>DefaultValue</key><true/>
+		</dict>
+	</array>
+</dict>
+</plist>

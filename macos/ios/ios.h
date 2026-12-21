@@ -1,0 +1,22 @@
+#pragma once
+// iPhone and iPad only (ios.mm, airplay.mm).
+#include <filesystem>
+
+namespace mafia::ios {
+struct Options {
+    int width = 0, height = 0, samples = 4;
+    int frameLimit = 60;  // 0: the display's refresh
+    bool movies = true, airplay = true, midiMouse = true;
+};
+
+std::filesystem::path documents();  // shared with Finder and the Files app: the installation goes here
+std::filesystem::path profile();    // Library/Application Support/mafia-re: settings and saves
+Options options();                  // from the Settings app
+
+void startMidiMouse();
+// The adapter's motion and wheel since the last call, and the buttons held. False until it has spoken.
+bool midiMouse(int &dx, int &dy, int &wheel, unsigned &buttons);
+
+void startAirPlay();
+bool onAirPlay();
+}
