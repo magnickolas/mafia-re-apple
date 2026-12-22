@@ -129,4 +129,4 @@ run("codesign", "--verify", "--strict", str(tmp))
 
 shutil.rmtree(app, ignore_errors=True)
 tmp.rename(app)
-print(f"Built {app} with {len(copied)} bundled libraries")
+print(f"Built {app} with {len(origin) - 1} bundled libraries")
