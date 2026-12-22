@@ -30,6 +30,20 @@ For the decompilation itself and the byte-exact Windows build, see the
 
 The driving physics and the rest of the game's behaviour are kept as the original has them.
 
+## Download
+
+[Releases](https://github.com/magnickolas/mafia-re/releases) have a Mac app (Apple Silicon, macOS 13 or later) and an
+unsigned `.ipa` for iPhone and iPad (iOS 17 or later). Neither contains game data.
+
+The Mac app isn't signed by Apple, so macOS blocks it the first time. After unzipping, either run
+
+```sh
+xattr -dr com.apple.quarantine Mafia.app
+```
+
+or open it once, then choose **Open Anyway** in System Settings → Privacy & Security. Sideload the `.ipa` with your own
+signing tool, then copy the game in as described under [Install](#install).
+
 ## Mac
 
 ### Requirements
