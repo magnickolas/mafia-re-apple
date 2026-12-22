@@ -121,24 +121,22 @@ int main(int argc, char **argv) {
         else if (flag == "--fullscreen") fullscreen = true;
         else if (flag == "--windowed") windowed = true;
         else if (flag == "--fps") {
-            if (++i >= argc) { fprintf(stderr, "Expected --fps N or --fps off\n"); return 2; }
+            if (++i >= argc) return fail("Expected --fps N or --fps off");
             int n = 0;
             if (std::string_view(argv[i]) == "off") opts.frameLimit = 0;
             else if (positive(argv[i], n) && n >= 20 && n <= 480) opts.frameLimit = n;
-            else { fprintf(stderr, "Expected --fps 20 to 480, or off\n"); return 2; }
+            else return fail("Expected --fps 20 to 480, or off");
         }
         else if (flag == "--stats") opts.stats = true;
         else if (flag == "--trace") opts.trace = true;
         else if (flag == "--msaa") {
             if (++i >= argc || !positive(argv[i], samples) || (samples != 1 && samples != 2 && samples != 4)) {
-                fprintf(stderr, "Expected --msaa 1, 2 or 4\n");
-                return 2;
+                return fail("Expected --msaa 1, 2 or 4");
             }
         }
         else if (flag == "--resolution") {
             if (++i >= argc || !resolution(argv[i])) {
-                fprintf(stderr, "Expected --resolution WIDTHxHEIGHT (640x480 to 4096x4096)\n");
-                return 2;
+                return fail("Expected --resolution WIDTHxHEIGHT (640x480 to 4096x4096)");
             }
         }
         else if (flag == "--tutorial") opts.tutorial = opts.noMovies = true;
@@ -149,9 +147,10 @@ int main(int argc, char **argv) {
         else if (i+1 < argc && flag == "--frames" && positive(argv[++i], opts.frames)) {}
         else if (i+1 < argc && flag == "--step-ms" && positive(argv[++i], opts.step)) {}
         else {
-            fprintf(stderr, "Usage: %s [--assets DIR] [--profile DIR] [--no-movies] [--tutorial] [--no-sound] [--no-reverb] [--headless]"
-                " [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed] [--fps N|off] [--immortal] [--static-eyes] [--no-scratches] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]\n", argv[0]);
-            return flag == "--help" ? 0 : 2;
+            const std::string usage = std::string("Usage: Mafia ") + "[--assets DIR] [--profile DIR] [--no-movies] [--tutorial] [--no-sound] [--no-reverb] [--headless]"
+                " [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed] [--fps N|off] [--immortal] [--static-eyes] [--no-scratches] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]";
+            if (flag == "--help") { printf("%s\n", usage.c_str()); return 0; }
+            return fail("Unknown option " + std::string(flag) + "\n\n" + usage);
         }
     }
     if (opts.headless && !opts.frames) {
