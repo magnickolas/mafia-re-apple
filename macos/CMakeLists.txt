@@ -108,7 +108,8 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/Mafia.app/Contents/MacOS/Mafia"
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/make_app.py"
         "$<TARGET_FILE:Mafia>" "${CMAKE_BINARY_DIR}/Mafia.app"
+        "--icon=${CMAKE_CURRENT_SOURCE_DIR}/icon-mac1024.png"
         "$<$<BOOL:${MAFIA_DEPS_PREFIX}>:--licenses=${MAFIA_DEPS_PREFIX}/share/licenses>"
-    DEPENDS Mafia make_app.py
+    DEPENDS Mafia make_app.py icon-mac1024.png
     COMMENT "Assembling Mafia.app" COMMAND_EXPAND_LISTS)
 add_custom_target(app DEPENDS "${CMAKE_BINARY_DIR}/Mafia.app/Contents/MacOS/Mafia")

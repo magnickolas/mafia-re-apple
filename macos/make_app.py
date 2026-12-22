@@ -16,6 +16,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("exe", type=Path)
 parser.add_argument("app", type=Path)
 parser.add_argument("--version", default="1.0")
+parser.add_argument("--icon", type=Path, help="1024x1024 PNG for the app icon")
 parser.add_argument("--licenses", type=Path, help="licence texts of the bundled libraries, from deps.sh")
 args = parser.parse_args()
 
@@ -57,6 +58,7 @@ with (contents / "Info.plist").open("wb") as f:
         "CFBundlePackageType": "APPL",
         "CFBundleShortVersionString": args.version,
         "CFBundleVersion": args.version,
+        **({"CFBundleIconFile": "AppIcon"} if args.icon else {}),
         "LSApplicationCategoryType": "public.app-category.action-games",
         "LSArchitecturePriority": ["arm64"],
         "LSMinimumSystemVersion": "13.0",
@@ -65,6 +67,17 @@ with (contents / "Info.plist").open("wb") as f:
         "GCSupportsGameMode": True,
     }, f)
 (contents / "PkgInfo").write_text("APPL????")
+
+if args.icon:
+    iconset = tmp.with_name("AppIcon.iconset")
+    shutil.rmtree(iconset, ignore_errors=True)
+    iconset.mkdir()
+    for points in (16, 32, 128, 256, 512):
+        for scale in (1, 2):
+            name = f"icon_{points}x{points}{'@2x' if scale == 2 else ''}.png"
+            run("sips", "-z", str(points * scale), str(points * scale), str(args.icon), "--out", str(iconset / name))
+    run("iconutil", "-c", "icns", str(iconset), "-o", str(contents / "Resources" / "AppIcon.icns"))
+    shutil.rmtree(iconset)
 
 # Copy every non-system dependency, then point all references at the bundled copies.
 def resolve(ref, origin):
