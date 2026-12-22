@@ -17,13 +17,16 @@ For the decompilation itself and the byte-exact Windows build, see the
   and its own page in the Settings app.
 - **Controllers.** Xbox, PlayStation and MFi controllers, alongside the keyboard and mouse, with the console versions'
   separate layouts for walking and driving.
+- **Room reverb.** The game's EAX environmental audio, each place's own echo, played through
+  [OpenAL Soft](https://github.com/kcat/openal-soft) as [DSOAL](https://github.com/kcat/dsoal) does on Windows.
 - **Widescreen.** The 4:3 vertical view is kept on wide screens. The HUD, menus, map and radar are scaled to fit, and the
   startup movies are centred.
 - **Options**, each of which can be turned off:
   - moving eyes in close-ups, as [Mafia FusionFix](https://github.com/ThirteenAG/WidescreenFixesPack) restores them;
   - visible car scratches;
   - a frame limit other than the original 60;
-  - immortal Tommy, Paulie and Sam.
+  - immortal Tommy, Paulie and Sam;
+  - room reverb.
 
 The driving physics and the rest of the game's behaviour are kept as the original has them.
 
@@ -33,7 +36,7 @@ The driving physics and the rest of the game's behaviour are kept as the origina
 
 - An Apple Silicon Mac. Intel Macs are untested.
 - Xcode's command line tools and [Homebrew](https://brew.sh):
-  `brew install cmake ninja sdl3 ffmpeg libvorbis pkgconf`
+  `brew install cmake ninja sdl3 ffmpeg libvorbis openal-soft pkgconf`
 - The game installed somewhere. The folder must contain `a1.dta`.
 
 ### Build
@@ -81,6 +84,7 @@ Command–Return toggles fullscreen.
 | `--no-sound` | Run without audio. |
 | `--static-eyes` | Keep the patched models' fixed eyes. |
 | `--no-scratches` | Keep car scratches invisible, as the original. |
+| `--no-reverb` | Play without room reverb. |
 | `--immortal` | Tommy, Paulie and Sam take no damage from shots, fists or cars. |
 
 Testing options: `--headless`, `--frames N`, `--step-ms N`, `--replay FILE`, `--capture FILE.png`, `--stats`,
@@ -90,8 +94,8 @@ Testing options: `--headless`, `--frames N`, `--step-ms N`, `--replay FILE`, `--
 
 ### Build
 
-You need a Mac with Xcode, plus CMake, Ninja and Python 3. The first step downloads and builds SDL3, Ogg, Vorbis and a
-trimmed FFmpeg for the device.
+You need a Mac with Xcode, plus CMake, Ninja and Python 3. The first step downloads and builds SDL3, Ogg, Vorbis,
+OpenAL Soft and a trimmed FFmpeg for the device.
 
 ```sh
 ./macos/ios/deps.sh
@@ -119,7 +123,7 @@ The options live in the iOS Settings app, under **Apps → Mafia**, and take eff
 | Resolution | Screen (default), Half screen, 1080p TV, 720p TV |
 | Antialiasing | Off, 2×, 4× (default) |
 | Frame limit | 30, 40, 60 (original, default), 120, Off |
-| Movies, Moving eyes, Car scratches | on by default |
+| Movies, Moving eyes, Car scratches, Room reverb | on by default |
 | Immortal Tommy, Paulie and Sam | off by default |
 | Game on AirPlay display | on: the external display becomes the game's screen; off: it mirrors the device |
 | MIDI mouse adapter | on by default |
@@ -161,7 +165,7 @@ provided:
 | `main.cpp`, `host.cpp` | Startup, options, the SDL3 window, input, controllers and frame pacing. |
 | `files.cpp` | Win32 file calls over POSIX, with case-insensitive lookup and profile writes kept out of the game folder. |
 | `device.cpp`, `metal.mm`, `fixed.metal` | The subset of Direct3D 8 the engine uses, on Metal, with a shader that reproduces the fixed-function pipeline. |
-| `sound.cpp` | DirectSound, including 3D sound, mixed through SDL audio. |
+| `sound.cpp` | DirectSound and its 3D sound on OpenAL Soft, with EAX 3.0's room settings on its EAX reverb. |
 | `show.cpp` | Bink and AVI movies through FFmpeg, music through Vorbis. |
 | `collision.cpp` | Rebuilds the level's packed collision records for 64-bit. |
 | `ios/` | The iPhone's settings, AirPlay, MIDI mouse, icon and `.ipa` packaging. |
@@ -171,7 +175,7 @@ Changes to the game itself are made in place behind `#ifdef __APPLE__`.
 ## Status
 
 - Every story mission loads. A full playthrough has not been finished yet.
-- Not done: touch controls, EAX environmental audio, and checking that the Windows byte-exact build still matches after
+- Not done: touch controls, and checking that the Windows byte-exact build still matches after
   the port's edits.
 
 ## Credits and legal
@@ -179,5 +183,7 @@ Changes to the game itself are made in place behind `#ifdef __APPLE__`.
 - The decompilation: [Marvisak/mafia-re](https://github.com/Marvisak/mafia-re) and its contributors.
 - [Mafia FusionFix](https://github.com/ThirteenAG/WidescreenFixesPack), the reference for the moving eyes
   and the decals' depth bias.
+- [OpenAL Soft](https://github.com/kcat/openal-soft) (LGPL), which plays the sound; the iPhone build links it
+  statically. [DSOAL](https://github.com/kcat/dsoal) showed the way for EAX.
 - *Mafia* and its assets belong to their owners. This project is not affiliated with or endorsed by them, and it is
   meant for people who own the game.

@@ -8,7 +8,7 @@
 		<dict>
 			<key>Type</key><string>PSGroupSpecifier</string>
 			<key>Title</key><string>Video</string>
-			<key>FooterText</key><string>Takes effect the next time Mafia starts. TV sizes fill a 16:9 AirPlay display. The game was tuned at 60 fps: other frame limits may change how cars handle. Off follows the screen, up to 120 fps. Moving eyes uses the original close-up models of the main characters, whose eyes the game's patch froze. Car scratches shows the scrapes cars get, which the patch made invisible.</string>
+			<key>FooterText</key><string>Takes effect the next time Mafia starts. TV sizes fill a 16:9 AirPlay display. The game was tuned at 60 fps: other frame limits may change how cars handle. Off follows the screen, up to 120 fps. Moving eyes uses the original close-up models of the main characters, whose eyes the game's patch froze. Car scratches shows the scrapes cars get, which the patch made invisible. Room reverb plays the echo of each place, the game's EAX effect.</string>
 		</dict>
 		<dict>
 			<key>Type</key><string>PSMultiValueSpecifier</string>
@@ -50,6 +50,12 @@
 			<key>Type</key><string>PSToggleSwitchSpecifier</string>
 			<key>Title</key><string>Car scratches</string>
 			<key>Key</key><string>scratches</string>
+			<key>DefaultValue</key><true/>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSToggleSwitchSpecifier</string>
+			<key>Title</key><string>Room reverb</string>
+			<key>Key</key><string>reverb</string>
 			<key>DefaultValue</key><true/>
 		</dict>
 		<dict>

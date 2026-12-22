@@ -1,6 +1,7 @@
 // iPhone and iPad glue: the app's folders, its options from the Settings app, and a
 // mouse through a USB MIDI adapter (github.com/magnickolas/midi-mouse, vendored in
 // midi_mouse/).
+#import <AVFoundation/AVFoundation.h>
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 
@@ -13,6 +14,14 @@
 #include <cstdio>
 
 namespace mafia::ios {
+
+void startAudioSession() {
+    AVAudioSession *session = AVAudioSession.sharedInstance;
+    NSError *error = nil;
+    if (![session setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeDefault
+            options:AVAudioSessionCategoryOptionMixWithOthers error:&error] || ![session setActive:YES error:&error])
+        fprintf(stderr, "audio session: %s\n", error.localizedDescription.UTF8String);
+}
 
 std::filesystem::path documents() {
     NSString *path = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
@@ -31,6 +40,7 @@ static NSUserDefaults *defaults() {
         [u registerDefaults:@{
             @"resolution": @"screen", @"msaa": @4, @"fps": @60, @"movies": @YES,
             @"airplay": @YES, @"midi_mouse": @YES, @"immortal": @NO, @"moving_eyes": @YES, @"scratches": @YES,
+            @"reverb": @YES,
         }];
         return u;
     }();
@@ -63,6 +73,7 @@ Options options() {
     o.immortal = [defaults() boolForKey:@"immortal"];
     o.movingEyes = [defaults() boolForKey:@"moving_eyes"];
     o.scratches = [defaults() boolForKey:@"scratches"];
+    o.reverb = [defaults() boolForKey:@"reverb"];
     return o;
 }
 

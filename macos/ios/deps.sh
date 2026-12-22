@@ -3,7 +3,8 @@
 # Builds the iPhone's libraries, static and arm64, into WORK/prefix (default build/ios-deps),
 # or with SDK=iphonesimulator the Simulator's into WORK/prefix-sim:
 #   SDL3 3.4.22, libogg 1.3.6, libvorbis 1.3.7, and FFmpeg 9.1 with only what Mafia's
-#   movies need (Bink and AVI with Indeo, MS ADPCM and PCM audio) plus swscale and swresample.
+#   movies need (Bink and AVI with Indeo, MS ADPCM and PCM audio) plus swscale and swresample,
+#   and OpenAL Soft 1.25.2 (the game's sound and its EAX reverb) on Core Audio.
 # Needs Xcode, CMake, Ninja and curl.
 set -euo pipefail
 here=${0:A:h:h:h}
@@ -22,6 +23,11 @@ fetch https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.
 fetch https://downloads.xiph.org/releases/ogg/libogg-1.3.6.tar.gz libogg-1.3.6
 fetch https://downloads.xiph.org/releases/vorbis/libvorbis-1.3.7.tar.gz libvorbis-1.3.7
 fetch https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz ffmpeg-9.1 J
+fetch https://openal-soft.org/openal-releases/openal-soft-1.25.2.tar.bz2 openal-soft-1.25.2 j
+# Its fallback aligned operator new, meant for macOS before 10.13, also passes the version test on iOS, where it
+# replaces the system's for the whole app and fails for alignments below a pointer's (the reverb effect's)
+sed -i '' 's/^#if defined(MAC_OS_X_VERSION_MIN_REQUIRED) && MAC_OS_X_VERSION_MIN_REQUIRED < 101300$/#if 0  \/\/ deps.sh: not on iOS/' \
+  openal-soft-1.25.2/common/almalloc.cpp
 
 sdk=$(xcrun --sdk $sdkname --show-sdk-path)
 cmake_common=(-G Ninja -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64
@@ -38,6 +44,11 @@ build() {  # name source-dir cmake-args...
 [[ -f $prefix/lib/libSDL3.a ]] || build sdl3 SDL3-3.4.22 -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF -DSDL_EXAMPLES=OFF
 [[ -f $prefix/lib/libogg.a ]] || build ogg libogg-1.3.6 -DBUILD_SHARED_LIBS=OFF -DINSTALL_DOCS=OFF -DBUILD_TESTING=OFF
 build vorbis libvorbis-1.3.7 -DBUILD_SHARED_LIBS=OFF -DOGG_INCLUDE_DIR=$prefix/include -DOGG_LIBRARY=$prefix/lib/libogg.a
+[[ -f $prefix/lib/libopenal.a ]] || build openal openal-soft-1.25.2 -DLIBTYPE=STATIC -DALSOFT_UTILS=OFF \
+  -DALSOFT_EXAMPLES=OFF -DALSOFT_TESTS=OFF -DALSOFT_INSTALL_CONFIG=OFF -DALSOFT_INSTALL_HRTF_DATA=OFF \
+  -DALSOFT_INSTALL_AMBDEC_PRESETS=OFF -DALSOFT_INSTALL_EXAMPLES=OFF -DALSOFT_INSTALL_UTILS=OFF \
+  -DALSOFT_ENABLE_MODULES=OFF -DHAVE_WFUNCTION_EFFECTS=OFF -DALSOFT_RTKIT=OFF \
+  -DALSOFT_REQUIRE_COREAUDIO=ON -DALSOFT_BACKEND_SDL2=OFF -DALSOFT_BACKEND_SDL3=OFF -DALSOFT_BACKEND_WAVE=OFF
 
 echo "== ffmpeg"
 mkdir -p $w/build-ffmpeg$tag

@@ -10,11 +10,16 @@ struct Options {
     bool immortal = false;  // Tommy, Paulie and Sam take no damage
     bool movingEyes = true;  // the original close-up models, not the patch's
     bool scratches = true;  // car scratches drawn, as before the patch
+    bool reverb = true;  // EAX room reverb through OpenAL Soft
 };
 
 std::filesystem::path documents();  // shared with Finder and the Files app: the installation goes here
 std::filesystem::path profile();    // Library/Application Support/mafia-re: settings and saves
 Options options();                  // from the Settings app
+
+// The audio session SDL's audio set before OpenAL Soft took over the sound: playback that the silent switch doesn't
+// mute, mixed with other apps' audio
+void startAudioSession();
 
 void startMidiMouse();
 // The adapter's motion and wheel since the last call, and the buttons held. False until it has spoken.

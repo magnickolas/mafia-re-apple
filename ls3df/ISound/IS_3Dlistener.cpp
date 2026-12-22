@@ -168,7 +168,12 @@ LS3D_RESULT ISND_3Dlistener::SetEAXProperty(int property, uint value)
 LS3D_RESULT ISND_3Dlistener::SetEAX3Property(DWORD property, void *data, DWORD size)
 {
 #ifdef __APPLE__
-    return I3DERR_UNSUPPORTED;
+    // Only the whole set, which is all I3D_scene sends
+    if (!(pISndDriver->GetCreateFlags() & ISNDINIT_EAX30) || property != DSPROPERTY_EAXLISTENER_ALLPARAMETERS
+        || size < sizeof(EAXLISTENERPROPERTIES))
+        return I3DERR_UNSUPPORTED;
+    pISndDriver->GetDSInterface()->SetReverb(data);
+    return I3D_OK;
 #else
     if (!pISndDriver->GetEaxPropertySet() || !(pISndDriver->GetCreateFlags() & ISNDINIT_EAX30))
         return I3DERR_UNSUPPORTED;
@@ -182,7 +187,13 @@ LS3D_RESULT ISND_3Dlistener::SetEAX3Property(DWORD property, void *data, DWORD s
 LS3D_RESULT ISND_3Dlistener::GetEAX3Property(DWORD property, void *data, DWORD size, DWORD *returned)
 {
 #ifdef __APPLE__
-    return I3DERR_UNSUPPORTED;
+    if (!(pISndDriver->GetCreateFlags() & ISNDINIT_EAX30) || property != DSPROPERTY_EAXLISTENER_ALLPARAMETERS
+        || size < sizeof(EAXLISTENERPROPERTIES))
+        return I3DERR_UNSUPPORTED;
+    pISndDriver->GetDSInterface()->GetReverb(data);
+    if (returned)
+        *returned = sizeof(EAXLISTENERPROPERTIES);
+    return I3D_OK;
 #else
     if (!pISndDriver->GetEaxPropertySet() || !(pISndDriver->GetCreateFlags() & ISNDINIT_EAX30))
         return I3DERR_UNSUPPORTED;

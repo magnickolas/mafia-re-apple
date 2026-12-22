@@ -226,7 +226,7 @@ LS3D_RESULT ISND_driver::CreateListener(ISND_3Dlistener **listener)
 #ifdef __APPLE__
 bool ISND_driver::InitDSound(void *, int, int, int, uint flags)
 {
-    create_flags = flags | ISNDINIT_NOEAX | ISNDINIT_NOHWCHANNELS;
+    create_flags = flags | ISNDINIT_NOHWCHANNELS;
     min_freq = 100;
     max_freq = 200000;
     lpDS8 = new IDirectSound8;
@@ -236,6 +236,38 @@ bool ISND_driver::InitDSound(void *, int, int, int, uint flags)
         return false;
     }
     ds_listener8 = new IDirectSound3DListener;
+    // OpenAL Soft's EAX reverb stands in for EAX 3.0's listener, unless the settings turn EAX off. It starts as the
+    // Windows path below leaves it: the generic preset with the room effect off, until a sector sets its own.
+    if (!(flags & ISNDINIT_NOEAX) && lpDS8->HasReverb()) {
+        create_flags |= ISNDINIT_EAX30;
+        EAXLISTENERPROPERTIES props;
+        props.ulEnvironment = EAX_ENVIRONMENT_UNDEFINED;
+        props.ulFlags = EAXLISTENERFLAGS_DEFAULT;
+        props.flEnvironmentSize = EAXLISTENER_DEFAULTENVIRONMENTSIZE;
+        props.lRoomLF = 0;
+        props.lRoomHF = -100;
+        props.flDecayTime = 1.49f;
+        props.flDecayHFRatio = 0.83f;
+        props.lReflections = -2602;
+        props.flReflectionsDelay = 0.007f;
+        props.lReverb = 200;
+        props.flReverbDelay = 0.011f;
+        props.flEnvironmentDiffusion = 1.0f;
+        props.flDecayLFRatio = 1.0f;
+        props.lRoom = EAXLISTENER_MINROOM;
+        props.flEchoTime = 0.25f;
+        props.flEchoDepth = 0.0f;
+        props.flModulationTime = 0.25f;
+        props.flModulationDepth = 0.0f;
+        props.flRoomRolloffFactor = 0.0f;
+        props.flAirAbsorptionHF = -5.0f;
+        props.flHFReference = 5000.0f;
+        props.flLFReference = 250.0f;
+        props.vReflectionsPan.x = props.vReflectionsPan.y = props.vReflectionsPan.z = 0.0f;
+        props.vReverbPan.x = props.vReverbPan.y = props.vReverbPan.z = 0.0f;
+        lpDS8->SetReverb(&props);
+    } else
+        create_flags |= ISNDINIT_NOEAX;
     return true;
 }
 #else

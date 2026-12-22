@@ -48,6 +48,11 @@ endif()
 find_package(SDL3 CONFIG REQUIRED)
 add_executable(Mafia main.cpp host.cpp sound.cpp)
 target_link_libraries(Mafia PRIVATE game ls3df rw_data SDL3::SDL3)
+# OpenAL Soft, not Apple's deprecated OpenAL framework: the EAX reverb comes from its EFX extension. Homebrew keeps
+# it out of the default prefix.
+find_package(Threads REQUIRED)    # the static library's (iOS) link interface names it
+find_package(OpenAL CONFIG REQUIRED HINTS /opt/homebrew/opt/openal-soft /usr/local/opt/openal-soft)
+target_link_libraries(Mafia PRIVATE OpenAL::OpenAL)
 
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/fixed.metal")
 file(READ fixed.metal shader)
@@ -69,7 +74,8 @@ if(IOS)
     target_link_libraries(Mafia PRIVATE ${FFMPEG_STATIC_LIBRARIES})
     target_sources(Mafia PRIVATE ios/ios.mm ios/airplay.mm ios/midi_mouse/midi_mouse_coremidi.c)
     set_source_files_properties(ios/ios.mm ios/airplay.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
-    target_link_libraries(Mafia PRIVATE "-framework UIKit" "-framework CoreMIDI" "-framework CoreFoundation")
+    target_link_libraries(Mafia PRIVATE "-framework UIKit" "-framework CoreMIDI" "-framework CoreFoundation"
+        "-framework AVFoundation")
 else()
     target_link_libraries(Mafia PRIVATE PkgConfig::FFMPEG)
 endif()

@@ -1,109 +1,230 @@
+// DirectSound 8 on OpenAL Soft. The engine's buffers are static: it writes a sound once through Lock and plays it, or
+// its duplicates, many times. 3D buffers are positioned by OpenAL and sent to an EAX reverb, whose parameters the
+// engine sets per sector through EAX 3.0's listener properties, as DSOAL does on Windows.
+#define AL_ALEXT_PROTOTYPES
 #include <dsound.h>
+#include "ISound/eax.h"
+#include <AL/al.h>
+#include <AL/alc.h>
+#include <AL/alext.h>
+#include <AL/efx.h>
 #include <SDL3/SDL.h>
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <mutex>
 #include <set>
 
+struct SoundData {
+    std::vector<BYTE> pcm;
+    ALuint buffer = 0;
+    ~SoundData() { if (buffer) alDeleteBuffers(1, &buffer); }
+};
+
 namespace {
-constexpr int rate = 48000;
-SDL_AudioStream *audio;
-std::mutex gate;
-std::set<IDirectSoundBuffer *> playing;
+ALCdevice *device;
+ALCcontext *context;
+ALuint slot, reverb;                    // the auxiliary effect slot and its EAX reverb, 0 without EFX
+EAXLISTENERPROPERTIES eax = {};
+std::recursive_mutex gate;
+std::set<IDirectSoundBuffer *> voices;
 DS3DLISTENER listener = {sizeof(DS3DLISTENER), {}, {}, {0,0,1}, {0,1,0}, 1, 1, 1};
 
-float amplitude(LONG db) {
-    return db <= DSBVOLUME_MIN ? 0.0f : std::pow(10.0f, std::min(db, 0) / 2000.0f);
+float amplitude(LONG mb) {
+    return mb <= DSBVOLUME_MIN ? 0.0f : std::pow(10.0f, std::min(long(mb), 0L) / 2000.0f);
 }
-float dot(D3DVECTOR a, D3DVECTOR b) { return a.x*b.x + a.y*b.y + a.z*b.z; }
-D3DVECTOR cross(D3DVECTOR a, D3DVECTOR b) {
-    return {a.y*b.z - a.z*b.y, a.z*b.x - a.x*b.z, a.x*b.y - a.y*b.x};
+// DirectSound's space is left-handed, OpenAL's right-handed
+void vector3(ALuint source, ALenum param, D3DVECTOR v) { alSource3f(source, param, v.x, v.y, -v.z); }
+
+ALenum alFormat(const WAVEFORMATEX &f) {
+    if (f.nChannels == 1) return f.wBitsPerSample == 8 ? AL_FORMAT_MONO8 : AL_FORMAT_MONO16;
+    return f.wBitsPerSample == 8 ? AL_FORMAT_STEREO8 : AL_FORMAT_STEREO16;
 }
 
-bool mix(IDirectSoundBuffer &s, float *out, int frames) {
-    auto &fmt = s.format;
-    float gain = s.gain, pan = s.pan, pitch = s.frequency / rate;
-    if (s.spatial) {
-        auto &p = listener.vPosition;
-        D3DVECTOR d{s.position.x-p.x, s.position.y-p.y, s.position.z-p.z};
-        float dist = sqrtf(dot(d,d));
-        if (dist > 0.001f) {
-            pan = dot(d, cross(listener.vOrientTop, listener.vOrientFront)) / dist;
-            float near = std::max(s.minDistance, .001f);
-            float delta = std::max(0.0f, std::min(dist, s.maxDistance)-near);
-            gain *= near / (near + delta * listener.flRolloffFactor);
-            if (s.inner < 360 && dot(s.direction,s.direction) > 0) {
-                float cosine = -dot(s.direction, d) / (dist * sqrtf(dot(s.direction,s.direction)));
-                float angle = 360.0f/M_PI * acosf(std::clamp(cosine, -1.0f, 1.0f));
-                float amount = std::clamp((angle-s.inner)/std::max(0.001f,s.outer-s.inner), 0.0f, 1.0f);
-                gain *= 1 + (s.outside-1)*amount;
+// Everything but the play state, from the buffer's fields
+void apply(IDirectSoundBuffer &b) {
+    ALuint s = b.source;
+    if (!s) return;
+    alSourcef(s, AL_GAIN, b.gain);
+    alSourcef(s, AL_PITCH, std::clamp(b.frequency / b.format.nSamplesPerSec, 0.01f, 8.0f));
+    alSourcei(s, AL_LOOPING, b.looping);
+    if (b.positional) {
+        alSourcei(s, AL_SOURCE_RELATIVE, AL_FALSE);
+        vector3(s, AL_POSITION, b.position);
+        vector3(s, AL_VELOCITY, b.velocity);
+        vector3(s, AL_DIRECTION, b.direction);
+        alSourcef(s, AL_REFERENCE_DISTANCE, std::max(b.minDistance, 0.001f));
+        alSourcef(s, AL_MAX_DISTANCE, std::max(b.maxDistance, b.minDistance));
+        alSourcef(s, AL_ROLLOFF_FACTOR, listener.flRolloffFactor);
+        alSourcef(s, AL_CONE_INNER_ANGLE, b.inner);
+        alSourcef(s, AL_CONE_OUTER_ANGLE, b.outer);
+        alSourcef(s, AL_CONE_OUTER_GAIN, b.outside);
+        alSource3i(s, AL_AUXILIARY_SEND_FILTER, slot ? ALint(slot) : AL_EFFECTSLOT_NULL, 0, AL_FILTER_NULL);
+    } else {
+        // At the listener, panned, and dry: EAX processed only 3D buffers
+        float pan = std::clamp(b.pan, -1.0f, 1.0f);
+        alSourcei(s, AL_SOURCE_RELATIVE, AL_TRUE);
+        alSource3f(s, AL_POSITION, pan, 0, -std::sqrt(1 - pan*pan));
+        alSource3f(s, AL_VELOCITY, 0, 0, 0);
+        alSource3f(s, AL_DIRECTION, 0, 0, 0);
+        alSourcef(s, AL_ROLLOFF_FACTOR, 0);
+        alSource3i(s, AL_AUXILIARY_SEND_FILTER, AL_EFFECTSLOT_NULL, 0, AL_FILTER_NULL);
+    }
+}
+
+// A source for the buffer, taking one from a stopped buffer when OpenAL has none left
+bool attach(IDirectSoundBuffer &b) {
+    if (b.source) return true;
+    alGetError();
+    alGenSources(1, &b.source);
+    if (alGetError() != AL_NO_ERROR) {
+        b.source = 0;
+        for (auto *other : voices) {
+            if (!other->source) continue;
+            ALint state;
+            alGetSourcei(other->source, AL_SOURCE_STATE, &state);
+            if (state == AL_STOPPED || state == AL_INITIAL) {
+                b.source = other->source;
+                other->source = 0;
+                alSourcei(b.source, AL_BUFFER, 0);
+                break;
             }
-            float factor = listener.flDopplerFactor * listener.flDistanceFactor / dist;
-            float relative = factor * (dot(listener.vVelocity,d) - dot(s.velocity,d));
-            pitch *= std::clamp(1.0f + relative/343.0f, .5f, 2.0f);
         }
+        if (!b.source) return false;
     }
-    pan = std::clamp(pan, -1.0f, 1.0f);
-    float left = gain * std::min(1.0f,1.0f-pan), right = gain * std::min(1.0f,1.0f+pan);
-    auto src = s.pcm->data();
-    const auto count = s.pcm->size()/fmt.nBlockAlign;
-    auto sample = [&](size_t i) {
-        return fmt.wBitsPerSample == 8 ? (src[i]-128)/128.0f : ((const int16_t *)src)[i]/32768.0f;
-    };
-    for (int i=0; i<frames; ++i) {
-        if (s.cursor >= count) {
-            if (!s.looping) { s.cursor = 0; return false; }
-            s.cursor = fmod(s.cursor, count);
-        }
-        size_t a = size_t(s.cursor), b = a+1 < count ? a+1 : s.looping ? 0 : a;
-        float frac = s.cursor - a;
-        auto at = [&](int c) {
-            return sample(a*fmt.nChannels+c)*(1-frac) + sample(b*fmt.nChannels+c)*frac;
-        };
-        out[2*i] += at(0) * left;
-        out[2*i+1] += at(fmt.nChannels-1) * right;
-        s.cursor += pitch;
-    }
+    alSourcei(b.source, AL_BUFFER, b.data->buffer);
+    apply(b);
+    if (b.offset) alSourcei(b.source, AL_BYTE_OFFSET, b.offset);
+    b.offset = 0;
     return true;
 }
-void SDLCALL fill(void *, SDL_AudioStream *stream, int bytes, int) {
-    while (bytes > 0) {
-        float samples[2048] = {};
-        int frames = std::min(1024, (bytes+7)/8);
-        {
-            std::lock_guard lock(gate);
-            for (auto it = playing.begin(); it != playing.end();) {
-                if (mix(**it, samples, frames)) ++it;
-                else it = playing.erase(it);
-            }
-        }
-        if (!SDL_PutAudioStreamData(stream, samples, frames*8)) break;
-        bytes -= frames*8;
-    }
+
+// iOS stops the output while the app is away: pause the device with it and start it again on return
+bool SDLCALL lifecycle(void *, SDL_Event *e) {
+    if (!device || !alcIsExtensionPresent(device, "ALC_SOFT_pause_device")) return true;
+    if (e->type == SDL_EVENT_WILL_ENTER_BACKGROUND) alcDevicePauseSOFT(device);
+    else if (e->type == SDL_EVENT_DID_ENTER_FOREGROUND) alcDeviceResumeSOFT(device);
+    return true;
+}
+
+// EAX 3.0's listener on EFX's EAX reverb, converted as OpenAL Soft's own EAX layer does (EaxReverbCommitter::commit)
+void updateReverb() {
+    if (!reverb) return;
+    auto gain = [](float mb) { return mb <= -10000.0f ? 0.0f : std::pow(10.0f, mb / 2000.0f); };
+    auto set = [](ALenum p, float v, float lo, float hi) { alEffectf(reverb, p, std::clamp(v, lo, hi)); };
+    float size = eax.flEnvironmentSize;
+    set(AL_EAXREVERB_DENSITY, size*size*size / 16.0f, AL_EAXREVERB_MIN_DENSITY, AL_EAXREVERB_MAX_DENSITY);
+    set(AL_EAXREVERB_DIFFUSION, eax.flEnvironmentDiffusion, AL_EAXREVERB_MIN_DIFFUSION, AL_EAXREVERB_MAX_DIFFUSION);
+    set(AL_EAXREVERB_GAIN, gain(eax.lRoom), AL_EAXREVERB_MIN_GAIN, AL_EAXREVERB_MAX_GAIN);
+    set(AL_EAXREVERB_GAINHF, gain(eax.lRoomHF), AL_EAXREVERB_MIN_GAINHF, AL_EAXREVERB_MAX_GAINHF);
+    set(AL_EAXREVERB_GAINLF, gain(eax.lRoomLF), AL_EAXREVERB_MIN_GAINLF, AL_EAXREVERB_MAX_GAINLF);
+    set(AL_EAXREVERB_DECAY_TIME, eax.flDecayTime, AL_EAXREVERB_MIN_DECAY_TIME, AL_EAXREVERB_MAX_DECAY_TIME);
+    set(AL_EAXREVERB_DECAY_HFRATIO, eax.flDecayHFRatio, AL_EAXREVERB_MIN_DECAY_HFRATIO,
+        AL_EAXREVERB_MAX_DECAY_HFRATIO);
+    set(AL_EAXREVERB_DECAY_LFRATIO, eax.flDecayLFRatio, AL_EAXREVERB_MIN_DECAY_LFRATIO,
+        AL_EAXREVERB_MAX_DECAY_LFRATIO);
+    set(AL_EAXREVERB_REFLECTIONS_GAIN, gain(eax.lReflections), AL_EAXREVERB_MIN_REFLECTIONS_GAIN,
+        AL_EAXREVERB_MAX_REFLECTIONS_GAIN);
+    set(AL_EAXREVERB_REFLECTIONS_DELAY, eax.flReflectionsDelay, AL_EAXREVERB_MIN_REFLECTIONS_DELAY,
+        AL_EAXREVERB_MAX_REFLECTIONS_DELAY);
+    float pan1[3] = {eax.vReflectionsPan.x, eax.vReflectionsPan.y, eax.vReflectionsPan.z};
+    alEffectfv(reverb, AL_EAXREVERB_REFLECTIONS_PAN, pan1);
+    set(AL_EAXREVERB_LATE_REVERB_GAIN, gain(eax.lReverb), AL_EAXREVERB_MIN_LATE_REVERB_GAIN,
+        AL_EAXREVERB_MAX_LATE_REVERB_GAIN);
+    set(AL_EAXREVERB_LATE_REVERB_DELAY, eax.flReverbDelay, AL_EAXREVERB_MIN_LATE_REVERB_DELAY,
+        AL_EAXREVERB_MAX_LATE_REVERB_DELAY);
+    float pan2[3] = {eax.vReverbPan.x, eax.vReverbPan.y, eax.vReverbPan.z};
+    alEffectfv(reverb, AL_EAXREVERB_LATE_REVERB_PAN, pan2);
+    set(AL_EAXREVERB_ECHO_TIME, eax.flEchoTime, AL_EAXREVERB_MIN_ECHO_TIME, AL_EAXREVERB_MAX_ECHO_TIME);
+    set(AL_EAXREVERB_ECHO_DEPTH, eax.flEchoDepth, AL_EAXREVERB_MIN_ECHO_DEPTH, AL_EAXREVERB_MAX_ECHO_DEPTH);
+    set(AL_EAXREVERB_MODULATION_TIME, eax.flModulationTime, AL_EAXREVERB_MIN_MODULATION_TIME,
+        AL_EAXREVERB_MAX_MODULATION_TIME);
+    set(AL_EAXREVERB_MODULATION_DEPTH, eax.flModulationDepth, AL_EAXREVERB_MIN_MODULATION_DEPTH,
+        AL_EAXREVERB_MAX_MODULATION_DEPTH);
+    set(AL_EAXREVERB_AIR_ABSORPTION_GAINHF, gain(eax.flAirAbsorptionHF), AL_EAXREVERB_MIN_AIR_ABSORPTION_GAINHF,
+        AL_EAXREVERB_MAX_AIR_ABSORPTION_GAINHF);
+    set(AL_EAXREVERB_HFREFERENCE, eax.flHFReference, AL_EAXREVERB_MIN_HFREFERENCE, AL_EAXREVERB_MAX_HFREFERENCE);
+    set(AL_EAXREVERB_LFREFERENCE, eax.flLFReference, AL_EAXREVERB_MIN_LFREFERENCE, AL_EAXREVERB_MAX_LFREFERENCE);
+    set(AL_EAXREVERB_ROOM_ROLLOFF_FACTOR, eax.flRoomRolloffFactor, AL_EAXREVERB_MIN_ROOM_ROLLOFF_FACTOR,
+        AL_EAXREVERB_MAX_ROOM_ROLLOFF_FACTOR);
+    alEffecti(reverb, AL_EAXREVERB_DECAY_HFLIMIT, (eax.ulFlags & 0x20) ? AL_TRUE : AL_FALSE);
+    alAuxiliaryEffectSloti(slot, AL_EFFECTSLOT_EFFECT, reverb);
 }
 }
 
 bool IDirectSound8::start() {
-    SDL_AudioSpec spec{SDL_AUDIO_F32,2,rate};
-    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) return false;
-    audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, fill, nullptr);
-    return audio && SDL_ResumeAudioStreamDevice(audio);
+    device = alcOpenDevice(nullptr);
+    if (!device) return false;
+    // Room for every voice the engine keeps (it holds a buffer per sound object), and one reverb send each
+    const ALCint attrs[] = {ALC_MONO_SOURCES, 1024, ALC_STEREO_SOURCES, 128, ALC_MAX_AUXILIARY_SENDS, 1, 0};
+    context = alcCreateContext(device, attrs);
+    if (!context || !alcMakeContextCurrent(context)) {
+        if (context) alcDestroyContext(context);
+        alcCloseDevice(device);
+        context = nullptr;
+        device = nullptr;
+        return false;
+    }
+    alDistanceModel(AL_INVERSE_DISTANCE_CLAMPED);    // DirectSound's rolloff between min and max distance
+    SDL_AddEventWatch(lifecycle, nullptr);
+    if (alcIsExtensionPresent(device, "ALC_EXT_EFX")) {
+        alGetError();
+        alGenAuxiliaryEffectSlots(1, &slot);
+        alGenEffects(1, &reverb);
+        alEffecti(reverb, AL_EFFECT_TYPE, AL_EFFECT_EAXREVERB);
+        if (alGetError() != AL_NO_ERROR) {
+            if (reverb) alDeleteEffects(1, &reverb);
+            if (slot) alDeleteAuxiliaryEffectSlots(1, &slot);
+            slot = reverb = 0;
+        }
+    }
+    fprintf(stderr, "Sound: OpenAL Soft on %s%s\n", alcGetString(device, ALC_DEVICE_SPECIFIER),
+        reverb ? ", EAX reverb" : "");
+    return true;
 }
 void IDirectSound8::Release() {
-    if (audio) SDL_DestroyAudioStream(audio);
-    audio = nullptr;
-    playing.clear();
+    {
+        std::lock_guard lock(gate);
+        for (auto *b : voices) {
+            if (b->source) alDeleteSources(1, &b->source);
+            b->source = 0;
+        }
+    }
+    if (reverb) alDeleteEffects(1, &reverb);
+    if (slot) alDeleteAuxiliaryEffectSlots(1, &slot);
+    slot = reverb = 0;
+    SDL_RemoveEventWatch(lifecycle, nullptr);
+    alcMakeContextCurrent(nullptr);
+    if (context) alcDestroyContext(context);
+    if (device) alcCloseDevice(device);
+    context = nullptr;
+    device = nullptr;
     delete this;
+}
+bool IDirectSound8::HasReverb() { return reverb != 0; }
+void IDirectSound8::SetReverb(const void *p) {
+    std::lock_guard lock(gate);
+    eax = *static_cast<const EAXLISTENERPROPERTIES *>(p);
+    updateReverb();
+}
+void IDirectSound8::GetReverb(void *p) {
+    std::lock_guard lock(gate);
+    *static_cast<EAXLISTENERPROPERTIES *>(p) = eax;
 }
 HRESULT IDirectSound8::CreateSoundBuffer(const DSBUFFERDESC *desc, IDirectSoundBuffer **out, void *) {
     auto &f = *desc->lpwfxFormat;
     if (f.wFormatTag != WAVE_FORMAT_PCM || !f.nSamplesPerSec || (f.nChannels != 1 && f.nChannels != 2) ||
         (f.wBitsPerSample != 8 && f.wBitsPerSample != 16) || f.nBlockAlign != f.nChannels*f.wBitsPerSample/8 ||
         desc->dwBufferBytes < f.nBlockAlign) return -1;
+    std::lock_guard lock(gate);
     auto voice = new IDirectSound3DBuffer;
     voice->format = f;
     voice->frequency = f.nSamplesPerSec;
-    voice->spatial = desc->dwFlags & DSBCAPS_CTRL3D;
-    voice->pcm = std::make_shared<std::vector<BYTE>>(desc->dwBufferBytes);
+    voice->spatial = voice->positional = desc->dwFlags & DSBCAPS_CTRL3D;
+    voice->data = std::make_shared<SoundData>();
+    voice->data->pcm.resize(desc->dwBufferBytes - desc->dwBufferBytes % f.nBlockAlign);
+    alGenBuffers(1, &voice->data->buffer);
+    voices.insert(voice);
     *out = voice;
     return S_OK;
 }
@@ -111,6 +232,9 @@ HRESULT IDirectSound8::DuplicateSoundBuffer(IDirectSoundBuffer *src, IDirectSoun
     std::lock_guard lock(gate);
     auto copy = new IDirectSound3DBuffer(*static_cast<IDirectSound3DBuffer *>(src));
     copy->refs = 1;
+    copy->source = 0;
+    copy->offset = 0;
+    voices.insert(copy);
     *out = copy;
     return S_OK;
 }
@@ -122,70 +246,145 @@ HRESULT IDirectSoundBuffer::QueryInterface(SoundInterface type, void **out) {
 }
 ULONG IDirectSoundBuffer::Release() {
     unsigned n = --refs;
-    if (!n) { Stop(); delete this; }
+    if (!n) {
+        std::lock_guard lock(gate);
+        if (source) alDeleteSources(1, &source);
+        voices.erase(this);
+        delete this;
+    }
     return n;
 }
 HRESULT IDirectSoundBuffer::Lock(DWORD, DWORD, void **out, DWORD *size, void **, DWORD *, DWORD) {
-    *out = pcm->data();
-    *size = pcm->size();
+    *out = data->pcm.data();
+    *size = data->pcm.size();
+    return S_OK;
+}
+HRESULT IDirectSoundBuffer::Unlock(void *, DWORD, void *, DWORD) {
+    std::lock_guard lock(gate);
+    // A buffer can't be refilled while a source holds it; the engine only fills new ones
+    alBufferData(data->buffer, alFormat(format), data->pcm.data(), ALsizei(data->pcm.size()),
+        ALsizei(this->format.nSamplesPerSec));
     return S_OK;
 }
 HRESULT IDirectSoundBuffer::Play(DWORD, DWORD, DWORD flags) {
     std::lock_guard lock(gate);
     looping = flags & DSBPLAY_LOOPING;
-    playing.insert(this);
+    if (!attach(*this)) return -1;
+    alSourcei(source, AL_LOOPING, looping);
+    ALint state;
+    alGetSourcei(source, AL_SOURCE_STATE, &state);
+    if (state != AL_PLAYING) alSourcePlay(source);
     return S_OK;
 }
-HRESULT IDirectSoundBuffer::Stop() { std::lock_guard lock(gate); playing.erase(this); return S_OK; }
+// DirectSound's Stop keeps the position, as a pause
+HRESULT IDirectSoundBuffer::Stop() {
+    std::lock_guard lock(gate);
+    if (source) {
+        ALint state;
+        alGetSourcei(source, AL_SOURCE_STATE, &state);
+        if (state == AL_PLAYING) alSourcePause(source);
+    }
+    return S_OK;
+}
 HRESULT IDirectSoundBuffer::GetStatus(DWORD *out) {
     std::lock_guard lock(gate);
-    *out = playing.count(this) ? DSBSTATUS_PLAYING : 0;
+    ALint state = AL_STOPPED;
+    if (source) alGetSourcei(source, AL_SOURCE_STATE, &state);
+    *out = state == AL_PLAYING ? DSBSTATUS_PLAYING : 0;
     return S_OK;
 }
 HRESULT IDirectSoundBuffer::GetCurrentPosition(DWORD *pos, DWORD *) {
     std::lock_guard lock(gate);
-    *pos = DWORD(cursor)*format.nBlockAlign;
+    ALint at = offset;
+    if (source) alGetSourcei(source, AL_BYTE_OFFSET, &at);
+    *pos = DWORD(at);
     return S_OK;
 }
 HRESULT IDirectSoundBuffer::SetCurrentPosition(DWORD pos) {
     std::lock_guard lock(gate);
-    cursor = pos/format.nBlockAlign;
+    pos -= pos % format.nBlockAlign;
+    if (pos >= data->pcm.size()) pos = 0;
+    if (source) {
+        ALint state;
+        alGetSourcei(source, AL_SOURCE_STATE, &state);
+        // A stopped source restarts from its beginning: rewind it so the offset holds
+        if (state == AL_STOPPED) alSourceRewind(source);
+        alSourcei(source, AL_BYTE_OFFSET, pos);
+    } else
+        offset = pos;
     return S_OK;
 }
 HRESULT IDirectSoundBuffer::SetFrequency(DWORD hz) {
     std::lock_guard lock(gate);
     frequency = hz ? hz : format.nSamplesPerSec;
+    if (source) alSourcef(source, AL_PITCH, std::clamp(frequency / format.nSamplesPerSec, 0.01f, 8.0f));
     return S_OK;
 }
 HRESULT IDirectSoundBuffer::SetPan(LONG p) {
     std::lock_guard lock(gate);
-    pan = copysignf(1-amplitude(-abs(p)), float(p));
+    pan = copysignf(1-amplitude(-labs(p)), float(p));
+    apply(*this);
     return S_OK;
 }
-HRESULT IDirectSoundBuffer::SetVolume(LONG v) { std::lock_guard lock(gate); gain=amplitude(v); return S_OK; }
+HRESULT IDirectSoundBuffer::SetVolume(LONG v) {
+    std::lock_guard lock(gate);
+    gain = amplitude(v);
+    if (source) alSourcef(source, AL_GAIN, gain);
+    return S_OK;
+}
 HRESULT IDirectSound3DBuffer::SetPosition(float x,float y,float z,DWORD) {
-    std::lock_guard lock(gate); position = {x,y,z}; return S_OK;
+    std::lock_guard lock(gate);
+    position = {x,y,z};
+    if (source && positional) vector3(source, AL_POSITION, position);
+    return S_OK;
 }
 HRESULT IDirectSound3DBuffer::SetVelocity(float x,float y,float z,DWORD) {
-    std::lock_guard lock(gate); velocity = {x,y,z}; return S_OK;
+    std::lock_guard lock(gate);
+    velocity = {x,y,z};
+    if (source && positional) vector3(source, AL_VELOCITY, velocity);
+    return S_OK;
 }
 HRESULT IDirectSound3DBuffer::SetConeOrientation(float x,float y,float z,DWORD) {
-    std::lock_guard lock(gate); direction = {x,y,z}; return S_OK;
+    std::lock_guard lock(gate);
+    direction = {x,y,z};
+    if (source && positional) vector3(source, AL_DIRECTION, direction);
+    return S_OK;
 }
-HRESULT IDirectSound3DBuffer::SetMinDistance(float v,DWORD) { std::lock_guard lock(gate); minDistance=v; return S_OK; }
-HRESULT IDirectSound3DBuffer::SetMaxDistance(float v,DWORD) { std::lock_guard lock(gate); maxDistance=v; return S_OK; }
+HRESULT IDirectSound3DBuffer::SetMinDistance(float v,DWORD) {
+    std::lock_guard lock(gate); minDistance = v; apply(*this); return S_OK;
+}
+HRESULT IDirectSound3DBuffer::SetMaxDistance(float v,DWORD) {
+    std::lock_guard lock(gate); maxDistance = v; apply(*this); return S_OK;
+}
 HRESULT IDirectSound3DBuffer::SetConeAngles(DWORD i,DWORD o,DWORD) {
-    std::lock_guard lock(gate); inner=i; outer=o; return S_OK;
+    std::lock_guard lock(gate); inner = i; outer = o; apply(*this); return S_OK;
 }
 HRESULT IDirectSound3DBuffer::SetConeOutsideVolume(LONG v,DWORD) {
-    std::lock_guard lock(gate); outside=amplitude(v); return S_OK;
+    std::lock_guard lock(gate); outside = amplitude(v); apply(*this); return S_OK;
 }
+// DS3DMODE_DISABLE plays the 3D buffer at the listener, without 3D processing
 HRESULT IDirectSound3DBuffer::SetMode(DWORD mode,DWORD) {
-    std::lock_guard lock(gate); spatial=mode != DS3DMODE_DISABLE; return S_OK;
+    std::lock_guard lock(gate);
+    bool on = spatial && mode != DS3DMODE_DISABLE;
+    if (on != positional) { positional = on; apply(*this); }
+    return S_OK;
 }
 HRESULT IDirectSound3DListener::SetAllParameters(const DS3DLISTENER *p,DWORD) {
-    std::lock_guard lock(gate); listener=*p; return S_OK;
+    std::lock_guard lock(gate);
+    bool rolloff = p->flRolloffFactor != listener.flRolloffFactor;
+    listener = *p;
+    alListener3f(AL_POSITION, p->vPosition.x, p->vPosition.y, -p->vPosition.z);
+    alListener3f(AL_VELOCITY, p->vVelocity.x, p->vVelocity.y, -p->vVelocity.z);
+    float orient[6] = {p->vOrientFront.x, p->vOrientFront.y, -p->vOrientFront.z,
+        p->vOrientTop.x, p->vOrientTop.y, -p->vOrientTop.z};
+    alListenerfv(AL_ORIENTATION, orient);
+    alDopplerFactor(std::max(p->flDopplerFactor, 0.0f));
+    if (p->flDistanceFactor > 0) alSpeedOfSound(343.3f / p->flDistanceFactor);
+    if (rolloff)
+        for (auto *b : voices)
+            if (b->source && b->positional) alSourcef(b->source, AL_ROLLOFF_FACTOR, listener.flRolloffFactor);
+    return S_OK;
 }
 HRESULT IDirectSound3DListener::GetAllParameters(DS3DLISTENER *p) {
-    std::lock_guard lock(gate); *p=listener; return S_OK;
+    std::lock_guard lock(gate); *p = listener; return S_OK;
 }

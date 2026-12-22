@@ -16,6 +16,7 @@
 #endif
 
 static bool noSound;
+static bool noReverb;   // EAX room reverb, which OpenAL Soft plays
 static int renderWidth, renderHeight;
 static int samples = 4;
 static bool fullscreen;
@@ -102,6 +103,7 @@ int main(int argc, char **argv) {
     g_immortalHeroes = device.immortal;
     g_restoreEyes = device.movingEyes;
     g_restoreScratches = device.scratches;
+    noReverb = !device.reverb;
     fullscreen = true;
 #endif
     auto &opts = mafia::options;
@@ -111,6 +113,7 @@ int main(int argc, char **argv) {
         std::string_view flag = argv[i];
         if (flag == "--headless") opts.headless = true;
         else if (flag == "--no-sound") noSound = true;
+        else if (flag == "--no-reverb") noReverb = true;
         else if (flag == "--no-movies") opts.noMovies = true;
         else if (flag == "--immortal") g_immortalHeroes = true;
         else if (flag == "--static-eyes") g_restoreEyes = false;
@@ -146,7 +149,7 @@ int main(int argc, char **argv) {
         else if (i+1 < argc && flag == "--frames" && positive(argv[++i], opts.frames)) {}
         else if (i+1 < argc && flag == "--step-ms" && positive(argv[++i], opts.step)) {}
         else {
-            fprintf(stderr, "Usage: %s [--assets DIR] [--profile DIR] [--no-movies] [--tutorial] [--no-sound] [--headless]"
+            fprintf(stderr, "Usage: %s [--assets DIR] [--profile DIR] [--no-movies] [--tutorial] [--no-sound] [--no-reverb] [--headless]"
                 " [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed] [--fps N|off] [--immortal] [--static-eyes] [--no-scratches] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]\n", argv[0]);
             return flag == "--help" ? 0 : 2;
         }
@@ -172,7 +175,10 @@ int main(int argc, char **argv) {
         profile = fs::path(home) / "Library/Application Support/mafia-re";
     }
     SDL_SetAppMetadata("Mafia", nullptr, "org.mafia-re.Mafia");
-    if (opts.headless) SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
+    if (opts.headless) {
+        SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
+        setenv("ALSOFT_DRIVERS", "null", 0);     // OpenAL Soft's silent output, unless a test picks another
+    }
     if (!SDL_Init(opts.headless ? SDL_INIT_EVENTS : SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
         return fail(std::string("SDL initialization failed: ") + SDL_GetError(), 1);
     const fs::path remembered = profile / "game-folder.txt";
@@ -241,6 +247,7 @@ int main(int argc, char **argv) {
         mafia::ios::trace(what.c_str());
         std::abort();
     });
+    mafia::ios::startAudioSession();
     if (device.midiMouse) mafia::ios::startMidiMouse();
     if (device.airplay) mafia::ios::startAirPlay();
 #endif
@@ -273,7 +280,7 @@ bool LoadSettings(S_settings &s) {
     }
     s.texture_compressed = false;
     s.w_buffer = false;
-    s.disable_eax = true;
+    s.disable_eax = noReverb;
     s.software_mixing_only = true;
     if (renderWidth) {
         s.width = renderWidth;

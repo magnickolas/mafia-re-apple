@@ -32,12 +32,15 @@ struct DSBUFFERDESC {
     GUID guid3DAlgorithm;
 };
 
+// The samples, shared by a buffer and its duplicates, with the OpenAL buffer they are uploaded to (sound.cpp)
+struct SoundData;
 struct IDirectSoundBuffer {
     unsigned refs = 1;
     WAVEFORMATEX format = {};
-    std::shared_ptr<std::vector<BYTE>> pcm;
-    bool looping = false, spatial = false;
-    double cursor = 0;
+    std::shared_ptr<SoundData> data;
+    unsigned source = 0;                // the OpenAL source, made at the first Play
+    DWORD offset = 0;                   // the position to start from while there is no source
+    bool looping = false, spatial = false, positional = false;
     float gain = 1, pan = 0, frequency = 0, minDistance = 1, maxDistance = 1e6f;
     float inner = 360, outer = 360, outside = 1;
     D3DVECTOR position = {}, direction = {}, velocity = {};
@@ -47,7 +50,7 @@ struct IDirectSoundBuffer {
     ULONG AddRef() { return ++refs; }
     ULONG Release();
     HRESULT Lock(DWORD, DWORD, void **, DWORD *, void **, DWORD *, DWORD);
-    HRESULT Unlock(void *, DWORD, void *, DWORD) { return S_OK; }
+    HRESULT Unlock(void *, DWORD, void *, DWORD);
     HRESULT Play(DWORD, DWORD, DWORD);
     HRESULT Stop();
     HRESULT GetStatus(DWORD *);
@@ -76,6 +79,10 @@ struct IDirectSound3DListener {
 };
 struct IDirectSound8 {
     bool start();
+    // EAX 3.0's listener properties (EAXLISTENERPROPERTIES), played through OpenAL Soft's EAX reverb
+    bool HasReverb();
+    void SetReverb(const void *eax_listener);
+    void GetReverb(void *eax_listener);
     void Release();
     HRESULT CreateSoundBuffer(const DSBUFFERDESC *, IDirectSoundBuffer **, void *);
     HRESULT DuplicateSoundBuffer(IDirectSoundBuffer *, IDirectSoundBuffer **);
