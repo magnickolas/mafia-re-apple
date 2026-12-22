@@ -44,6 +44,15 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     list(APPEND CMAKE_PREFIX_PATH "${MAFIA_IOS_PREFIX}")
     set(ENV{PKG_CONFIG_LIBDIR} "${MAFIA_IOS_PREFIX}/lib/pkgconfig")
     set(ENV{PKG_CONFIG_SYSROOT_DIR} "")
+else()
+    # For an app to share: SDK=macosx macos/ios/deps.sh builds the Mac's libraries for macOS 13 (LGPL FFmpeg with only
+    # the movie decoders, OpenAL Soft and FFmpeg as dylibs), and -DMAFIA_DEPS_PREFIX=build/macos-deps/prefix uses
+    # them instead of Homebrew's.
+    set(MAFIA_DEPS_PREFIX "" CACHE PATH "Mac libraries from deps.sh, instead of Homebrew's")
+    if(MAFIA_DEPS_PREFIX)
+        list(PREPEND CMAKE_PREFIX_PATH "${MAFIA_DEPS_PREFIX}")
+        set(ENV{PKG_CONFIG_LIBDIR} "${MAFIA_DEPS_PREFIX}/lib/pkgconfig")
+    endif()
 endif()
 find_package(SDL3 CONFIG REQUIRED)
 add_executable(Mafia main.cpp host.cpp sound.cpp)
@@ -67,16 +76,18 @@ pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET
     libavformat libavcodec libavutil libswscale libswresample vorbisfile)
 target_sources(Mafia PRIVATE show.cpp)
 set_source_files_properties(show.cpp PROPERTIES COMPILE_DEFINITIONS LS3DF_ENGINE)
-if(IOS)
-    # Static FFmpeg and Vorbis: their private dependencies too.
+if(IOS OR MAFIA_DEPS_PREFIX)
+    # Static Vorbis (and on iOS FFmpeg): their private dependencies too.
     target_include_directories(Mafia PRIVATE ${FFMPEG_STATIC_INCLUDE_DIRS})
     target_link_directories(Mafia PRIVATE ${FFMPEG_STATIC_LIBRARY_DIRS})
     target_link_libraries(Mafia PRIVATE ${FFMPEG_STATIC_LIBRARIES})
+endif()
+if(IOS)
     target_sources(Mafia PRIVATE ios/ios.mm ios/airplay.mm ios/midi_mouse/midi_mouse_coremidi.c)
     set_source_files_properties(ios/ios.mm ios/airplay.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     target_link_libraries(Mafia PRIVATE "-framework UIKit" "-framework CoreMIDI" "-framework CoreFoundation"
         "-framework AVFoundation")
-else()
+elseif(NOT MAFIA_DEPS_PREFIX)
     target_link_libraries(Mafia PRIVATE PkgConfig::FFMPEG)
 endif()
 target_sources(game PRIVATE collision.cpp diagnostics.cpp pad_controls.cpp)
@@ -97,6 +108,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/Mafia.app/Contents/MacOS/Mafia"
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/make_app.py"
         "$<TARGET_FILE:Mafia>" "${CMAKE_BINARY_DIR}/Mafia.app"
+        "$<$<BOOL:${MAFIA_DEPS_PREFIX}>:--licenses=${MAFIA_DEPS_PREFIX}/share/licenses>"
     DEPENDS Mafia make_app.py
-    COMMENT "Assembling Mafia.app")
+    COMMENT "Assembling Mafia.app" COMMAND_EXPAND_LISTS)
 add_custom_target(app DEPENDS "${CMAKE_BINARY_DIR}/Mafia.app/Contents/MacOS/Mafia")

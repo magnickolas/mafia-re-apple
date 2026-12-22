@@ -16,6 +16,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("exe", type=Path)
 parser.add_argument("app", type=Path)
 parser.add_argument("--version", default="1.0")
+parser.add_argument("--licenses", type=Path, help="licence texts of the bundled libraries, from deps.sh")
 args = parser.parse_args()
 
 SYSTEM = ("/usr/lib/", "/System/")
@@ -78,7 +79,7 @@ def resolve(ref, origin):
         path = path.replace("@loader_path", here).replace("@executable_path", here)
         if os.path.exists(os.path.join(path, rest)):
             return os.path.normpath(os.path.join(path, rest))
-    for prefix in ("/opt/homebrew/lib", "/usr/local/lib"):
+    for prefix in (here, "/opt/homebrew/lib", "/usr/local/lib"):  # here: a library's own @rpath install name
         if os.path.exists(os.path.join(prefix, rest)):
             return os.path.join(prefix, rest)
     raise SystemExit(f"Cannot resolve {ref} for {origin}")
@@ -120,6 +121,20 @@ leftover = [(b.name, r) for b in [exe, *frameworks.iterdir()] for r in links(b)
             if not r.startswith(SYSTEM) and not (r.startswith("@rpath/") and (frameworks / r[7:]).exists())]
 if leftover:
     raise SystemExit(f"Unbundled references remain: {leftover}")
+
+if args.licenses:
+    dest = contents / "Resources" / "Licenses"
+    shutil.copytree(args.licenses, dest)
+    (dest / "README.txt").write_text(
+        "Mafia.app bundles these libraries, unmodified apart from build options:\n\n"
+        "  FFmpeg 9.1        LGPL 2.1 or later  https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz\n"
+        "                    (only the Bink, Indeo, ADPCM, PCM and MP3 decoders; no GPL parts)\n"
+        "  OpenAL Soft 1.25.2  LGPL 2.0 or later  https://openal-soft.org/openal-releases/openal-soft-1.25.2.tar.bz2\n"
+        "  SDL 3.4.22        zlib (SDL3/)       https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22\n"
+        "  libogg 1.3.6      BSD                https://downloads.xiph.org/releases/ogg/libogg-1.3.6.tar.gz\n"
+        "  libvorbis 1.3.7   BSD                https://downloads.xiph.org/releases/vorbis/libvorbis-1.3.7.tar.gz\n\n"
+        "FFmpeg and OpenAL Soft are separate libraries in Contents/Frameworks, so they can be replaced with\n"
+        "other builds of the same versions. macos/ios/deps.sh (SDK=macosx) in the source repository builds them.\n")
 
 # install_name_tool invalidates signatures. Apple Silicon needs at least an ad-hoc one.
 for lib in frameworks.iterdir():

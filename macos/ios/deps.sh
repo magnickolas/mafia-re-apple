@@ -1,17 +1,22 @@
 #!/bin/zsh
 # deps.sh [WORK]
 # Builds the iPhone's libraries, static and arm64, into WORK/prefix (default build/ios-deps),
-# or with SDK=iphonesimulator the Simulator's into WORK/prefix-sim:
+# or with SDK=iphonesimulator the Simulator's into WORK/prefix-sim, or with SDK=macosx the Mac's (default WORK
+# build/macos-deps, for macOS 13 and later, FFmpeg and OpenAL Soft as dylibs for the app to bundle under the LGPL):
 #   SDL3 3.4.22, libogg 1.3.6, libvorbis 1.3.7, and FFmpeg 9.1 with only what Mafia's
 #   movies need (Bink and AVI with Indeo, MS ADPCM and PCM audio) plus swscale and swresample,
 #   and OpenAL Soft 1.25.2 (the game's sound and its EAX reverb) on Core Audio.
 # Needs Xcode, CMake, Ninja and curl.
 set -euo pipefail
 here=${0:A:h:h:h}
-w=${1:-$here/build/ios-deps}
 sdkname=${SDK:-iphoneos}
+if [[ $sdkname == macosx ]]; then w=${1:-$here/build/macos-deps}; else w=${1:-$here/build/ios-deps}; fi
 src=$w/src
-if [[ $sdkname == iphonesimulator ]]; then
+mac= system=(-DCMAKE_SYSTEM_NAME=iOS) target=17.0
+if [[ $sdkname == macosx ]]; then
+  mac=1 system=() target=13.0
+  prefix=$w/prefix tag= minflag=-mmacosx-version-min=13.0
+elif [[ $sdkname == iphonesimulator ]]; then
   prefix=$w/prefix-sim tag=-sim minflag=-mios-simulator-version-min=17.0
 else
   prefix=$w/prefix tag= minflag=-miphoneos-version-min=17.0
@@ -30,8 +35,8 @@ sed -i '' 's/^#if defined(MAC_OS_X_VERSION_MIN_REQUIRED) && MAC_OS_X_VERSION_MIN
   openal-soft-1.25.2/common/almalloc.cpp
 
 sdk=$(xcrun --sdk $sdkname --show-sdk-path)
-cmake_common=(-G Ninja -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64
-              -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 -DCMAKE_BUILD_TYPE=Release
+cmake_common=(-G Ninja $system -DCMAKE_OSX_ARCHITECTURES=arm64
+              -DCMAKE_OSX_DEPLOYMENT_TARGET=$target -DCMAKE_BUILD_TYPE=Release
               -DCMAKE_INSTALL_PREFIX=$prefix -DCMAKE_PREFIX_PATH=$prefix
               -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_OSX_SYSROOT=$sdkname)
 build() {  # name source-dir cmake-args...
@@ -44,7 +49,8 @@ build() {  # name source-dir cmake-args...
 [[ -f $prefix/lib/libSDL3.a ]] || build sdl3 SDL3-3.4.22 -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF -DSDL_EXAMPLES=OFF
 [[ -f $prefix/lib/libogg.a ]] || build ogg libogg-1.3.6 -DBUILD_SHARED_LIBS=OFF -DINSTALL_DOCS=OFF -DBUILD_TESTING=OFF
 build vorbis libvorbis-1.3.7 -DBUILD_SHARED_LIBS=OFF -DOGG_INCLUDE_DIR=$prefix/include -DOGG_LIBRARY=$prefix/lib/libogg.a
-[[ -f $prefix/lib/libopenal.a ]] || build openal openal-soft-1.25.2 -DLIBTYPE=STATIC -DALSOFT_UTILS=OFF \
+if [[ -n $mac ]]; then altype=SHARED alfile=libopenal.dylib; else altype=STATIC alfile=libopenal.a; fi
+[[ -f $prefix/lib/$alfile ]] || build openal openal-soft-1.25.2 -DLIBTYPE=$altype -DALSOFT_UTILS=OFF \
   -DALSOFT_EXAMPLES=OFF -DALSOFT_TESTS=OFF -DALSOFT_INSTALL_CONFIG=OFF -DALSOFT_INSTALL_HRTF_DATA=OFF \
   -DALSOFT_INSTALL_AMBDEC_PRESETS=OFF -DALSOFT_INSTALL_EXAMPLES=OFF -DALSOFT_INSTALL_UTILS=OFF \
   -DALSOFT_ENABLE_MODULES=OFF -DHAVE_WFUNCTION_EFFECTS=OFF -DALSOFT_RTKIT=OFF \
@@ -57,11 +63,19 @@ mkdir -p $w/build-ffmpeg$tag
    --arch=aarch64 --cc="$(xcrun --sdk $sdkname -f clang)" --sysroot="$sdk" \
    --extra-cflags="-arch arm64 $minflag" \
    --extra-ldflags="-arch arm64 $minflag" \
-   --enable-static --disable-shared --disable-programs --disable-doc --disable-everything \
+   $([[ -n $mac ]] && echo --enable-shared --disable-static --install-name-dir=@rpath || echo --enable-static --disable-shared) \
+   --disable-programs --disable-doc --disable-everything \
    --disable-network --disable-autodetect --enable-avcodec --enable-avformat --enable-avutil \
    --enable-swscale --enable-swresample \
    --enable-decoder=bink,binkaudio_rdft,binkaudio_dct,indeo3,indeo4,indeo5,adpcm_ms,adpcm_ima_wav,pcm_s16le,pcm_u8,mp3,mp3float \
    --enable-demuxer=bink,avi,wav,mp3 --enable-parser=mpegaudio --enable-protocol=file \
    > $w/ffmpeg$tag.log &&
  make -j"$(sysctl -n hw.ncpu)" >> $w/ffmpeg$tag.log && make install >> $w/ffmpeg$tag.log)
+# The licences the app carries for what it bundles
+lic=$prefix/share/licenses
+mkdir -p $lic
+cp libogg-1.3.6/COPYING $lic/libogg-1.3.6.txt
+cp libvorbis-1.3.7/COPYING $lic/libvorbis-1.3.7.txt
+cp openal-soft-1.25.2/COPYING $lic/openal-soft-1.25.2.txt
+cp ffmpeg-9.1/COPYING.LGPLv2.1 $lic/ffmpeg-9.1.txt
 echo "== done: $prefix"

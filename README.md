@@ -52,6 +52,18 @@ cmake --build build/macos --target app           # optional: build/macos/Mafia.a
 
 `Mafia.app` carries its own copies of the Homebrew libraries it needs and is ad-hoc signed. It contains no game data.
 
+That app only runs on your macOS version or newer, and Homebrew's FFmpeg makes it GPL. To build one to give to others,
+for macOS 13 and later, with its own LGPL FFmpeg that has only the decoders the game needs:
+
+```sh
+SDK=macosx macos/ios/deps.sh                     # once: libraries into build/macos-deps
+cmake -S . -B build/macos-dist -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
+  -DMAFIA_DEPS_PREFIX=$PWD/build/macos-deps/prefix -DBUILD_TESTING=OFF
+cmake --build build/macos-dist --target app      # build/macos-dist/Mafia.app
+```
+
+It keeps FFmpeg and OpenAL Soft as separate libraries and their licences in `Contents/Resources/Licenses`.
+
 ### Run
 
 ```sh
