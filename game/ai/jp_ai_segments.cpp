@@ -218,6 +218,29 @@ void check_seg_clusters::Clear()
     num_clusters = 0;
 }
 
+#ifdef __APPLE__
+// clusters.seg holds the 32-bit layouts, 0x38 bytes each with a 4-byte pointer; the structs are 0x40 bytes with 8-byte
+// ones. Reading sizeof of them leaves the file 8 bytes behind and the rest is garbage (mise02a-taxi's first actor point
+// or corner on: counts in the millions, gigabytes allocated). The pointers are only set at run time.
+static void ReadSpecialActor(int file, check_seg_special_1 *s)
+{
+    uchar raw[0x38];
+    dtaRead(file, raw, sizeof(raw));
+    memcpy(&s->pos, raw, 0xc);
+    memcpy(s->name, raw + 0xc, sizeof(s->name));
+    s->actor = NULL;
+    memcpy(&s->radius, raw + 0x30, 4);
+    memcpy(&s->unknown_34, raw + 0x34, 4);
+}
+static void ReadCorner(int file, ai_seg_corner *c)
+{
+    static_assert(offsetof(ai_seg_corner, use_time) == 0x30, "the corner's file members are 0x30 bytes");
+    uchar raw[0x38];
+    dtaRead(file, raw, sizeof(raw));
+    memcpy(c, raw, 0x30);
+}
+#endif
+
 // FUNCTION: GAME 0x53ec30
 bool check_seg_clusters::Load()
 {
@@ -273,11 +296,19 @@ bool check_seg_clusters::Load()
             switch (value) {
             case CHECK_SPECIAL_ACTOR:
                 seg.specials[j] = new uchar[sizeof(check_seg_special_1)];
+#ifdef __APPLE__
+                ReadSpecialActor(file, (check_seg_special_1 *)seg.specials[j]);
+#else
                 dtaRead(file, seg.specials[j], sizeof(check_seg_special_1));
+#endif
                 break;
             case CHECK_SPECIAL_CORNER:
                 seg.specials[j] = new uchar[sizeof(ai_seg_corner)];
+#ifdef __APPLE__
+                ReadCorner(file, (ai_seg_corner *)seg.specials[j]);
+#else
                 dtaRead(file, seg.specials[j], sizeof(ai_seg_corner));
+#endif
                 ((ai_seg_corner *)seg.specials[j])->use_time = 0;
                 ((ai_seg_corner *)seg.specials[j])->user = NULL;
                 break;
