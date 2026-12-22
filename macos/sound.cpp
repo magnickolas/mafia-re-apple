@@ -153,6 +153,8 @@ void updateReverb() {
 }
 
 bool IDirectSound8::start() {
+    // Movies' soundtracks and Ogg music still play through SDL's audio (show.cpp)
+    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) fprintf(stderr, "SDL audio: %s\n", SDL_GetError());
     device = alcOpenDevice(nullptr);
     if (!device) return false;
     // Room for every voice the engine keeps (it holds a buffer per sound object), and one reverb send each
