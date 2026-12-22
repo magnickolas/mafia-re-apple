@@ -1526,6 +1526,11 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
     if (!menu->root)
         menu->Create();
     activeMenuWindow = menu;
+#ifdef __APPLE__
+    // The game controller drives the cursor while a menu is open (macos/host.cpp)
+    bool was_open = mafia::menuOpen;
+    mafia::menuOpen = true;
+#endif
     while (!zz_globalReturnCode)
     {
         uint time = igraph->GetTimer(16, 249);
@@ -1597,6 +1602,9 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
     }
     activeMenuWindow->Destroy();
     activeMenuWindow = NULL;
+#ifdef __APPLE__
+    mafia::menuOpen = was_open;
+#endif
     mafiaIndicators.PopFlags();
     if (controls_read)
     {

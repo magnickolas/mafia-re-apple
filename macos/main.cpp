@@ -173,7 +173,7 @@ int main(int argc, char **argv) {
     }
     SDL_SetAppMetadata("Mafia", nullptr, "org.mafia-re.Mafia");
     if (opts.headless) SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
-    if (!SDL_Init(opts.headless ? SDL_INIT_EVENTS : SDL_INIT_VIDEO))
+    if (!SDL_Init(opts.headless ? SDL_INIT_EVENTS : SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
         return fail(std::string("SDL initialization failed: ") + SDL_GetError(), 1);
     const fs::path remembered = profile / "game-folder.txt";
     if (!data.empty()) {

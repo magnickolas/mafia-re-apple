@@ -73,7 +73,7 @@ if(IOS)
 else()
     target_link_libraries(Mafia PRIVATE PkgConfig::FFMPEG)
 endif()
-target_sources(game PRIVATE collision.cpp diagnostics.cpp)
+target_sources(game PRIVATE collision.cpp diagnostics.cpp pad_controls.cpp)
 
 if(IOS)
     # An unsigned .ipa without game data: cmake --build build/ios --target ipa

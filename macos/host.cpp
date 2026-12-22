@@ -24,6 +24,91 @@ static std::array<std::wstring, 256> names;
 static int wheel, replayX, replayY;
 static unsigned buttons;
 static bool typing;
+bool menuOpen;
+static SDL_Gamepad *gamepad;
+
+// The first controller connected; another takes over when it goes
+static void openGamepad() {
+    if (gamepad) return;
+    int count = 0;
+    SDL_JoystickID *ids = SDL_GetGamepads(&count);
+    if (ids && count) {
+        gamepad = SDL_OpenGamepad(ids[0]);
+        if (gamepad) fprintf(stderr, "Controller: %s\n", SDL_GetGamepadName(gamepad));
+    }
+    SDL_free(ids);
+}
+static float stick(SDL_GamepadAxis axis) {
+    float v = SDL_GetGamepadAxis(gamepad, axis) / 32767.0f;
+    const float dead = 0.2f;
+    float m = std::fabs(v);
+    if (m < dead) return 0;
+    return std::copysign(std::min(1.0f, (m - dead) / (1 - dead)), v);
+}
+Pad pad() {
+    Pad p;
+    if (!gamepad) return p;
+    p.connected = true;
+    p.lx = stick(SDL_GAMEPAD_AXIS_LEFTX);
+    p.ly = stick(SDL_GAMEPAD_AXIS_LEFTY);
+    p.rx = stick(SDL_GAMEPAD_AXIS_RIGHTX);
+    p.ry = stick(SDL_GAMEPAD_AXIS_RIGHTY);
+    p.lt = std::max(0.0f, stick(SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
+    p.rt = std::max(0.0f, stick(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+    for (int b = 0; b <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT; ++b)
+        if (SDL_GetGamepadButton(gamepad, SDL_GamepadButton(b))) p.buttons |= 1u << b;
+    return p;
+}
+// The menu cursor's move from the sticks, in screen pixels since the last call
+static void padCursor(int &dx, int &dy, unsigned &held) {
+    static Uint64 last;
+    static float fx, fy;
+    Uint64 now = SDL_GetTicksNS();
+    float dt = last ? std::min(0.1f, (now - last) / 1e9f) : 0;
+    last = now;
+    if (!gamepad || !menuOpen) { fx = fy = 0; return; }
+    Pad p = pad();
+    // The right stick: the left one and the D-pad move between the menu's items (padMenuKeys)
+    float x = p.rx, y = p.ry;
+    // Squared for fine moves near the centre; a full tilt crosses the screen's height in about a second
+    float speed = metal::height() * 1.1f * dt;
+    fx += x * std::fabs(x) * speed;
+    fy += y * std::fabs(y) * speed;
+    dx = int(fx); dy = int(fy);
+    fx -= dx; fy -= dy;
+    if (p.rt > 0.5f) held |= SDL_BUTTON_LMASK;
+}
+// In the menus the controller types the keys the menus know: the arrows from the D-pad and the left stick, Return
+// from A and Escape from B. A held direction repeats through the menu's own key repeat (GM_Menu::ExecuteMenu).
+static int menuKey(Uint8 button) {
+    switch (button) {
+    case SDL_GAMEPAD_BUTTON_SOUTH: return DIK_RETURN;
+    case SDL_GAMEPAD_BUTTON_EAST: return DIK_ESCAPE;
+    case SDL_GAMEPAD_BUTTON_DPAD_UP: return DIK_UP;
+    case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return DIK_DOWN;
+    case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return DIK_LEFT;
+    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return DIK_RIGHT;
+    }
+    return 0;
+}
+static unsigned menuChar(int key) { return key == DIK_RETURN ? 13 : key == DIK_ESCAPE ? 27 : 0; }
+// The left stick as a D-pad: a direction past 0.6, released under 0.3
+template <class Input> static void padMenuStick(Input &input) {
+    static int held;
+    int want = 0;
+    if (gamepad && menuOpen) {
+        Pad p = pad();
+        float ax = std::fabs(p.lx), ay = std::fabs(p.ly);
+        float limit = held ? 0.3f : 0.6f;
+        if (std::max(ax, ay) > limit)
+            want = ay >= ax ? (p.ly < 0 ? DIK_UP : DIK_DOWN) : (p.lx < 0 ? DIK_LEFT : DIK_RIGHT);
+        if (held && want && std::max(ax, ay) <= 0.6f) want = held;  // keep the direction until it clearly changes
+    }
+    if (want == held) return;
+    if (held) input(held, false, 0);
+    if (want) input(want, true, 0);
+    held = want;
+}
 static DWORD simulatedTime;
 bool quitRequested;
 static Uint64 tickNS;
@@ -207,8 +292,26 @@ void events(unsigned &lastKey, unsigned &lastChar, unsigned *chars, unsigned siz
             }
             break;
         case SDL_EVENT_MOUSE_WHEEL: wheel += int(e.wheel.y * 120); break;
+        case SDL_EVENT_GAMEPAD_ADDED: openGamepad(); break;
+        case SDL_EVENT_GAMEPAD_REMOVED:
+            if (gamepad && SDL_GetGamepadID(gamepad) == e.gdevice.which) {
+                SDL_CloseGamepad(gamepad);
+                gamepad = nullptr;
+                openGamepad();
+            }
+            break;
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        case SDL_EVENT_GAMEPAD_BUTTON_UP: {
+            // Start is Escape everywhere (the pause menu, skipping a cutscene)
+            int key = e.gbutton.button == SDL_GAMEPAD_BUTTON_START ? DIK_ESCAPE : menuKey(e.gbutton.button);
+            // The other keys only press in a menu; releases always go, so none stays down when a menu closes
+            if (key && (e.gbutton.down ? menuOpen || e.gbutton.button == SDL_GAMEPAD_BUTTON_START : true))
+                input(key, e.gbutton.down, e.gbutton.down ? menuChar(key) : 0);
+            break;
+        }
         }
     }
+    padMenuStick(input);
     while (nextAction < actions.size() && actions[nextAction].when <= frame) {
         auto &a = actions[nextAction++];
         if (a.key == "quit") quitRequested = true;
@@ -253,6 +356,10 @@ void mouse(DIMOUSESTATE &state, POINT &pos, bool relative) {
         held |= midiButtons;
     }
 #endif
+    int padX = 0, padY = 0;
+    padCursor(padX, padY, held);
+    midiX += padX;
+    midiY += padY;
     state.lX = lroundf(x) + replayX + midiX;
     state.lY = lroundf(y) + replayY + midiY;
     state.lZ = wheel;

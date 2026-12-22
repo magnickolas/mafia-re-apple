@@ -9,6 +9,9 @@
 #include <string.h>
 
 #include "IGraph/IGraph.h"
+#ifdef __APPLE__
+void PadControls(float *values, float *pressed, int count);
+#endif
 
 // FUNCTION: GAME 0x4efb40
 C_controls::C_controls()
@@ -566,6 +569,22 @@ void C_controls::Update(bool update_input)
             break;
         }
     }
+#ifdef __APPLE__
+    // An unbound control's value is never written above, so the controller's would stay from one update to the next:
+    // clear them first, the 0 they always were in the original
+    for (i = controls.size(); i--;)
+    {
+        if (controls[i].device != CONTROL_KEY && controls[i].device != CONTROL_MOUSE &&
+            controls[i].device != CONTROL_JOY)
+        {
+            values[i] = 0.0f;
+            pressed[i] = 0.0f;
+        }
+    }
+    // The port's game controller adds to the bindings' values (macos/pad_controls.cpp)
+    if (!values.empty())
+        PadControls(&values[0], &pressed[0], values.size());
+#endif
 }
 
 // FUNCTION: GAME 0x4f1180
