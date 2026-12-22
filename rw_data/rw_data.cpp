@@ -247,6 +247,54 @@ int EXPORT dtaOpen(const char *file_name, bool force_dta)
     return handle;
 }
 
+#ifdef __APPLE__
+// The port's moving eyes, on unless --static-eyes (or the iOS Settings app's toggle) turns them off. As Mafia
+// FusionFix's RestoreEyeAnimations: a8.dta, the patch's archive, has these 29 models with their moving eye meshes
+// collapsed to single triangles and eyes painted on the face; their originals in a2.dta keep them. a8.dta's copy is
+// passed over where a2.dta has the model. The archives are told by their keys (UnlockPack's, xored with the mask).
+bool g_restoreEyes = true;
+
+static const __int64 KEY_A8 = 0xd8dd8fac5324ace5LL;
+static const __int64 KEY_A2 = 0x82a1c97b2d5085d4LL;
+
+static bool PatchedEyes(int h, uint hash, const char *name_upper, int str_index)
+{
+    static const char *const models[] = {
+        "MODELS\\FRANKHIGH.4DS", "MODELS\\MORELLOHIGH.4DS", "MODELS\\NORMANHIGH.4DS", "MODELS\\PAULIECORPSE.4DS",
+        "MODELS\\PAULIECTHIGH.4DS", "MODELS\\PAULIEHIGH.4DS", "MODELS\\PAULIEHIGHBLOOD.4DS", "MODELS\\RALPHHIGH.4DS",
+        "MODELS\\SALIERIHIGH.4DS", "MODELS\\SALIERIHIGH2.4DS", "MODELS\\SAMHIGH.4DS", "MODELS\\SAMHIGHBLOOD1.4DS",
+        "MODELS\\SAMHIGHBLOOD2.4DS", "MODELS\\SAMHIGHBLOOD3.4DS", "MODELS\\SAMHIGHBLOOD4.4DS", "MODELS\\SARAH2.4DS",
+        "MODELS\\SARAH2HIGH.4DS", "MODELS\\SARAH2HIGHNAHA.4DS", "MODELS\\TOMMYDELNIKHIGH.4DS", "MODELS\\TOMMYHIGH.4DS",
+        "MODELS\\TOMMYHIGHBLOOD.4DS", "MODELS\\TOMMYHIGHCOATHAT.4DS", "MODELS\\TOMMYHIGHHAT.4DS", "MODELS\\TOMMYNAHAC.4DS",
+        "MODELS\\TOMMYOLD.4DS", "MODELS\\TOMMYOLDBLOOD.4DS", "MODELS\\TOMMYRUKAV.4DS", "MODELS\\TOMMYTAXIDRIVERHIGH.4DS",
+        "MODELS\\VINCENZOHIGH.4DS",
+    };
+    if (!g_restoreEyes || v_handle[h].key != KEY_A8)
+        return false;
+    // The game's names may use either slash
+    char name[MAX_PATH];
+    strcpy(name, name_upper);
+    for (char *c = name; *c; c++)
+        if (*c == '/')
+            *c = '\\';
+    bool listed = false;
+    for (int i = 0; i < sizeof(models) / sizeof(models[0]) && !listed; i++)
+        listed = !strcmp(name, models[i]);
+    if (!listed)
+        return false;
+    for (int a = 0; a < (int)v_handle.size(); a++)
+    {
+        if (v_handle[a].key != KEY_A2)
+            continue;
+        int first = GetFirstIndex(a, hash);
+        for (int j = first; j != -1 && j < (int)v_handle[a].file_table.size() && v_handle[a].file_table[j].hash == hash; j++)
+            if (!strncmp(v_handle[a].file_table[j].file_name, &name[str_index], DTA_TABLE_NAME_LENGTH))
+                return true;
+    }
+    return false;
+}
+#endif
+
 // FUNCTION: RWDATA 0x10001b90
 int OpenFromDTA(const char *file_name)
 {
@@ -270,6 +318,10 @@ int OpenFromDTA(const char *file_name)
     for (int h = 0; h < handle_count; h++)
     {
         uint entry_count = v_handle[h].file_table.size();
+#ifdef __APPLE__
+        if (PatchedEyes(h, hash, file_name_upper, len > DTA_TABLE_NAME_LENGTH ? len - DTA_TABLE_NAME_LENGTH : 0))
+            continue;
+#endif
 
         // A local for the result and a block for the search, as in the PS2 build: with GetFirstIndex assigned to j
         // itself, or `if (first == -1) continue;`, VC6 allocates the registers differently

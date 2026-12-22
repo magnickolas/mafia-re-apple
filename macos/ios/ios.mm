@@ -30,7 +30,7 @@ static NSUserDefaults *defaults() {
         NSUserDefaults *u = NSUserDefaults.standardUserDefaults;
         [u registerDefaults:@{
             @"resolution": @"screen", @"msaa": @4, @"fps": @60, @"movies": @YES,
-            @"airplay": @YES, @"midi_mouse": @YES, @"immortal": @NO,
+            @"airplay": @YES, @"midi_mouse": @YES, @"immortal": @NO, @"moving_eyes": @YES,
         }];
         return u;
     }();
@@ -61,6 +61,7 @@ Options options() {
     o.airplay = [defaults() boolForKey:@"airplay"];
     o.midiMouse = [defaults() boolForKey:@"midi_mouse"];
     o.immortal = [defaults() boolForKey:@"immortal"];
+    o.movingEyes = [defaults() boolForKey:@"moving_eyes"];
     return o;
 }
 

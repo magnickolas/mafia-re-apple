@@ -8,6 +8,7 @@ struct Options {
     int frameLimit = 60;  // 0: the display's refresh
     bool movies = true, airplay = true, midiMouse = true;
     bool immortal = false;  // Tommy, Paulie and Sam take no damage
+    bool movingEyes = true;  // the original close-up models, not the patch's
 };
 
 std::filesystem::path documents();  // shared with Finder and the Files app: the installation goes here
