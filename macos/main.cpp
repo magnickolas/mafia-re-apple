@@ -5,6 +5,8 @@
 #include <charconv>
 #include <cstdlib>
 #include <fstream>
+#include <exception>
+#include <string>
 #include <string_view>
 #include <vector>
 #include <TargetConditionals.h>
@@ -226,11 +228,31 @@ int main(int argc, char **argv) {
         return fail("Cannot use profile " + profile.string() + ": " + ec.message());
     }
 #if TARGET_OS_IPHONE
+    // The engine starts log.txt afresh; keep the last run's for after a quiet exit.
+    fs::rename("log.txt", "log-previous.txt", ec);
+    ec.clear();
+    std::set_terminate([] {
+        std::string what = "game stopped by an uncaught exception";
+        if (auto e = std::current_exception()) {
+            try { std::rethrow_exception(e); }
+            catch (const std::exception &x) { what += std::string(": ") + x.what(); }
+            catch (...) {}
+        }
+        mafia::ios::trace(what.c_str());
+        std::abort();
+    });
     if (device.midiMouse) mafia::ios::startMidiMouse();
     if (device.airplay) mafia::ios::startAirPlay();
 #endif
     StartEngine();
     int result = MafiaMain(nullptr);
+#if TARGET_OS_IPHONE
+    {
+        const std::string line = "game ended: MafiaMain returned " + std::to_string(result) +
+                                 (mafia::quitRequested ? ", quit requested" : "");
+        mafia::ios::trace(line.c_str());
+    }
+#endif
     SDL_Quit();
     if (opts.frames && !mafia::quitRequested && mafia::frame < unsigned(opts.frames)) {
         fprintf(stderr, "Exited after %u frames. See %s/log.txt\n", mafia::frame, profile.c_str());

@@ -44,6 +44,12 @@ void Trace(NSString* fmt, ...) {
   [h closeFile];
 }
 
+}  // namespace
+
+void mafia::ios::trace(const char* line) { Trace(@"%s", line); }
+
+namespace {
+
 UIWindowScene* g_external = nil;   // the display's scene, while connected
 UIWindow* g_placeholder = nil;     // on the display before the game
 UIWindow* g_cover = nil;           // on the device: behind the game, or the cover
@@ -135,7 +141,10 @@ void ToDisplay(UIWindow* game) {
 void ToDevice(UIWindow* game) {
   g_away = false;
   ShowCover(false);
-  if (!game || !g_home) return;
+  if (!game || !g_home) {
+    Trace(@"game window lost with the display (window %@, home scene %@)", game, g_home);
+    return;
+  }
   game.windowScene = g_home;
   game.frame = g_home.coordinateSpace.bounds;
   SetScale(game, g_home.screen.scale);
@@ -155,6 +164,7 @@ void Update() {
   UIWindow* game = GameWindow();
   if (game && !g_cover) MakeCover(game.windowScene);
   if (!game) {
+    if (g_away) Trace(@"no game window to bring back from the display");
     // The game's window is made a moment after the start: look again.
     if (!g_retry)
       g_retry = [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer* t) {

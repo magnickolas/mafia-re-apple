@@ -4,12 +4,17 @@
 #import <QuartzCore/CAMetalLayer.h>
 #import <ImageIO/ImageIO.h>
 #include <SDL3/SDL.h>
+#if TARGET_OS_IPHONE
+#include "ios/ios.h"
+#endif
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <mutex>
 #include <stdexcept>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -32,6 +37,35 @@ std::unordered_map<unsigned, id<MTLSamplerState>> samplers;
 std::unordered_map<unsigned, id<MTLDepthStencilState>> depthStates;
 float curve[768];
 
+#if TARGET_OS_IPHONE
+// iOS refuses GPU work from an app that is not in the foreground: after the lock
+// screen, the app switcher or a trip to Settings. SDL reports the change from the
+// UIApplication callbacks while events are pumped; hold rendering until it is back.
+std::atomic<bool> background;
+bool SDLCALL lifecycle(void *, SDL_Event *e) {
+    if (e->type == SDL_EVENT_WILL_ENTER_BACKGROUND) {
+        background = true;
+        mafia::ios::trace("app leaves the foreground: rendering paused");
+    } else if (e->type == SDL_EVENT_DID_ENTER_FOREGROUND) {
+        background = false;
+        mafia::ios::trace("app back in the foreground: rendering resumed");
+    } else if (e->type == SDL_EVENT_LOW_MEMORY) {
+        mafia::ios::trace("iOS memory warning");
+    } else if (e->type == SDL_EVENT_TERMINATING) {
+        mafia::ios::trace("iOS is terminating the app");
+    }
+    return true;
+}
+void waitForeground() {
+    while (background) {
+        SDL_PumpEvents();
+        SDL_Delay(50);
+    }
+}
+#else
+void waitForeground() {}
+#endif
+
 // Keep each frame's vertices alive until the GPU has finished reading them.
 struct Frame {
     id<MTLCommandBuffer> pending;
@@ -40,7 +74,16 @@ struct Frame {
     void wait() {
         if (!pending) return;
         [pending waitUntilCompleted];
-        if (pending.error) throw std::runtime_error(pending.error.localizedDescription.UTF8String);
+        if (pending.error) {
+#if TARGET_OS_IPHONE
+            // A frame iOS refused or lost is not worth the game: note it and go on.
+            std::string line = std::string("GPU frame failed: ") + pending.error.localizedDescription.UTF8String;
+            fprintf(stderr, "%s\n", line.c_str());
+            mafia::ios::trace(line.c_str());
+#else
+            throw std::runtime_error(pending.error.localizedDescription.UTF8String);
+#endif
+        }
         pending = nil;
         index = offset = 0;
     }
@@ -67,6 +110,7 @@ size_t current;
 Frame &frame() { return frames[current]; }
 void begin() {
     if (commands) return;
+    waitForeground();
     frame().wait();
     commands = [queue commandBuffer];
 }
@@ -77,6 +121,7 @@ void endPass() {
 void submit() {
     if (!commands) return;
     endPass();
+    waitForeground();
     [commands commit];
     frame().pending = commands;
     commands = nil;
@@ -157,6 +202,9 @@ bool start(SDL_Window *window, int w, int h, bool vsync, bool stats, int request
         }
         samples = [gpu supportsTextureSampleCount:requestedSamples] ? requestedSamples : 1;
         queue = [gpu newCommandQueue];
+#if TARGET_OS_IPHONE
+        SDL_AddEventWatch(lifecycle, nullptr);
+#endif
         if (window) {
             view = SDL_Metal_CreateView(window);
             if (!view) return false;
@@ -336,6 +384,7 @@ static void displayTiming(double timestamp) {
 void present() {
     @autoreleasepool {
         endPass();
+        waitForeground();
         if (layer) {
             auto drawable = [layer nextDrawable];
             if (drawable) {

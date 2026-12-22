@@ -22,4 +22,7 @@ bool midiMouse(int &dx, int &dy, int &wheel, unsigned &buttons);
 
 void startAirPlay();
 bool onAirPlay();
+
+// Appends a stamped line to Library/Caches/airplay.txt, which survives relaunches.
+void trace(const char *line);
 }
