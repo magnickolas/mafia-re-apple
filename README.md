@@ -4,8 +4,8 @@ A native port of *Mafia: The City of Lost Heaven* (Illusion Softworks, 2002) to 
 It is built from the decompiled source of [Marvisak/mafia-re](https://github.com/Marvisak/mafia-re), compiled as a
 64-bit arm64 program that draws with Metal. There is no emulation, Wine or Windows DirectX runtime involved.
 
-> **This repository contains no game files.** You need your own copy of Mafia, version 1.2 (the last official patch,
-> and the version GOG and Steam sell). The port reads the game's data from that installation.
+> **This repository contains no game files.** You need your own copy of Mafia with the 1.2 patch. Current GOG copies
+> already have it, even where they are labelled 1.3. The port reads the game's data from that installation.
 
 For the decompilation itself and the byte-exact Windows build, see the
 [original project](https://github.com/Marvisak/mafia-re).
