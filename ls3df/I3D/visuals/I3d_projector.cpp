@@ -28,6 +28,23 @@ extern int RsZBiasProjector;
 // GLOBAL: LS3DF11 0x101b1718
 static uint projection_mode;
 
+// The default blend's alpha byte: the original converts an alpha below 1 unscaled, so it is 0 and the projection
+// can't be seen. The port's car scratches (on unless --no-scratches, or the iOS Settings app's toggle) scale it for
+// PROJECTOR_MODE_BLEND, the mode of C_game::ScratchAdd's scratches, as Mafia FusionFix's RestoreCarScratches does;
+// the other modes keep the original's
+#ifdef __APPLE__
+bool g_restoreScratches = true;
+#endif
+
+static inline float BlendAlpha(float alpha, uint mode)
+{
+#ifdef __APPLE__
+    if (g_restoreScratches && mode == PROJECTOR_MODE_BLEND)
+        return (alpha < 0.0f ? 0.0f : alpha > 1.0f ? 1.0f : alpha) * 255.0f;
+#endif
+    return alpha < 1.0f ? alpha : 255.0f;
+}
+
 // GLOBAL: LS3DF 0x101b4608
 // GLOBAL: LS3DF11 0x101b1728
 static int receiver_count;
@@ -525,7 +542,7 @@ void I3D_projector::ProcessRecList()
             break;
         default: {
             // An alpha below 1 is converted unscaled (the original's too)
-            uint c = FloatToInt(alpha < 1.0f ? alpha : 255.0f) << 24 | FloatToInt(color.x * 255.0f) << 16 |
+            uint c = FloatToInt(BlendAlpha(alpha, mode)) << 24 | FloatToInt(color.x * 255.0f) << 16 |
                 FloatToInt(color.y * 255.0f) << 8 | FloatToInt(color.z * 255.0f);
             for (i = num_verts; i--; v++, r++) {
                 v->pos = *r;
@@ -618,7 +635,7 @@ void I3D_projector::ProcessRecList()
             }
             break;
         default: {
-            uint c = FloatToInt(alpha < 1.0f ? alpha : 255.0f) << 24 | FloatToInt(color.x * 255.0f) << 16 |
+            uint c = FloatToInt(BlendAlpha(alpha, mode)) << 24 | FloatToInt(color.x * 255.0f) << 16 |
                 FloatToInt(color.y * 255.0f) << 8 | FloatToInt(color.z * 255.0f);
             for (i = num_verts; i--; v++, r++) {
                 v->pos = *r;

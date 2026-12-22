@@ -23,6 +23,7 @@ void StartEngine();
 namespace mafia { Options options; unsigned frame; }
 extern bool g_immortalHeroes;  // game/actors/C_human.cpp
 extern bool g_restoreEyes;     // rw_data/rw_data.cpp
+extern bool g_restoreScratches;  // ls3df/I3D/visuals/I3d_projector.cpp
 
 static bool positive(const char *arg, int &n) {
     auto end = arg + strlen(arg);
@@ -98,6 +99,7 @@ int main(int argc, char **argv) {
     mafia::options.frameLimit = device.frameLimit;
     g_immortalHeroes = device.immortal;
     g_restoreEyes = device.movingEyes;
+    g_restoreScratches = device.scratches;
     fullscreen = true;
 #endif
     auto &opts = mafia::options;
@@ -110,6 +112,7 @@ int main(int argc, char **argv) {
         else if (flag == "--no-movies") opts.noMovies = true;
         else if (flag == "--immortal") g_immortalHeroes = true;
         else if (flag == "--static-eyes") g_restoreEyes = false;
+        else if (flag == "--no-scratches") g_restoreScratches = false;
         else if (flag == "--fullscreen") fullscreen = true;
         else if (flag == "--windowed") windowed = true;
         else if (flag == "--fps") {
@@ -142,7 +145,7 @@ int main(int argc, char **argv) {
         else if (i+1 < argc && flag == "--step-ms" && positive(argv[++i], opts.step)) {}
         else {
             fprintf(stderr, "Usage: %s [--assets DIR] [--profile DIR] [--no-movies] [--tutorial] [--no-sound] [--headless]"
-                " [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed] [--fps N|off] [--immortal] [--static-eyes] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]\n", argv[0]);
+                " [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed] [--fps N|off] [--immortal] [--static-eyes] [--no-scratches] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]\n", argv[0]);
             return flag == "--help" ? 0 : 2;
         }
     }
