@@ -2,7 +2,8 @@
 # deps.sh [WORK]
 # Builds the iPhone's libraries, static and arm64, into WORK/prefix (default build/ios-deps),
 # or with SDK=iphonesimulator the Simulator's into WORK/prefix-sim, or with SDK=macosx the Mac's (default WORK
-# build/macos-deps, for macOS 13 and later, FFmpeg and OpenAL Soft as dylibs for the app to bundle under the LGPL):
+# build/macos-deps, for macOS 13 and later, FFmpeg and OpenAL Soft as dylibs for the app to bundle under the LGPL;
+# ARCH=x86_64 builds the Intel Mac's into WORK/prefix-x86_64):
 #   SDL3 3.4.22, libogg 1.3.6, libvorbis 1.3.7, and FFmpeg 9.1 with only what Mafia's
 #   movies need (Bink and AVI with Indeo, MS ADPCM and PCM audio) plus swscale and swresample,
 #   and OpenAL Soft 1.25.2 (the game's sound and its EAX reverb) on Core Audio.
@@ -12,10 +13,13 @@ here=${0:A:h:h:h}
 sdkname=${SDK:-iphoneos}
 if [[ $sdkname == macosx ]]; then w=${1:-$here/build/macos-deps}; else w=${1:-$here/build/ios-deps}; fi
 src=$w/src
-mac= system=(-DCMAKE_SYSTEM_NAME=iOS) target=17.0
+mac= system=(-DCMAKE_SYSTEM_NAME=iOS) target=17.0 arch=arm64 ffarch=aarch64 asm=
 if [[ $sdkname == macosx ]]; then
   mac=1 system=() target=13.0
   prefix=$w/prefix tag= minflag=-mmacosx-version-min=13.0
+  if [[ ${ARCH:-arm64} == x86_64 ]]; then
+    arch=x86_64 ffarch=x86_64 asm=--disable-x86asm prefix=$w/prefix-x86_64 tag=-x86_64  # no NASM needed
+  fi
 elif [[ $sdkname == iphonesimulator ]]; then
   prefix=$w/prefix-sim tag=-sim minflag=-mios-simulator-version-min=17.0
 else
@@ -35,7 +39,7 @@ sed -i '' 's/^#if defined(MAC_OS_X_VERSION_MIN_REQUIRED) && MAC_OS_X_VERSION_MIN
   openal-soft-1.25.2/common/almalloc.cpp
 
 sdk=$(xcrun --sdk $sdkname --show-sdk-path)
-cmake_common=(-G Ninja $system -DCMAKE_OSX_ARCHITECTURES=arm64
+cmake_common=(-G Ninja $system -DCMAKE_OSX_ARCHITECTURES=$arch
               -DCMAKE_OSX_DEPLOYMENT_TARGET=$target -DCMAKE_BUILD_TYPE=Release
               -DCMAKE_INSTALL_PREFIX=$prefix -DCMAKE_PREFIX_PATH=$prefix
               -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_OSX_SYSROOT=$sdkname)
@@ -60,9 +64,9 @@ echo "== ffmpeg"
 mkdir -p $w/build-ffmpeg$tag
 (cd $w/build-ffmpeg$tag &&
  $src/ffmpeg-9.1/configure --prefix=$prefix --enable-cross-compile --target-os=darwin \
-   --arch=aarch64 --cc="$(xcrun --sdk $sdkname -f clang)" --sysroot="$sdk" \
-   --extra-cflags="-arch arm64 $minflag" \
-   --extra-ldflags="-arch arm64 $minflag" \
+   --arch=$ffarch $asm --cc="$(xcrun --sdk $sdkname -f clang)" --sysroot="$sdk" \
+   --extra-cflags="-arch $arch $minflag" \
+   --extra-ldflags="-arch $arch $minflag" \
    $([[ -n $mac ]] && echo --enable-shared --disable-static --install-name-dir=@rpath || echo --enable-static --disable-shared) \
    --disable-programs --disable-doc --disable-everything \
    --disable-network --disable-autodetect --enable-avcodec --enable-avformat --enable-avutil \

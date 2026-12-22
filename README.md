@@ -32,8 +32,9 @@ The driving physics and the rest of the game's behaviour are kept as the origina
 
 ## Download
 
-[Releases](https://github.com/magnickolas/mafia-re/releases) have a Mac app (Apple Silicon, macOS 13 or later) and an
-unsigned `.ipa` for iPhone and iPad (iOS 17 or later). Neither contains game data.
+[Releases](https://github.com/magnickolas/mafia-re/releases) have Mac apps for macOS 13 or later, one for Apple Silicon
+(`Mafia-macOS.zip`) and an untested one for Intel Macs (`Mafia-macOS-x86_64.zip`), and an unsigned `.ipa` for iPhone and
+iPad (iOS 17 or later). None contains game data.
 
 The Mac app isn't signed by Apple, so macOS blocks it the first time. After unzipping, either run
 
@@ -75,6 +76,9 @@ cmake -S . -B build/macos-dist -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_D
   -DMAFIA_DEPS_PREFIX=$PWD/build/macos-deps/prefix -DBUILD_TESTING=OFF
 cmake --build build/macos-dist --target app      # build/macos-dist/Mafia.app
 ```
+
+For an Intel Mac, build the libraries with `SDK=macosx ARCH=x86_64 macos/ios/deps.sh` (into `prefix-x86_64`) and add
+`-DCMAKE_OSX_ARCHITECTURES=x86_64` with that prefix, in a separate build folder.
 
 It keeps FFmpeg and OpenAL Soft as separate libraries and their licences in `Contents/Resources/Licenses`.
 
