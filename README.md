@@ -1,65 +1,183 @@
-# Mafia-RE
+# Mafia for macOS and iPhone
 
-A byte-exact decompilation of *Mafia: The City of Lost Heaven* (Illusion Softworks, 2002) for PC. When this source is
-built with the compilers and linkers the game was made with, it produces files identical to the original binaries.
+A native port of *Mafia: The City of Lost Heaven* (Illusion Softworks, 2002) to Apple Silicon Macs, iPhone and iPad.
+It is built from the decompiled source of [Marvisak/mafia-re](https://github.com/Marvisak/mafia-re), compiled as a
+64-bit arm64 program that draws with Metal. There is no emulation, Wine or Windows DirectX runtime involved.
 
-The main target is version 1.2, the last official patch and the version Steam ships. Version 1.0, patch 1.1 and Steam's
-2010 rebuild of the setup are built from the same source, with their differences behind macros.
+> **This repository contains no game files.** You need your own copy of Mafia, version 1.2 (the last official patch,
+> and the version GOG and Steam sell). The port reads the game's data from that installation.
 
-## Progress
+For the decompilation itself and the byte-exact Windows build, see the
+[original project](https://github.com/Marvisak/mafia-re).
 
-<img src="docs/progress/Game.svg" width="50%"><img src="docs/progress/LS3DF.svg" width="50%">
-<img src="docs/progress/LS3DF.1.1.svg" width="50%"><img src="docs/progress/rw_data.svg" width="50%">
-<img src="docs/progress/IJoy.svg" width="50%"><img src="docs/progress/setup.svg" width="50%">
+## What it adds
 
-Each card counts the binary's own functions and leaves out the C runtime. *Implemented* is how many of them have source.
-*Accuracy* is [reccmp](https://github.com/isledecomp/reccmp)'s average score for those functions, and the bar adds up the
-scores of all of them. [`docs/progress/`](docs/progress) lists the score of every function.
+- **Native Mac app.** Fullscreen or windowed at any resolution up to 4096×4096, with 2× or 4× multisampling.
+- **iPhone and iPad build.** An unsigned `.ipa` for sideloading, with AirPlay or a cabled display as the game's screen
+  and its own page in the Settings app.
+- **Controllers.** Xbox, PlayStation and MFi controllers, alongside the keyboard and mouse, with the console versions'
+  separate layouts for walking and driving.
+- **Widescreen.** The 4:3 vertical view is kept on wide screens. The HUD, menus, map and radar are scaled to fit, and the
+  startup movies are centred.
+- **Options**, each of which can be turned off:
+  - moving eyes in close-ups, as [Mafia FusionFix](https://github.com/ThirteenAG/WidescreenFixesPack) restores them;
+  - visible car scratches;
+  - a frame limit other than the original 60;
+  - immortal Tommy, Paulie and Sam.
 
-| Binary | State |
-| --- | --- |
-| `rw_data.dll` | Done. The build is identical to the original. |
-| `IJoy.dll` | Done. The build is identical to the original. |
-| `setup.exe` | Done. The builds are identical to the 1.2 setup, the 1.0 setup, Steam's 2010 rebuild and Steam's language versions. |
-| `LS3DF.dll` | The builds are identical to the 1.2 engine, to patch 1.1's and to an earlier build of 1.1's (V3.93.2). Two things are taken from the originals, not from the source: which copy of identical functions the linker keeps and the size it reserves for relocations, which both depend on functions the original linker dropped ([CONTRIBUTING.md](CONTRIBUTING.md)). |
-| `Game.exe` | Every source file is written ([docs/game-files.md](docs/game-files.md)), and nearly all functions compile to the original's instructions. Most of the rest differ in register allocation or in what the compiler inlines. The rebuilt executable gets through the main menu, plays the intro cutscene and enters the game. No unprotected copy of the 1.2 executable survives, so the build is compared with a copy reconstructed from the retail files. |
+The driving physics and the rest of the game's behaviour are kept as the original has them.
 
-## Versions
+## Mac
 
-| Version | What is a target |
-| --- | --- |
-| 1.2 (2003) | Every binary. |
-| Patch 1.1 (2003) | `LS3DF.dll`, with its differences behind `ENGINE_VERSION`. Its `Game.exe` survives only inside SafeDisc. |
-| Engine V3.93.2 (2003) | `LS3DF.dll`, patch 1.1's code built two weeks earlier, also behind `ENGINE_VERSION`. |
-| 1.0 (2002) | `setup.exe`, with its differences behind `SETUP_DATE`. Its `Game.exe` and `LS3DF.dll` aren't started. |
-| Steam (2010) | `setup.exe`, with Steam's changes behind `SETUP_STEAM`, and the setups of Steam's language versions. |
+### Requirements
 
-`rw_data.dll` and `IJoy.dll` most likely didn't change between versions.
+- An Apple Silicon Mac. Intel Macs are untested.
+- Xcode's command line tools and [Homebrew](https://brew.sh):
+  `brew install cmake ninja sdl3 ffmpeg libvorbis pkgconf`
+- The game installed somewhere. The folder must contain `a1.dta`.
 
-## Building
+### Build
 
-You need Windows, Git, Python 3 and CMake 3.29 or newer. You don't need the game to build, but you do need your own
-copy of version 1.2 to compare a build with the original.
-
-```bash
-git -c core.autocrlf=false clone --recurse-submodules https://github.com/Marvisak/mafia-re.git
+```sh
+git clone https://github.com/magnickolas/mafia-re.git
 cd mafia-re
-python -m venv .venv && .venv/Scripts/python -m pip install -r requirements.txt
-cmake --preset vc6 && cmake --build --preset vc6        # Visual C++ 6.0, the byte-exact build, into build/vc6
+git submodule update --init 3rdparty/dx81sdk     # only the DirectX 8.1 SDK's type definitions are used
+cmake -S . -B build/macos -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build/macos --parallel
+cmake --build build/macos --target app           # optional: build/macos/Mafia.app for Finder
 ```
 
-Two other presets are optional:
+`Mafia.app` carries its own copies of the Homebrew libraries it needs and is ad-hoc signed. It contains no game data.
 
-- `vs2008` builds Steam's 2010 `setup.exe` with Visual C++ 2008 SP1 into `build/vs2008`.
-- `msvc` builds everything with an installed Visual Studio into `build/msvc`. Run it from an x86 developer prompt. The
-  result works but doesn't match the original.
+### Run
 
-The submodules in `3rdparty/` hold the original toolchains: Visual C++ 6.0 in three builds (from
-[archaic-msvc](https://github.com/archaic-msvc)), [Visual C++ 2008 SP1](https://github.com/Marvisak/msvc900_sp1), and
-the [DirectX 8.0](https://github.com/Marvisak/dx8sdk) and [8.1](https://github.com/Marvisak/dx81sdk) SDKs. In a clone
-made without the submodules, run `git -c core.autocrlf=false submodule update --init`.
+```sh
+./build/macos/Mafia --assets /path/to/Mafia --resolution 1920x1080 --fullscreen
+```
 
-## Contributing
+Or double-click `Mafia.app`. Both look for the game in this order:
 
-Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to compare a build with the originals, how to
-run the rebuilt `Game.exe`, and which conventions the code follows.
+1. `--assets DIR`
+2. the `MAFIA_ASSETS` environment variable
+3. the folder remembered from an earlier launch
+4. a `Mafia` or `assets/Mafia` folder next to the app
+5. `./assets/Mafia`
+
+Failing all of those, they ask once with a folder picker and remember the answer. Saves, settings and the log go to
+`~/Library/Application Support/mafia-re`; the game folder is never written to.
+
+Command–Return toggles fullscreen.
+
+| Option | Effect |
+| --- | --- |
+| `--assets DIR` | The game folder. |
+| `--profile DIR` | Where saves and settings go, instead of Application Support. |
+| `--resolution WxH` | Window or screen size, 640×480 to 4096×4096. |
+| `--fullscreen`, `--windowed` | The app starts fullscreen, the command-line program windowed. |
+| `--msaa 1\|2\|4` | Multisampling; 4 is the default, 1 turns it off. |
+| `--fps N\|off` | Frame limit, 20–480 or off. The default is the original's 60. |
+| `--no-movies` | Skip the startup movies. |
+| `--tutorial` | Start straight in the training mission. |
+| `--no-sound` | Run without audio. |
+| `--static-eyes` | Keep the patched models' fixed eyes. |
+| `--no-scratches` | Keep car scratches invisible, as the original. |
+| `--immortal` | Tommy, Paulie and Sam take no damage from shots, fists or cars. |
+
+Testing options: `--headless`, `--frames N`, `--step-ms N`, `--replay FILE`, `--capture FILE.png`, `--stats`,
+`--trace`. They run the game offscreen with recorded input; see `macos/main.cpp`.
+
+## iPhone and iPad
+
+### Build
+
+You need a Mac with Xcode, plus CMake, Ninja and Python 3. The first step downloads and builds SDL3, Ogg, Vorbis and a
+trimmed FFmpeg for the device.
+
+```sh
+./macos/ios/deps.sh
+cmake -S . -B build/ios -G Ninja -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+cmake --build build/ios --target ipa
+```
+
+The result is `build/ios/Mafia.ipa`: about 4 MB, unsigned, with no game data. It needs iOS 17 or newer.
+
+### Install
+
+1. Sideload the `.ipa` with a tool that signs it with your own Apple ID.
+2. Connect the device to a Mac, open it in Finder, go to **Files**, and copy the whole game folder onto **Mafia**, so that
+   the app's Documents holds `Mafia/a1.dta` and the rest.
+3. Start the game. Saves and settings are kept in the app's own Library folder, apart from the game files, so
+   reinstalling the app usually keeps them.
+
+### Settings
+
+The options live in the iOS Settings app, under **Apps → Mafia**, and take effect the next time the game starts.
+
+| Setting | Choices |
+| --- | --- |
+| Resolution | Screen (default), Half screen, 1080p TV, 720p TV |
+| Antialiasing | Off, 2×, 4× (default) |
+| Frame limit | 30, 40, 60 (original, default), 120, Off |
+| Movies, Moving eyes, Car scratches | on by default |
+| Immortal Tommy, Paulie and Sam | off by default |
+| Game on AirPlay display | on: the external display becomes the game's screen; off: it mirrors the device |
+| MIDI mouse adapter | on by default |
+
+Use a TV size for AirPlay to fill a 16:9 display.
+
+### Input
+
+There are no touch controls. Play with a controller, a hardware keyboard, or a USB mouse through the
+[MIDI mouse adapter](https://github.com/magnickolas/midi-mouse). Taps act as mouse clicks in the menus.
+
+## Controllers
+
+On both platforms the first connected controller works alongside the keyboard and mouse bindings.
+
+| Control | On foot | In a car |
+| --- | --- | --- |
+| Left stick | move | steer |
+| Right stick | look, aim | look around |
+| RT / LT | fire / sniper mode | accelerate / brake and reverse |
+| B | reload | speed limiter |
+| X | jump | handbrake |
+| Y | use, get in a car | get out |
+| LB / RB | inventory / crouch | look left / right |
+| L3 / R3 | walk or run / objectives | horn / camera |
+| D-pad | next and previous weapon, holster, drop | gear up and down, manual gears, clutch |
+| Back / Start | city map / pause menu | city map / pause menu |
+
+In the menus the D-pad and left stick move between items, A confirms, and B or Start goes back.
+
+## How it works
+
+The game and engine are compiled from the decompilation's sources. `macos/` supplies everything Windows and DirectX
+provided:
+
+| Files | Role |
+| --- | --- |
+| `compat/` | Small stand-ins for `windows.h`, `d3d8.h`, `dsound.h` and others, so the game compiles mostly unchanged. |
+| `main.cpp`, `host.cpp` | Startup, options, the SDL3 window, input, controllers and frame pacing. |
+| `files.cpp` | Win32 file calls over POSIX, with case-insensitive lookup and profile writes kept out of the game folder. |
+| `device.cpp`, `metal.mm`, `fixed.metal` | The subset of Direct3D 8 the engine uses, on Metal, with a shader that reproduces the fixed-function pipeline. |
+| `sound.cpp` | DirectSound, including 3D sound, mixed through SDL audio. |
+| `show.cpp` | Bink and AVI movies through FFmpeg, music through Vorbis. |
+| `collision.cpp` | Rebuilds the level's packed collision records for 64-bit. |
+| `ios/` | The iPhone's settings, AirPlay, MIDI mouse, icon and `.ipa` packaging. |
+
+Changes to the game itself are made in place behind `#ifdef __APPLE__`.
+
+## Status
+
+- Every story mission loads. A full playthrough has not been finished yet.
+- Not done: touch controls, EAX environmental audio, and checking that the Windows byte-exact build still matches after
+  the port's edits.
+
+## Credits and legal
+
+- The decompilation: [Marvisak/mafia-re](https://github.com/Marvisak/mafia-re) and its contributors.
+- [Mafia FusionFix](https://github.com/ThirteenAG/WidescreenFixesPack), the reference for the moving eyes
+  and the decals' depth bias.
+- *Mafia* and its assets belong to their owners. This project is not affiliated with or endorsed by them, and it is
+  meant for people who own the game.
