@@ -283,6 +283,16 @@ public:
     // their inline budget shows
     C_web_node &GetNode(uint i)
     {
+#ifdef __APPLE__
+        // The AI asks for node -1 ("none"), as ai_path::GetSpecNodeC does with nodes[0].web_node. On 32-bit Windows
+        // that index wraps to the bytes just before the array, a stray read; on 64-bit it lands gigabytes away and
+        // faults. Answer with a node at the origin instead, which no checkpoint test of a real place will hit.
+        if (i >= num_nodes) {
+            static C_web_node none;
+            none = C_web_node();
+            return none;
+        }
+#endif
         return nodes[i];
     }
 
