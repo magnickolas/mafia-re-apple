@@ -15,7 +15,7 @@ struct Uniforms {
     uint32_t stride, first, screen, color, specular, uv, pairs, factor;
     Stage stage[2];
     uint32_t alphaTest, alphaRef, fog, fogColor;
-    float fogStart, fogEnd, density, reserved;
+    float fogStart, fogEnd, density, depthOffset;
 };
 static_assert(sizeof(Uniforms) == 208);
 

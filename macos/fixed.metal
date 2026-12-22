@@ -11,7 +11,7 @@ struct Uniforms {
     uint stride, first, screen, color, specular, uv, pairs, factor;
     Stage stage[2];
     uint alphaTest, alphaRef, fog, fogColor;
-    float fogStart, fogEnd, density, reserved;
+    float fogStart, fogEnd, density, depthOffset;
 };
 struct Raster {
     float4 position [[position]];
@@ -36,6 +36,8 @@ vertex Raster transform(uint index [[vertex_id]], device const uint *data [[buff
     } else {
         v.position = u.transform * float4(pos, 1);
     }
+    // D3DRS_ZBIAS's constant part, exact in depth (draw sets it).
+    v.position.z += u.depthOffset * v.position.w;
     // D3D8 places the first pixel center at (0,0).
     v.position.xy += v.position.w * float2(1, -1) / u.viewport.zw;
     v.diffuse = u.color ? argb(p[u.color]) : float4(1);

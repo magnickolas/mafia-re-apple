@@ -274,9 +274,16 @@ void draw(const State &s, Primitive primitive, const void *vertices, unsigned ve
             d = [gpu newDepthStencilStateWithDescriptor:desc];
         }
         [encoder setDepthStencilState:d];
-        // Projected surfaces share the receiver's depth. Scale the offset by
-        // its slope too, especially when looking along the road at a low angle.
-        [encoder setDepthBias:-float(s.bias) slopeScale:-0.125f * s.bias clamp:0];
+        // Projected surfaces (blood, tracks, shadows) and the 4ds decals share their
+        // receiver's depth. As Mafia FusionFix does for D3D9 (PostFX.ixx,
+        // InitShadowZBias): any D3DRS_ZBIAS draws at 16, each unit 1/(2^20 - 1) of
+        // the depth range (exact, in the vertex shader: Metal scales a float buffer's
+        // constant bias by the depth's exponent), plus -0.125 per unit of the slope,
+        // most of it when looking along the ground at a low angle.
+        const float bias = s.bias ? 16.f : 0.f;
+        Uniforms uniforms = s.uniforms;
+        uniforms.depthOffset = -bias / float((1 << 20) - 1) / std::max(s.zmax - s.zmin, 1e-6f);
+        [encoder setDepthBias:0 slopeScale:-0.125f * bias clamp:0];
         // Clockwise is Metal's default front face. D3DCULL_CCW discards back faces.
         [encoder setCullMode:s.cull == 3 ? MTLCullModeBack : s.cull == 2 ? MTLCullModeFront : MTLCullModeNone];
         [encoder setTriangleFillMode:s.wireframe ? MTLTriangleFillModeLines : MTLTriangleFillModeFill];
@@ -285,8 +292,8 @@ void draw(const State &s, Primitive primitive, const void *vertices, unsigned ve
         size_t off;
         auto vb = frame().copy(vertices, vertexCount * s.uniforms.stride * 4, off);
         [encoder setVertexBuffer:vb offset:off atIndex:0];
-        [encoder setVertexBytes:&s.uniforms length:sizeof(s.uniforms) atIndex:1];
-        [encoder setFragmentBytes:&s.uniforms length:sizeof(s.uniforms) atIndex:0];
+        [encoder setVertexBytes:&uniforms length:sizeof(uniforms) atIndex:1];
+        [encoder setFragmentBytes:&uniforms length:sizeof(uniforms) atIndex:0];
         for (int i = 0; i < 2; ++i) {
             auto t = (__bridge id<MTLTexture>)s.textures[i];
             [encoder setFragmentTexture:t ?: white atIndex:i];
