@@ -3,7 +3,7 @@
 # Builds the iPhone's libraries, static and arm64, into WORK/prefix (default build/ios-deps),
 # or with SDK=iphonesimulator the Simulator's into WORK/prefix-sim, or with SDK=macosx the Mac's (default WORK
 # build/macos-deps, for macOS 13 and later, FFmpeg and OpenAL Soft as dylibs for the app to bundle under the LGPL;
-# ARCH=x86_64 builds the Intel Mac's into WORK/prefix-x86_64):
+# ARCH=x86_64 builds the Intel Mac's into WORK/prefix-x86_64, with FFmpeg's x86 assembly if NASM is installed):
 #   SDL3 3.4.22, libogg 1.3.6, libvorbis 1.3.7, and FFmpeg 9.1 with only what Mafia's
 #   movies need (Bink and AVI with Indeo, MS ADPCM and PCM audio) plus swscale and swresample,
 #   and OpenAL Soft 1.25.2 (the game's sound and its EAX reverb) on Core Audio.
@@ -18,7 +18,8 @@ if [[ $sdkname == macosx ]]; then
   mac=1 system=() target=13.0
   prefix=$w/prefix tag= minflag=-mmacosx-version-min=13.0
   if [[ ${ARCH:-arm64} == x86_64 ]]; then
-    arch=x86_64 ffarch=x86_64 asm=--disable-x86asm prefix=$w/prefix-x86_64 tag=-x86_64  # no NASM needed
+    arch=x86_64 ffarch=x86_64 prefix=$w/prefix-x86_64 tag=-x86_64
+    command -v nasm > /dev/null || asm=--disable-x86asm  # FFmpeg's x86 assembly needs NASM (brew install nasm)
   fi
 elif [[ $sdkname == iphonesimulator ]]; then
   prefix=$w/prefix-sim tag=-sim minflag=-mios-simulator-version-min=17.0
