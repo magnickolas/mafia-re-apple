@@ -42,6 +42,17 @@
 		</dict>
 		<dict>
 			<key>Type</key><string>PSGroupSpecifier</string>
+			<key>Title</key><string>Cheats</string>
+			<key>FooterText</key><string>Tommy, Paulie and Sam take no damage from shots, fists or cars. Falls, drowning and a car exploding with them inside still kill. Takes effect the next time Mafia starts.</string>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSToggleSwitchSpecifier</string>
+			<key>Title</key><string>Immortal Tommy, Paulie and Sam</string>
+			<key>Key</key><string>immortal</string>
+			<key>DefaultValue</key><false/>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSGroupSpecifier</string>
 			<key>Title</key><string>Displays and input</string>
 			<key>FooterText</key><string>AirPlay on: an AirPlay or cabled display becomes the game's screen. Off: it mirrors the device. The MIDI mouse adapter is described at github.com/magnickolas/midi-mouse.</string>
 		</dict>

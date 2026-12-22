@@ -21,6 +21,7 @@ static bool inBundle;
 namespace fs = std::filesystem;
 void StartEngine();
 namespace mafia { Options options; unsigned frame; }
+extern bool g_immortalHeroes;  // game/actors/C_human.cpp
 
 static bool positive(const char *arg, int &n) {
     auto end = arg + strlen(arg);
@@ -94,6 +95,7 @@ int main(int argc, char **argv) {
     samples = device.samples;
     mafia::options.noMovies = !device.movies;
     mafia::options.frameLimit = device.frameLimit;
+    g_immortalHeroes = device.immortal;
     fullscreen = true;
 #endif
     auto &opts = mafia::options;
@@ -104,6 +106,7 @@ int main(int argc, char **argv) {
         if (flag == "--headless") opts.headless = true;
         else if (flag == "--no-sound") noSound = true;
         else if (flag == "--no-movies") opts.noMovies = true;
+        else if (flag == "--immortal") g_immortalHeroes = true;
         else if (flag == "--fullscreen") fullscreen = true;
         else if (flag == "--windowed") windowed = true;
         else if (flag == "--fps") {
@@ -136,7 +139,7 @@ int main(int argc, char **argv) {
         else if (i+1 < argc && flag == "--step-ms" && positive(argv[++i], opts.step)) {}
         else {
             fprintf(stderr, "Usage: %s [--assets DIR] [--profile DIR] [--no-movies] [--tutorial] [--no-sound] [--headless]"
-                " [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed] [--fps N|off] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]\n", argv[0]);
+                " [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed] [--fps N|off] [--immortal] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]\n", argv[0]);
             return flag == "--help" ? 0 : 2;
         }
     }

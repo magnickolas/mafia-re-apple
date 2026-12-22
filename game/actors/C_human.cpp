@@ -14,6 +14,10 @@
 #include "ui/g_indicators.h"
 #include "ui/g_loadsave.h"
 #include "ui/racing.h"
+
+#ifdef __APPLE__
+bool PortImmortal(const C_human *human);  // the port's --immortal, by C_human::Hit
+#endif
 #include "vehicles/C_car.h"
 
 #include "ai/C_person_traffic.h"
@@ -2344,6 +2348,10 @@ void C_human::ThrowFromCarTruck(S_vector dir, float damage)
     if (act_mission->GetGame()->GetPlayer() == this)
         act_mission->GetGame()->GetCamera().Link(NULL);
     AIManager.GetPolice().PanoveKokotPremistujePrdel(this, truck, false);
+#ifdef __APPLE__
+    if (PortImmortal(this))
+        damage = 0.0f;
+#endif
     if ((properties[HUMAN_PROPERTY_ENERGY] -= damage) < .01f) {
         act_mission->GetGame()->DeathHumanTalk(this);
         properties[HUMAN_PROPERTY_ENERGY] = 0.0f;
@@ -3747,6 +3755,34 @@ static int ff_hit;                      // 0x647404
 // GLOBAL: GAME 0x647400
 static int ff_fall;                     // 0x647400
 
+#ifdef __APPLE__
+// The port's --immortal (the Settings app's "Immortal Tommy, Paulie and Sam" on iOS): no damage for the player and
+// for the friends whose model is Paulie's or Sam's (Models\Paulie*.i3d, Models\Sam*.i3d); Sam as an enemy isn't
+// spared
+bool g_immortalHeroes = false;
+
+bool PortImmortal(const C_human *human)
+{
+    if (!g_immortalHeroes || !human)
+        return false;
+    if (act_mission->GetGame()->GetPlayer() == human)
+        return true;
+    if (human->GetHumanType() != HUMAN_TYPE_FRIEND)
+        return false;
+    I3D_frame *frame = human->GetFrame();
+    if (!frame || frame->GetType() != FRAME_MODEL)
+        return false;
+    const char *name = ((I3D_model *)frame)->GetFileName();
+    if (!name)
+        return false;
+    const char *base = name;
+    for (const char *p = name; *p; p++)
+        if (*p == '\\' || *p == '/')
+            base = p + 1;
+    return !strnicmp(base, "paulie", 6) || !strnicmp(base, "sam", 3);
+}
+#endif
+
 // The human hit (PS2 name; the parameters' names are ours): false where the hit doesn't count. dir is the hit's
 // direction, pos where it hits, damage how much, act who hit, part the body part (HIT_PART_*). A hit on a human
 // without energy left plays his agony's death, unless it plays already.
@@ -3758,6 +3794,10 @@ bool C_human::Hit(int type, const S_vector &dir, const S_vector &pos, const S_ve
         return false;
     if (CRacing && !CRacing->IsDamage())
         return false;
+#ifdef __APPLE__
+    if (PortImmortal(this))
+        return false;
+#endif
     if (act_mission->GetGame()->GetCheats() & GAMEF_INVULNERABLE) {
         if (act_mission->GetGame()->GetPlayer() == this)
             return false;
@@ -7259,6 +7299,10 @@ bool C_human::Do_Castrate(C_human *human)
 {
     if (!human)
         return false;
+#ifdef __APPLE__
+    if (PortImmortal(human))
+        return false;
+#endif
     if (!human->IsReady())
         return false;
     C_game *game = act_mission->GetGame();
@@ -7282,6 +7326,10 @@ bool C_human::Do_HardHead(C_human *human)
 {
     if (!human)
         return false;
+#ifdef __APPLE__
+    if (PortImmortal(human))
+        return false;
+#endif
     if (!human->IsReady())
         return false;
     C_game *game = act_mission->GetGame();
