@@ -73,6 +73,14 @@ HANDLE CreateFileA(const char *name, DWORD access, DWORD, void *, DWORD disposit
     if (disposition == CREATE_ALWAYS) flags |= O_TRUNC;
     int fd = open(path.c_str(), flags, 0644);
     if (fd < 0) { last_error = errno; return INVALID_HANDLE_VALUE; }
+    // Windows refuses to open a folder this way; POSIX opens it and every read then fails. Scripts name an
+    // empty sound ("Sounds\"), and the WAV loader would loop forever reading chunk headers from the folder.
+    struct stat st;
+    if (fstat(fd, &st) == 0 && S_ISDIR(st.st_mode)) {
+        close(fd);
+        last_error = EISDIR;
+        return INVALID_HANDLE_VALUE;
+    }
     FILE *f = fdopen(fd, writing ? "r+b" : "rb");
     if (!f) { last_error = errno; close(fd); return INVALID_HANDLE_VALUE; }
     return f;
