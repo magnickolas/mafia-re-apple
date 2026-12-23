@@ -79,7 +79,7 @@
 			<key>Title</key><string>Touch controls</string>
 			<key>Key</key><string>touch</string>
 			<key>DefaultValue</key><string>auto</string>
-			<key>Titles</key><array><string>Automatic</string><string>On</string><string>Off</string></array>
+			<key>Titles</key><array><string>Automatic (hidden with a controller, keyboard or mouse)</string><string>On</string><string>Off</string></array>
 			<key>Values</key><array><string>auto</string><string>on</string><string>off</string></array>
 		</dict>
 		<dict>

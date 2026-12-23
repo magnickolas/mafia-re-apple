@@ -63,7 +63,8 @@ static float stick(SDL_GamepadAxis axis) {
     return std::copysign(std::min(1.0f, (m - dead) / (1 - dead)), v);
 }
 #if TARGET_OS_IPHONE
-static bool touchActive() { return !options.headless && touch::active(gamepad != nullptr); }
+// Automatic hides them while a controller is connected, or a keyboard, a mouse or a MIDI mouse is in use
+static bool touchActive() { return !options.headless && touch::active(gamepad != nullptr || ios::otherInput()); }
 #endif
 Pad pad() {
     Pad p;

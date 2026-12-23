@@ -28,6 +28,7 @@ bool midiMouse(int &dx, int &dy, int &wheel, unsigned &buttons);
 
 void startAirPlay();
 bool onAirPlay();
+bool otherInput();  // a MIDI mouse has sent something, or a hardware keyboard or mouse is connected
 void updateController(bool touchActive);  // once a frame: the phone as a controller while the game is on AirPlay
 
 // Appends a stamped line to Library/Caches/airplay.txt, which survives relaunches.

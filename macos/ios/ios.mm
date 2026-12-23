@@ -122,6 +122,8 @@ void startMidiMouse() {
     fprintf(stderr, status ? "midi mouse: CoreMIDI error %d\n" : "midi mouse: on\n", int(status));
 }
 
+bool otherInput() { return midi_mouse_coremidi_seen() || SDL_HasKeyboard() || SDL_HasMouse(); }
+
 bool midiMouse(int &x, int &y, int &z, unsigned &buttons) {
     if (!midi_mouse_coremidi_seen()) return false;
     x = dx.exchange(0);

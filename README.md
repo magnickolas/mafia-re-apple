@@ -167,7 +167,7 @@ The options live in the iOS Settings app, under **Apps → Mafia**, and take eff
 | Immortal Tommy, Paulie and Sam | off by default |
 | Game on AirPlay display | on: the external display becomes the game's screen; off: it mirrors the device |
 | MIDI mouse adapter | on by default |
-| Touch controls | Automatic (default: shown without a controller), On, Off |
+| Touch controls | Automatic (default: hidden while a controller, keyboard, mouse or MIDI mouse is in use), On, Off |
 
 Use a TV size for AirPlay to fill a 16:9 display.
 
