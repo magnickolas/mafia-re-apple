@@ -19,7 +19,9 @@ void startAudioSession() {
     AVAudioSession *session = AVAudioSession.sharedInstance;
     NSError *error = nil;
     if (![session setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeDefault
-            options:AVAudioSessionCategoryOptionMixWithOthers error:&error] || ![session setActive:YES error:&error])
+            // SDL's own options (SDL_coreaudio.m): with others, SDL resets the session when it opens a device
+            options:AVAudioSessionCategoryOptionMixWithOthers | AVAudioSessionCategoryOptionDuckOthers
+              error:&error] || ![session setActive:YES error:&error])
         fprintf(stderr, "audio session: %s\n", error.localizedDescription.UTF8String);
 }
 

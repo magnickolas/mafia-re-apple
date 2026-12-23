@@ -1589,6 +1589,11 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
         }
         uint last_buttons = buttons;
         buttons = igraph->GetMouseButtons();
+#ifdef __APPLE__
+        // A tap moves the menu's own cursor straight to the finger (macos/host.cpp)
+        int tap_x, tap_y;
+        if (mafia::menuCursor(tap_x, tap_y)) { mouseX = tap_x; mouseY = tap_y; }
+#endif
         activeMenuWindow->Tick(igraph->Mouse_rx(), igraph->Mouse_ry(), igraph->Mouse_rz(),
             ((last_buttons & ~buttons) << 4 | (buttons & ~last_buttons)) << 4 | buttons, key, igraph->GetShiftKeys(false),
             time);

@@ -30,6 +30,10 @@ bool editingLayout();
 // a tap clicks, a two-finger tap goes back (Escape). touchpad() gives the movement in game pixels
 // for a picture `width` pixels wide since the last call, and whether the left button is down.
 bool touchpadActive();
+
+// In a menu on the device itself, a Back button (Escape) at the top left
+bool menuBackShown();
+bool menuFinger(Phase phase, uintptr_t id, float x, float y, CGRect safe);  // true: the finger is Back's
 bool touchpad(int width, int &dx, int &dy, bool &button);           // the layout editor is open (held Pause): no input reaches the game
 
 // Drawing: changed since the last draw, and the drawing itself into a context w x h points (y down)

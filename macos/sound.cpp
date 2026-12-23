@@ -9,6 +9,7 @@
 #include <AL/alext.h>
 #include <AL/efx.h>
 #include <SDL3/SDL.h>
+#include <TargetConditionals.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -155,6 +156,14 @@ void updateReverb() {
 bool IDirectSound8::start() {
     // Movies' soundtracks and Ogg music still play through SDL's audio (show.cpp)
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) fprintf(stderr, "SDL audio: %s\n", SDL_GetError());
+#if TARGET_OS_IPHONE
+    // SDL deactivates the audio session when its last device closes (the menu music stopping as a
+    // mission loads), which silences OpenAL Soft too. A paused device kept open for the whole run
+    // keeps the session active.
+    static SDL_AudioDeviceID keepSession = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+    if (keepSession) SDL_PauseAudioDevice(keepSession);
+    else fprintf(stderr, "SDL audio device: %s\n", SDL_GetError());
+#endif
     device = alcOpenDevice(nullptr);
     if (!device) return false;
     // Room for every voice the engine keeps (it holds a buffer per sound object), and one reverb send each

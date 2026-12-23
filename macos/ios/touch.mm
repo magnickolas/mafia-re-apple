@@ -305,6 +305,31 @@ float padWidth = 1;          // the phone surface's width in points
 int padClick;                // frames the tap's click is still held
 bool padWas;
 
+bool backHeld, backWas;
+uintptr_t backFinger;
+
+bool menuBackShown() { return mode != Mode::off && mafia::menuOpen && !mafia::ios::onAirPlay(); }
+CGRect backRect(CGRect safe) { return CGRectMake(CGRectGetMinX(safe) + 12, CGRectGetMinY(safe) + 10, 84, 36); }
+
+bool menuFinger(Phase phase, uintptr_t id, float x, float y, CGRect safe) {
+    if (!menuBackShown()) { backHeld = false; return false; }
+    CGPoint p = CGPointMake(x, y);
+    if (phase == down) {
+        if (backHeld || !CGRectContainsPoint(CGRectInset(backRect(safe), -10, -10), p)) return false;
+        backHeld = true;
+        backFinger = id;
+        dirty = true;
+        return true;
+    }
+    if (!backHeld || id != backFinger) return false;
+    if (phase == up) {
+        backHeld = false;
+        dirty = true;
+        if (CGRectContainsPoint(CGRectInset(backRect(safe), -24, -24), p)) pauseTapped = true;
+    }
+    return true;
+}
+
 bool touchpadActive() { return mode != Mode::off && mafia::menuOpen && mafia::ios::onAirPlay(); }
 
 void padFinger(Phase phase, uintptr_t id, CGPoint p, float w) {
@@ -466,6 +491,7 @@ bool changed() {
     // The layout follows the player getting in and out of a car without a touch
     if (!layout.empty() && mafia::playerInCar != layoutCar) dirty = true;
     if (touchpadActive() != padWas) { padWas = !padWas; dirty = true; }
+    if (menuBackShown() != backWas) { backWas = !backWas; dirty = true; }
     return dirty;
 }
 
@@ -579,6 +605,24 @@ void shape(CGContextRef ctx, const Element &e, bool held, float pressure, float 
 }  // namespace
 
 void draw(CGContextRef ctx, float w, float h, CGRect safe, bool controller) {
+    if (!controller && menuBackShown()) {
+        dirty = false;
+        @autoreleasepool {
+            CGRect r = backRect(safe);
+            CGPathRef path = CGPathCreateWithRoundedRect(r, r.size.height / 2, r.size.height / 2, nullptr);
+            CGContextAddPath(ctx, path);
+            CGContextSetFillColorWithColor(ctx, gray(backHeld ? 0.45f : 0.1f, backHeld ? 0.6f : 0.45f));
+            CGContextFillPath(ctx);
+            CGContextAddPath(ctx, path);
+            CGContextSetStrokeColorWithColor(ctx, gray(1, 0.6f));
+            CGContextSetLineWidth(ctx, 1.5f);
+            CGContextStrokePath(ctx);
+            CGPathRelease(path);
+            triangle(ctx, CGPointMake(CGRectGetMinX(r) + 20, CGRectGetMidY(r)), true, 0.8f);
+            text(ctx, "Back", CGPointMake(CGRectGetMidX(r) + 8, CGRectGetMidY(r)), 14, 0.95f);
+        }
+        return;
+    }
     ensureLayout(w, h, safe, controller);
     dirty = false;
     @autoreleasepool {

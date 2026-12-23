@@ -32,7 +32,8 @@ const char *keyName(int dik);
 void relativeMouse(bool);
 void mouse(DIMOUSESTATE &, POINT &, bool relative);
 void warp(int x, int y);
-bool tapped();        // a tap or mouse click since the last call (skips a movie)
+bool tapped();
+bool menuCursor(int &x, int &y);  // a tap put the menu cursor here this frame (iOS)        // a tap or mouse click since the last call (skips a movie)
 void updateMedia();
 void framePresented();
 void traceGameplay(unsigned elapsed);

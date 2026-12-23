@@ -32,7 +32,15 @@ static bool tapFlag;
 // A finger in a menu: the cursor jumps there, then the left button is held while the finger
 // stays down and for at least two frames, so a quick tap is never lost between frames.
 static struct { bool active, down; float x, y; int delay, press; } menuTap;
-#endif  // a tap or click since the last tapped(): skips a movie
+static POINT menuTapAt;
+static bool menuTapNew;
+#endif
+bool menuCursor(int &x, int &y) {
+#if TARGET_OS_IPHONE
+    if (menuTapNew) { menuTapNew = false; x = menuTapAt.x; y = menuTapAt.y; return true; }
+#endif
+    return false;
+}  // a tap or click since the last tapped(): skips a movie
 static SDL_Gamepad *gamepad;
 
 // The first controller connected; another takes over when it goes
@@ -300,7 +308,14 @@ void events(unsigned &lastKey, unsigned &lastChar, unsigned *chars, unsigned siz
             if (!window) break;
             int w = 0, h = 0;
             SDL_GetWindowSize(window, &w, &h);
+            SDL_Rect safe{0, 0, w, h};
+            SDL_GetWindowSafeArea(window, &safe);
+            auto phase = e.type == SDL_EVENT_FINGER_DOWN ? touch::down
+                         : e.type == SDL_EVENT_FINGER_MOTION ? touch::moved : touch::up;
             if (!touching) {
+                if (touch::menuFinger(phase, uintptr_t(e.tfinger.fingerID), e.tfinger.x * w, e.tfinger.y * h,
+                                      CGRectMake(safe.x, safe.y, safe.w, safe.h)))
+                    break;  // the Back button
                 if (e.type == SDL_EVENT_FINGER_DOWN)
                     menuTap = {true, true, e.tfinger.x * w, e.tfinger.y * h, 1, 2};
                 else if (menuTap.active && e.type == SDL_EVENT_FINGER_MOTION)
@@ -309,10 +324,6 @@ void events(unsigned &lastKey, unsigned &lastChar, unsigned *chars, unsigned siz
                     menuTap.down = false;
                 break;
             }
-            SDL_Rect safe{0, 0, w, h};
-            SDL_GetWindowSafeArea(window, &safe);
-            auto phase = e.type == SDL_EVENT_FINGER_DOWN ? touch::down
-                         : e.type == SDL_EVENT_FINGER_MOTION ? touch::moved : touch::up;
             touch::finger(phase, uintptr_t(e.tfinger.fingerID), e.tfinger.x * w, e.tfinger.y * h, w, h,
                           CGRectMake(safe.x, safe.y, safe.w, safe.h));
 #endif
@@ -455,6 +466,8 @@ void mouse(DIMOUSESTATE &state, POINT &pos, bool relative) {
         WindowMapping view;
         pos = {std::clamp(int((menuTap.x - view.left) / view.scale), 0, metal::width() - 1),
                std::clamp(int((menuTap.y - view.top) / view.scale), 0, metal::height() - 1)};
+        menuTapAt = pos;
+        menuTapNew = true;
         bool pressed = false;
         if (menuTap.delay > 0) --menuTap.delay;  // first the cursor moves, so the item is hovered
         else {
@@ -470,7 +483,7 @@ void mouse(DIMOUSESTATE &state, POINT &pos, bool relative) {
 #endif
 }
 #if TARGET_OS_IPHONE
-bool touchOverlay() { return touchActive() && touch::overGame(); }
+bool touchOverlay() { return (touchActive() && touch::overGame()) || touch::menuBackShown(); }
 #endif
 void warp(int x, int y) {
     if (!window) return;
