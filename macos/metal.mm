@@ -326,7 +326,7 @@ void clear(bool rgb, uint32_t argb, bool zbuffer, float z) {
         pass.depthAttachment.texture = depth;
         pass.depthAttachment.loadAction = zbuffer ? MTLLoadActionClear : MTLLoadActionLoad;
         pass.depthAttachment.storeAction = MTLStoreActionStore;
-        pass.depthAttachment.clearDepth = z;
+        pass.depthAttachment.clearDepth = 1 - z;
         if (samples > 1) {
             // LS3D may clear depth alone between the sky, world and HUD.
             // Retain individual samples as well as a readable, resolved frame.
@@ -350,7 +350,12 @@ void draw(const State &s, Primitive primitive, const void *vertices, unsigned ve
         auto &d = depthStates[(s.depthTest << 1) | s.depthWrite];
         if (!d) {
             auto desc = [MTLDepthStencilDescriptor new];
-            desc.depthCompareFunction = MTLCompareFunction(s.depthTest - 1);
+            // The depth buffer is reversed, 1 - D3D's: with the near plane at 5 cm D3D's leaves everything far away
+            // in the last steps before 1, centimetres apart, where a float next to 0 stays precise.
+            auto test = s.depthTest - 1;
+            if (test == MTLCompareFunctionLess || test == MTLCompareFunctionLessEqual) test += 3;
+            else if (test == MTLCompareFunctionGreater || test == MTLCompareFunctionGreaterEqual) test -= 3;
+            desc.depthCompareFunction = MTLCompareFunction(test);
             desc.depthWriteEnabled = s.depthWrite;
             d = [gpu newDepthStencilStateWithDescriptor:desc];
         }
@@ -366,13 +371,13 @@ void draw(const State &s, Primitive primitive, const void *vertices, unsigned ve
         // decides which parts of it show.
         const float bias = s.bias > 2 ? 24.f : s.bias ? 16.f : 0.f;
         Uniforms uniforms = s.uniforms;
-        uniforms.depthOffset = -bias / float((1 << 20) - 1) / std::max(s.zmax - s.zmin, 1e-6f);
-        [encoder setDepthBias:0 slopeScale:-0.125f * bias clamp:0];
+        uniforms.depthOffset = bias / float((1 << 20) - 1) / std::max(s.zmax - s.zmin, 1e-6f);
+        [encoder setDepthBias:0 slopeScale:0.125f * bias clamp:0];
         // Clockwise is Metal's default front face. D3DCULL_CCW discards back faces.
         [encoder setCullMode:s.cull == 3 ? MTLCullModeBack : s.cull == 2 ? MTLCullModeFront : MTLCullModeNone];
         [encoder setTriangleFillMode:s.wireframe ? MTLTriangleFillModeLines : MTLTriangleFillModeFill];
         const float *v = s.uniforms.viewport;
-        [encoder setViewport:MTLViewport{v[0], v[1], v[2], v[3], s.zmin, s.zmax}];
+        [encoder setViewport:MTLViewport{v[0], v[1], v[2], v[3], 1 - s.zmax, 1 - s.zmin}];
         size_t off;
         auto vb = frame().copy(vertices, vertexCount * s.uniforms.stride * 4, off);
         [encoder setVertexBuffer:vb offset:off atIndex:0];
@@ -510,7 +515,7 @@ void readDepth(uint16_t *dst) {
         auto p = static_cast<const float *>(data.contents);
         for (int y = 0; y < height(); ++y)
             for (int x = 0; x < width(); ++x)
-                *dst++ = uint16_t(std::clamp(p[y*pitch/4+x], 0.f, 1.f) * 65535.f);
+                *dst++ = uint16_t(std::clamp(1 - p[y*pitch/4+x], 0.f, 1.f) * 65535.f);
     }
 }
 bool capture(const char *path) {

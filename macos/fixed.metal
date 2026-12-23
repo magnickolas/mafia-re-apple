@@ -33,7 +33,7 @@ vertex Raster transform(uint index [[vertex_id]], device const uint *data [[buff
         float rhw = as_type<float>(p[3]);
         float w = rhw == 0 ? 1 : 1 / rhw;
         float2 xy = (pos.xy - u.viewport.xy) * 2 / u.viewport.zw - 1;
-        v.position = float4(xy.x, -xy.y, pos.z, 1) * w;
+        v.position = float4(xy.x, -xy.y, 1 - pos.z, 1) * w;  // the depth is reversed
     } else {
         v.position = u.transform * float4(pos - u.eye.xyz, 1);
     }

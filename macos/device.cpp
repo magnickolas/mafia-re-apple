@@ -89,6 +89,7 @@ D3DMATRIX product(const D3DMATRIX &a, const D3DMATRIX &b) {
 // Thousands of metres from the origin, the float product and the vertices' large coordinates are off by a different
 // hundredth of a millimetre for every object and view: enough to shake the line where two surfaces cross at a shallow
 // angle, and to make near-coplanar ones flicker.
+// The depth is reversed, 1 at the near plane and 0 at the far one (metal.mm): w - z, taken here before the rounding.
 void eyeTransform(const D3DMATRIX &world, const D3DMATRIX &view, const D3DMATRIX &projection, float *eye,
                   float *transform) {
     double wv[4][4] = {}, m[4][4] = {};
@@ -100,6 +101,7 @@ void eyeTransform(const D3DMATRIX &world, const D3DMATRIX &view, const D3DMATRIX
         for (int j=0; j<4; ++j)
             for (int k=0; k<4; ++k)
                 m[i][j] += wv[i][k] * projection.m[k][j];
+    for (int i=0; i<4; ++i) m[i][2] = m[i][3] - m[i][2];
     // The point that world * view takes to 0, by Cramer's rule; the origin for a flat or a projecting matrix
     auto cross = [](const double *a, const double *b, double *c) {
         for (int i=0; i<3; ++i) c[i] = a[(i+1)%3]*b[(i+2)%3] - a[(i+2)%3]*b[(i+1)%3];
