@@ -5,6 +5,9 @@ from the decompiled source of [Marvisak/mafia-re](https://github.com/Marvisak/ma
 program (arm64, and x86_64 for Intel Macs) that draws with Metal. There is no emulation, Wine or Windows DirectX
 runtime involved.
 
+![Touch controls on foot](docs/touch-on-foot.jpg)
+![Touch controls in a car](docs/touch-in-car.jpg)
+
 The port was written with AI assistance: most of its code, fixes and documentation were produced with an AI coding
 assistant, directed, reviewed and play-tested by the maintainer.
 
@@ -19,6 +22,8 @@ For the decompilation itself and the byte-exact Windows build, see the
 - **Native Mac app.** Fullscreen or windowed at any resolution up to 4096×4096, with 2× or 4× multisampling.
 - **iPhone and iPad build.** An unsigned `.ipa` for sideloading, with AirPlay or a cabled display as the game's screen
   and its own page in the Settings app.
+- **Touch controls.** On-screen controls for walking and driving, with a layout editor; on AirPlay the phone becomes
+  the controller.
 - **Controllers.** Xbox, PlayStation and MFi controllers, alongside the keyboard and mouse, with the console versions'
   separate layouts for walking and driving.
 - **Room reverb.** The game's EAX environmental audio, each place's own echo, played through
@@ -177,9 +182,6 @@ Play with the on-screen touch controls, a controller, a hardware keyboard, or a 
   The layout is saved.
 - **On AirPlay:** the phone becomes a full-screen controller, and a touchpad for the cursor in menus
   (drag, tap to click, two-finger tap to go back).
-
-![Touch controls on foot](docs/touch-on-foot.jpg)
-![Touch controls in a car](docs/touch-in-car.jpg)
 
 ## Controllers
 
