@@ -65,6 +65,9 @@ I3D_shadow::I3D_shadow()
     cast_light = NULL;
     cast_fade = 1.0f;
     cast_time = 0;
+    shown = true;
+    show_fade = view_fade = 1.0f;
+    show_time = 0;
 #endif
     light_dir = S_vector(0.0f, 0.0f, 1.0f);
     visual = new ShadowVisual;
@@ -652,7 +655,7 @@ bool I3D_shadow::UpdateShadowBox()
                 }
                 if (cast_fade < 1.0f)
                     lights_count = -1;  // go on next frame, even if nothing moves
-                float o = best / sum * best / 3.0f * cast_fade;
+                float o = best / sum * best / 3.0f * cast_fade * view_fade;
 #else
                 float o = best / sum * best / 3.0f;
                 // The second strongest light fades the shadow out from 95% of the strongest one's light on. The
@@ -796,6 +799,36 @@ void I3D_shadow::Prepare()
     S_vector d = GetWorldPos() - pCurrentCamera->GetWorldPos();
     if (d.Magnitude2() > r * r)
         goto hide;
+#ifdef __APPLE__
+    {
+        const float fade_ms = 400.0f;
+        uint now = timeGetTime();
+        float step = (now - show_time > 100 ? 100 : now - show_time) / fade_ms;
+        show_time = now;
+        if (shown)
+            show_fade = show_fade + step > 1.0f ? 1.0f : show_fade + step;
+        else
+            show_fade = show_fade - step < 0.0f ? 0.0f : show_fade - step;
+        // Out of view, with room for the longest vehicle and its shadow. A mirror may still see it.
+        if (scene && !scene->mirrors.size()) {
+            const float room = 20.0f;
+            const S_vector &pos = GetWorldPos();
+            for (int i = 0; i < 5; i++) {
+                const D3DVECTOR &n = pCurrentCamera->VFnormals[i];
+                if (n.x * pos.x + n.y * pos.y + n.z * pos.z + pCurrentCamera->VFds[i] < -room) {
+                    show_fade = shown ? 1.0f : 0.0f;
+                    goto hide;
+                }
+            }
+        }
+        float edge = (r - d.Magnitude()) / (r * .2f);
+        float f = edge < 1.0f ? show_fade * edge : show_fade;
+        if (f != view_fade) {
+            view_fade = f;
+            lights_count = -1;  // the opacity again, even if nothing moves
+        }
+    }
+#endif
     if (shadow_lock == I3DLOCK_RECEIVERS && shd_flags & SHDF_RECEIVERS_VALID)
         return;
     if (!scene) {
@@ -819,6 +852,14 @@ hide:
     if (!visual->GetParent())
         visual->LinkTo(scene->omni_sector, 0);
 }
+
+#ifdef __APPLE__
+// Nothing of it to be seen any more: faded, or not drawn at all
+bool I3D_shadow::IsFadedOut() const
+{
+    return !shown && (show_fade <= 0.0f || !visual || !visual->GetParent());
+}
+#endif
 
 // FUNCTION: LS3DF 0x10052c70
 // FUNCTION: LS3DF11 0x10050af0

@@ -108,6 +108,17 @@ public:
         visible_range = r;
     }
 
+#ifdef __APPLE__
+    // The game's nearest shadows come and go with a fade (C_game::TickShadows)
+    void FadeIn(bool from_nothing)
+    {
+        if (from_nothing)
+            show_fade = 0.0f;
+        shown = true;
+    }
+    void FadeOut() { shown = false; }
+    bool IsFadedOut() const;
+#endif
     // PS2 names
     void SetTo(I3D_frame *const frame);
     void ClearFollowList();
@@ -153,6 +164,10 @@ private:
     I3D_light *cast_light;              // the light that casts it, only ever compared with the sector's
     float cast_fade;                    // 0 to 1, across a change of that light
     uint cast_time;
+    bool shown;                         // FadeIn's true, FadeOut's false
+    float show_fade;                    // 0 to 1, towards it
+    float view_fade;                    // show_fade, less near the end of visible_range
+    uint show_time;
 #endif
     float reverse_factor;               // 0x210, PS2's
 };

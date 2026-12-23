@@ -50,6 +50,9 @@ struct S_mission_options
     void SetShadows(int index);
     // The menu's choice; the game's code compares it too
     int GetShadows();
+#ifdef __APPLE__
+    int GetShadowCount() const { return shadows; }  // of each kind, humans' and cars'
+#endif
     // Inline: main copies the floats into the settings through the FPU (fld, fstp), where the members read directly
     // are copied with integer moves
     float GetLevelOfDetail() const { return level_of_detail; }

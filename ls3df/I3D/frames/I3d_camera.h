@@ -12,6 +12,9 @@
 class I3D_camera : public I3D_frame {
     // The driver's CreateFrame makes it and its Render updates its sector
     friend class I3D_driver;
+#ifdef __APPLE__
+    friend class I3D_shadow;            // Prepare skips the shadows out of view
+#endif
     I3D_camera();
     ~I3D_camera();
 

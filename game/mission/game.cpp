@@ -152,7 +152,26 @@ inline void C_game::TickShadows(uint time)
         (int (__cdecl *)(const void *, const void *))CompareShadows);
     for (i = list->size(); i--;)
     {
+#ifdef __APPLE__
+        // The original compares with the menu's choice, 0 to 5, where the options keep the count meant for it, up to 15;
+        // and its shadows come and go at once. One with a frame to replace still does.
+        S_shadow_item &it = (*list)[i];
+        bool wanted = i < act_mission->GetOptions().GetShadowCount();
+        if (!it.replaced_frame)
+        {
+            if (wanted)
+                it.model->FadeIn(!it.on);
+            else if (it.on)
+            {
+                it.model->FadeOut();
+                if (!it.model->IsFadedOut())
+                    continue;
+            }
+        }
+        if (wanted)
+#else
         if (i < act_mission->GetOptions().GetShadows())
+#endif
         {
             if (!(*list)[i].on)
             {
@@ -629,7 +648,11 @@ bool C_game::Init()
     LoadScreamAreas();
     scream_areas_time = -1;
     camera_scream_areas = 1;
+#ifdef __APPLE__
+    shadow_timer.Reset(100); // the two lists by turns
+#else
     shadow_timer.Reset(823);
+#endif
     human_shadows_next = true;
     TickShadows(shadow_timer.period + 1);
     _show_progress_(.7f);
