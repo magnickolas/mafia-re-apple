@@ -2601,9 +2601,15 @@ void C_railway::GameDone()
     semaphores.clear();
     if (rain_dummy)
     {
-        rain_dummy->Release();
         // Out of the weather system, as SetRainDummy takes it out (the scene's slot 0xf8)
+#ifdef __APPLE__
+        // before its release, which deletes it (the original's order writes to the deleted dummy)
         act_mission->GetScene()->WeatherSystemDelDummy(rain_dummy);
+        rain_dummy->Release();
+#else
+        rain_dummy->Release();
+        act_mission->GetScene()->WeatherSystemDelDummy(rain_dummy);
+#endif
         rain_dummy = NULL;
     }
 }
