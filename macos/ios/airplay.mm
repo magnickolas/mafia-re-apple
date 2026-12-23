@@ -290,7 +290,10 @@ BOOL g_available = NO;
   IMP ours = imp_implementationWithBlock(
       ^UISceneConfiguration*(id self_, UIApplication* app, UISceneSession* session, UISceneConnectionOptions* options) {
         Trace(@"configuration asked for role %@", session.role);
-        if ([session.role isEqualToString:UIWindowSceneSessionRoleExternalDisplayNonInteractive]) {
+        // iOS 16 and later name the display's role ...NonInteractive; iOS 15 calls it ...ExternalDisplay. As
+        // literals, since the newer constant is missing on iOS 15.
+        if ([session.role isEqualToString:@"UIWindowSceneSessionRoleExternalDisplayNonInteractive"] ||
+            [session.role isEqualToString:@"UIWindowSceneSessionRoleExternalDisplay"]) {
           UISceneConfiguration* c = [[UISceneConfiguration alloc] initWithName:@"AirPlay" sessionRole:session.role];
           c.sceneClass = UIWindowScene.class;
           c.delegateClass = MafiaAirPlayDelegate.class;

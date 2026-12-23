@@ -43,7 +43,7 @@ The driving physics and the rest of the game's behaviour are kept as the origina
 
 [Releases](https://github.com/magnickolas/mafia-re-apple/releases) have Mac apps for macOS 11 or later, one for Apple Silicon
 (`Mafia-macOS.zip`) and an untested one for Intel Macs (`Mafia-macOS-x86_64.zip`), and an unsigned `.ipa` for iPhone and
-iPad (iOS 17 or later). None contains game data.
+iPad (iOS 15 or later). None contains game data.
 
 The Mac app isn't signed by Apple, so macOS blocks it the first time. After unzipping, either run
 
@@ -139,11 +139,11 @@ OpenAL Soft and a trimmed FFmpeg for the device.
 ```sh
 ./macos/ios/deps.sh
 cmake -S . -B build/ios -G Ninja -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64 \
-  -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 cmake --build build/ios --target ipa
 ```
 
-The result is `build/ios/Mafia.ipa`: about 4 MB, unsigned, with no game data. It needs iOS 17 or newer.
+The result is `build/ios/Mafia.ipa`: about 4 MB, unsigned, with no game data. It needs iOS 15 or newer.
 
 ### Install
 

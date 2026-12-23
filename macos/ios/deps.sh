@@ -13,7 +13,7 @@ here=${0:A:h:h:h}
 sdkname=${SDK:-iphoneos}
 if [[ $sdkname == macosx ]]; then w=${1:-$here/build/macos-deps}; else w=${1:-$here/build/ios-deps}; fi
 src=$w/src
-mac= system=(-DCMAKE_SYSTEM_NAME=iOS) target=17.0 arch=arm64 ffarch=aarch64 asm=
+mac= system=(-DCMAKE_SYSTEM_NAME=iOS) target=15.0 arch=arm64 ffarch=aarch64 asm=
 if [[ $sdkname == macosx ]]; then
   mac=1 system=() target=11.0
   prefix=$w/prefix tag= minflag=-mmacosx-version-min=11.0
@@ -22,9 +22,9 @@ if [[ $sdkname == macosx ]]; then
     command -v nasm > /dev/null || asm=--disable-x86asm  # FFmpeg's x86 assembly needs NASM (brew install nasm)
   fi
 elif [[ $sdkname == iphonesimulator ]]; then
-  prefix=$w/prefix-sim tag=-sim minflag=-mios-simulator-version-min=17.0
+  prefix=$w/prefix-sim tag=-sim minflag=-mios-simulator-version-min=15.0
 else
-  prefix=$w/prefix tag= minflag=-miphoneos-version-min=17.0
+  prefix=$w/prefix tag= minflag=-miphoneos-version-min=15.0
 fi
 mkdir -p $src
 cd $src
