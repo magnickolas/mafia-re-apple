@@ -122,8 +122,9 @@ void updateReverb() {
     set(AL_EAXREVERB_DECAY_TIME, eax.flDecayTime, AL_EAXREVERB_MIN_DECAY_TIME, AL_EAXREVERB_MAX_DECAY_TIME);
     set(AL_EAXREVERB_DECAY_HFRATIO, eax.flDecayHFRatio, AL_EAXREVERB_MIN_DECAY_HFRATIO,
         AL_EAXREVERB_MAX_DECAY_HFRATIO);
-    set(AL_EAXREVERB_DECAY_LFRATIO, eax.flDecayLFRatio, AL_EAXREVERB_MIN_DECAY_LFRATIO,
-        AL_EAXREVERB_MAX_DECAY_LFRATIO);
+    // Not up to the 2.0 allowed: OpenAL Soft's low shelf has the ratio's gain twice at 0 Hz, which at 2 (the hotel's in
+    // mission 8) makes up for all of the decay, and a rumble stays for good
+    set(AL_EAXREVERB_DECAY_LFRATIO, eax.flDecayLFRatio, AL_EAXREVERB_MIN_DECAY_LFRATIO, 1.6f);
     set(AL_EAXREVERB_REFLECTIONS_GAIN, gain(eax.lReflections), AL_EAXREVERB_MIN_REFLECTIONS_GAIN,
         AL_EAXREVERB_MAX_REFLECTIONS_GAIN);
     set(AL_EAXREVERB_REFLECTIONS_DELAY, eax.flReflectionsDelay, AL_EAXREVERB_MIN_REFLECTIONS_DELAY,
