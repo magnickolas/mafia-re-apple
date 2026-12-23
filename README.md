@@ -32,7 +32,7 @@ The driving physics and the rest of the game's behaviour are kept as the origina
 
 ## Download
 
-[Releases](https://github.com/magnickolas/mafia-re/releases) have Mac apps for macOS 11 or later, one for Apple Silicon
+[Releases](https://github.com/magnickolas/mafia-re-apple/releases) have Mac apps for macOS 11 or later, one for Apple Silicon
 (`Mafia-macOS.zip`) and an untested one for Intel Macs (`Mafia-macOS-x86_64.zip`), and an unsigned `.ipa` for iPhone and
 iPad (iOS 17 or later). None contains game data.
 
@@ -57,8 +57,8 @@ signing tool, then copy the game in as described under [Install](#install).
 ### Build
 
 ```sh
-git clone https://github.com/magnickolas/mafia-re.git
-cd mafia-re
+git clone https://github.com/magnickolas/mafia-re-apple.git
+cd mafia-re-apple
 git submodule update --init 3rdparty/dx81sdk     # only the DirectX 8.1 SDK's type definitions are used
 cmake -S . -B build/macos -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/macos --parallel
