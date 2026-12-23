@@ -2,7 +2,7 @@
 // it has read the bindings, and the controller's input is added to the controls' values, so the controls menu keeps
 // working for the keyboard and the mouse. The layout follows the console versions: one for walking, one for driving.
 //
-//            on foot                     in a car
+//            on foot, passenger          driving
 // left stick move                        steer (analog)
 // right stick look, aim                  look around
 // RT / LT    fire / sniper mode          accelerate / brake, reverse (analog)
@@ -20,6 +20,7 @@
 #include "host.h"
 #include "mission/Mission.h"
 #include "mission/game.h"
+#include "vehicles/C_car.h"
 #include "actors/C_human.h"
 #include "ui/g_loadsave.h"
 #include <algorithm>
@@ -29,12 +30,15 @@
 // Mouse counts a full tilt of the right stick turns per second, which C_controls divides by the mouse scale (400)
 float g_padLookSpeed = 1500.0f;
 
-static bool InCar()
+// In the driver's seat, where C_player::AI reads the driving controls. A passenger, a tram's and one standing on a
+// truck's back (HUMAN_ENTERTOTRUCK, seat -1) also have a car, but shoot with the controls on foot.
+static bool Driving()
 {
     if (!act_mission || !act_mission->GetGame())
         return false;
     C_human *player = act_mission->GetGame()->GetPlayer();
-    return player && player->GetCar();
+    C_car *car = player ? player->GetCar() : nullptr;
+    return car && car->GetType() == ACTOR_CAR && player->GetSeat() == 0;
 }
 
 void PadControls(float *values, float *pressed, int count)
@@ -47,7 +51,7 @@ void PadControls(float *values, float *pressed, int count)
 
     mafia::Pad p = mafia::pad();
     float pad[NUM_CONTROLS] = {};
-    mafia::playerInCar = InCar();
+    mafia::playerInCar = Driving();
     // A roll button (touch controls): the side key tapped twice, as the game detects a roll (C_player.cpp):
     // pressed, let go and pressed again within 200 ms, nothing else held meanwhile
     static int rollSide;
