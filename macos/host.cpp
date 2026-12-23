@@ -27,6 +27,7 @@ static unsigned buttons;
 static bool typing;
 bool menuOpen;
 bool playerInCar;
+bool cutscenePlaying;
 static bool tapFlag;
 #if TARGET_OS_IPHONE
 // A finger in a menu: the cursor jumps there, then the left button is held while the finger
@@ -287,13 +288,14 @@ void events(unsigned &lastKey, unsigned &lastChar, unsigned *chars, unsigned siz
     };
 #if TARGET_OS_IPHONE
     // Touch controls in play: SDL's touches stop being a mouse (in menus they stay clicks)
-    static bool touching, escapeHeld;
+    static bool touching, escapeHeld, returnHeld;
     const bool overlay = touchActive() && touch::overGame();
     if (overlay != touching) {
         touching = overlay;
         if (!overlay) touch::reset();
     }
     if (escapeHeld) { input(DIK_ESCAPE, false, 0); escapeHeld = false; }
+    if (returnHeld) { input(DIK_RETURN, false, 0); returnHeld = false; }
 #endif
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
@@ -372,8 +374,11 @@ void events(unsigned &lastKey, unsigned &lastChar, unsigned *chars, unsigned siz
         case SDL_EVENT_GAMEPAD_BUTTON_UP: {
             // Start is Escape everywhere (the pause menu, skipping a cutscene)
             int key = e.gbutton.button == SDL_GAMEPAD_BUTTON_START ? DIK_ESCAPE : menuKey(e.gbutton.button);
-            // The other keys only press in a menu; releases always go, so none stays down when a menu closes
-            if (key && (e.gbutton.down ? menuOpen || e.gbutton.button == SDL_GAMEPAD_BUTTON_START : true))
+            // The other keys only press in a menu, or A (Enter) to skip a cutscene; releases always go, so none
+            // stays down when a menu closes
+            if (key && (e.gbutton.down ? menuOpen || e.gbutton.button == SDL_GAMEPAD_BUTTON_START ||
+                                         (cutscenePlaying && key == DIK_RETURN)
+                                       : true))
                 input(key, e.gbutton.down, e.gbutton.down ? menuChar(key) : 0);
             break;
         }
@@ -382,6 +387,7 @@ void events(unsigned &lastKey, unsigned &lastChar, unsigned *chars, unsigned siz
     padMenuStick(input);
 #if TARGET_OS_IPHONE
     if (touch::escape()) { input(DIK_ESCAPE, true, 27); escapeHeld = true; }
+    if (touch::skip()) { input(DIK_RETURN, true, 13); returnHeld = true; }
     ios::updateController(touchActive());
 #endif
     while (nextAction < actions.size() && actions[nextAction].when <= frame) {

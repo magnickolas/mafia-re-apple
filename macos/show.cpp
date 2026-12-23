@@ -401,6 +401,8 @@ LS3D_RESULT IShow::RenderVideoUntilKeyPressOrEnd() {
     Play();
     int displayed = -1;
     mafia::tapped();  // only a tap from now on skips
+    bool wasCutscene = mafia::cutscenePlaying;
+    mafia::cutscenePlaying = true;  // no touch controls over a movie
     while (GetEvent() == ISHOW_EVENT_PLAYING) {
         pGlobalIGraph->ProcessWinMessages();
         pGlobalIGraph->UpdateKeyboardData();
@@ -414,6 +416,7 @@ LS3D_RESULT IShow::RenderVideoUntilKeyPressOrEnd() {
         pGlobalIGraph->EndScene();
         pGlobalIGraph->Present();
     }
+    mafia::cutscenePlaying = wasCutscene;
     pGlobalIGraph->SetTexture(nullptr);
     pGlobalIGraph->ResetRenderProps();
     return I3D_OK;

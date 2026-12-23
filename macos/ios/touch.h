@@ -24,6 +24,7 @@ bool overGame();
 void addTo(Pad &p);             // the virtual controller's sticks, pedals and buttons
 void look(int &dx, int &dy);    // look movement in mouse counts since the last call
 bool escape();                  // the pause button was tapped (once)
+bool skip();                    // a tap while a cutscene plays, when nothing is shown (once): Enter
 bool editingLayout();
 
 // In a menu while the game plays on AirPlay, the phone is a touchpad for the cursor: drag moves it,

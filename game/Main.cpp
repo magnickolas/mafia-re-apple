@@ -575,6 +575,13 @@ void GameLoopSingle()
             cutscene.ScaleTime(time);
         act_mission->Tick(time);
         cutscene.Tick(time);
+#ifdef __APPLE__
+        {
+            C_human *player = act_mission->GetGame()->GetPlayer();
+            mafia::cutscenePlaying = cutscene.IsPlaying() || _is_intro_ || (player && player->GetType() == ACTOR_PLAYER &&
+                ((C_player *)player)->PortControlsLocked());
+        }
+#endif
         if (base_cache.IsOpen())
             base_cache.Tick(time);
         if (key == DIK_ESCAPE)

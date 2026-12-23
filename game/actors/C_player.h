@@ -85,6 +85,9 @@ public:
     void IndicatorSetAimed();
     // The player's controls locked or unlocked, the script's PLAYER_LOCKCONTROLS
     void LockControls(bool lock);
+#ifdef __APPLE__
+    bool PortControlsLocked() const { return controls_locked; }  // the port's touch controls hide meanwhile
+#endif
     // The car the player strikes, whose damage the HUD shows (PS2 name)
     void SetCarDamage(C_car *car);
     // The car gone (PS2 name): the HUD stops showing its damage

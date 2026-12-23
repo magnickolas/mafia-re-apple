@@ -13,6 +13,9 @@
 #include "actors/g_inventory.h"
 #include "ui/g_indicators.h"
 #include "ui/g_loadsave.h"
+#ifdef __APPLE__
+#include "host.h"
+#endif
 #include "ui/g_m_comps.h"
 #include "ui/g_textdb.h"
 #include "mission/Mission.h"
@@ -2274,6 +2277,9 @@ void GM_LoadProgress::SetProgressMissionOpen(float progress)
 // FUNCTION: GAME 0x5e3d40
 void GM_LoadProgress::Present()
 {
+#ifdef __APPLE__
+    mafia::cutscenePlaying = true;  // no touch controls over the loading screen; the game loop clears it after
+#endif
     igraph->ResetRenderProps();
     igraph->Clear(0, 1.0f, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER);
     igraph->BeginScene();

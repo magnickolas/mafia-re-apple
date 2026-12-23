@@ -21,5 +21,8 @@ Pad pad();
 extern bool menuOpen;
 // The player is driving: set each frame by pad_controls.cpp, for the touch controls' layout
 extern bool playerInCar;
+// A cutscene, the script holding the player's controls, or a loading screen (game/Main.cpp, g_m_func.cpp): the
+// touch controls hide, and a tap or a controller's A presses Enter, which skips a cutscene
+extern bool cutscenePlaying;
 bool touchOverlay();  // iOS: the touch controls are drawn over the game this frame
 }

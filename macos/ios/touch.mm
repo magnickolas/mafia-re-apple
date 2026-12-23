@@ -341,6 +341,9 @@ float padWidth = 1;          // the phone surface's width in points
 int padClick;                // frames the tap's click is still held
 bool padWas;
 
+// A cutscene: no controls, and a tap anywhere presses Enter, which skips it
+bool skipTapped, skipWas;
+
 bool backHeld, backWas;
 uintptr_t backFinger;
 
@@ -407,6 +410,10 @@ bool touchpad(int width, int &dx, int &dy, bool &button) {
 void finger(Phase phase, uintptr_t id, float x, float y, float w, float h, CGRect safe) {
     bool controller = mafia::ios::onAirPlay();
     if (controller && touchpadActive()) { padFinger(phase, id, CGPointMake(x, y), w); return; }
+    if (mafia::cutscenePlaying) {
+        if (phase == down) skipTapped = true;
+        return;
+    }
     ensureLayout(w, h, safe, controller);
     CGPoint p = CGPointMake(x, y);
     if (editing) { editFinger(phase, id, p); return; }
@@ -464,7 +471,7 @@ void finger(Phase phase, uintptr_t id, float x, float y, float w, float h, CGRec
 void addTo(Pad &p) {
     double t = now();
     p.connected = true;
-    if (editing) return;
+    if (editing || mafia::cutscenePlaying) return;
     // Pause held long enough: the editor
     for (auto &[_, f] : fingers)
         if (f.kind == Finger::button && layout[f.element].special == pause && t - f.downAt >= holdToEdit) {
@@ -517,6 +524,12 @@ void look(int &dx, int &dy) {
     lookY -= dy;
 }
 
+bool skip() {
+    bool t = skipTapped;
+    skipTapped = false;
+    return t;
+}
+
 bool escape() {
     bool e = pauseTapped;
     pauseTapped = false;
@@ -528,6 +541,12 @@ bool changed() {
     if (!layout.empty() && mafia::playerInCar != layoutCar) dirty = true;
     if (touchpadActive() != padWas) { padWas = !padWas; dirty = true; }
     if (menuBackShown() != backWas) { backWas = !backWas; dirty = true; }
+    if (mafia::cutscenePlaying != skipWas) {
+        skipWas = !skipWas;
+        fingers.clear();  // nothing stays held into or out of the cutscene
+        lookX = lookY = 0;
+        dirty = true;
+    }
     return dirty;
 }
 
@@ -672,6 +691,10 @@ void draw(CGContextRef ctx, float w, float h, CGRect safe, bool controller) {
                                         kCGGradientDrawsAfterEndLocation);
             CGGradientRelease(g);
             CGColorSpaceRelease(space);
+            if (mafia::cutscenePlaying && !touchpadActive()) {
+                text(ctx, "Tap to skip", CGPointMake(w / 2, h / 2), 14, 0.5f);
+                return;
+            }
             if (touchpadActive()) {
                 text(ctx, "Touchpad", CGPointMake(w / 2, h / 2 - 22), 22, 0.85f);
                 text(ctx, "Drag to move the cursor  ·  tap to click  ·  two-finger tap to go back",
@@ -681,6 +704,7 @@ void draw(CGContextRef ctx, float w, float h, CGRect safe, bool controller) {
             text(ctx, layoutCar ? "Playing on AirPlay  ·  in a car" : "Playing on AirPlay  ·  on foot",
                  CGPointMake(w / 2, CGRectGetMaxY(safe) - 16), 11, 0.5f);
         }
+        if (mafia::cutscenePlaying && !controller) return;  // nothing over a cutscene
         if (editing) {
             CGContextSetFillColorWithColor(ctx, gray(0, 0.35f));
             CGContextFillRect(ctx, CGRectMake(0, 0, w, h));
