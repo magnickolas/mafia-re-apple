@@ -1242,6 +1242,18 @@ C_Vehicle::~C_Vehicle()
     }
 }
 
+#ifdef __APPLE__
+// The headlights' pictures have streaks painted in, 64 texels stretched over the road. --soft-headlights, or the iOS
+// Settings app's toggle, softens them into an even light.
+bool g_softHeadlights = false;
+
+static void SoftenHeadlight(ITexture *texture)
+{
+    if (g_softHeadlights && texture->GetDirecXTexture())
+        texture->GetDirecXTexture()->setSoft();
+}
+#endif
+
 // PC only (PS2's is empty). Makes the projector and the light of a headlight frame, from the texture whose name is
 // between the [] of the frame's property, and puts the light in *light. The projector is off and unlinked, InitLights
 // switches them on with the lights; NULL where the property has no name or the driver no projector.
@@ -1277,6 +1289,9 @@ I3D_projector *C_Vehicle::CreateLightProjector(I3D_frame *frm, I3D_light **light
                     ITexture *texture;
                     if (!igraph->CreateITexture(name, "", 0, &texture))
                     {
+#ifdef __APPLE__
+                        SoftenHeadlight(texture);
+#endif
                         proj->SetTexture(texture);
                         texture->Release();
                     }
@@ -1385,6 +1400,11 @@ I3D_projector *C_Vehicle::CreateSpecialLightProjector(I3D_frame *frm, I3D_light 
                                 tex2->Release();
                                 return NULL;
                             }
+#ifdef __APPLE__
+                            SoftenHeadlight(tex1);
+                            SoftenHeadlight(tex2);
+                            SoftenHeadlight(tex3);
+#endif
                             proj->SetOrthogonal(false);
                             proj->SetOn(false);
                             proj->Update();

@@ -27,6 +27,40 @@ bool inside(const RECT &r, const D3DSURFACE_DESC &d) {
     return r.left >= 0 && r.top >= 0 && r.right > r.left && r.bottom > r.top &&
         unsigned(r.right) <= d.Width && unsigned(r.bottom) <= d.Height;
 }
+// A small picture stretched over metres, such as a headlight's 64 x 64 one, enlarged to size x size with a Gaussian blur
+// that hides its texels and thin lines, and faded out at the borders, where the projection ends.
+std::vector<uint32_t> soften(const uint32_t *in, int w, int h, int size) {
+    auto weights = [size](int n) {
+        const float sigma = n / 25.6f;
+        std::vector<float> k(size_t(size) * n);
+        for (int i = 0; i < size; ++i) {
+            float *row = &k[size_t(i) * n], sum = 0;
+            for (int j = 0; j < n; ++j) {
+                float d = (j + .5f - (i + .5f) * n / size) / sigma;
+                sum += row[j] = std::exp(-.5f * d * d);
+            }
+            float edge = std::min(1.f, std::min(i + .5f, size - i - .5f) / size * 8);
+            for (int j = 0; j < n; ++j) row[j] *= edge * edge * (3 - 2*edge) / sum;
+        }
+        return k;
+    };
+    const auto across = weights(w), down = weights(h);
+    std::vector<std::array<float, 4>> rows(size_t(size) * h);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < size; ++x)
+            for (int j = 0; j < w; ++j)
+                for (int c = 0; c < 4; ++c)
+                    rows[size_t(y)*size + x][c] += across[size_t(x)*w + j] * (in[y*w + j] >> c*8 & 255);
+    std::vector<uint32_t> out(size_t(size) * size);
+    for (int y = 0; y < size; ++y)
+        for (int x = 0; x < size; ++x) {
+            float sum[4] = {};
+            for (int j = 0; j < h; ++j)
+                for (int c = 0; c < 4; ++c) sum[c] += down[size_t(y)*h + j] * rows[size_t(j)*size + x][c];
+            for (int c = 0; c < 4; ++c) out[size_t(y)*size + x] |= uint32_t(sum[c] + .5f) << c*8;
+        }
+    return out;
+}
 void *prepare(IDirect3DTexture8 *t) {
     if (!t) return nullptr;
     if (t->native && std::none_of(t->levels.begin(), t->levels.end(), [](auto s) { return s->dirty; }))
@@ -34,7 +68,9 @@ void *prepare(IDirect3DTexture8 *t) {
     // In-flight command buffers may still sample the previous contents.
     metal::release(t->native);
     auto &base = t->levels.front()->desc;
-    t->native = metal::texture(base.Width, base.Height, t->levels.size());
+    constexpr int softLevels = 8, softSize = 1 << (softLevels - 1);
+    t->native = t->soft ? metal::texture(softSize, softSize, softLevels)
+                        : metal::texture(base.Width, base.Height, t->levels.size());
     std::vector<uint32_t> pixels;
     int level = 0;
     for (auto s : t->levels) {
@@ -62,7 +98,13 @@ void *prepare(IDirect3DTexture8 *t) {
             }
             data = reinterpret_cast<const BYTE *>(pixels.data());
         }
-        metal::upload(t->native, level++, d.Width, d.Height, data);
+        if (!t->soft)
+            metal::upload(t->native, level++, d.Width, d.Height, data);
+        else if (s == t->levels.front())
+            for (int i = 0; i < softLevels; ++i) {
+                auto out = soften(reinterpret_cast<const uint32_t *>(data), d.Width, d.Height, softSize >> i);
+                metal::upload(t->native, i, softSize >> i, softSize >> i, out.data());
+            }
         s->dirty = false;
     }
     return t->native;
@@ -178,6 +220,11 @@ HRESULT IDirect3DTexture8::LockRect(UINT i, D3DLOCKED_RECT *out, const RECT *r, 
 }
 HRESULT IDirect3DTexture8::UnlockRect(UINT i) {
     return i < levels.size() ? levels[i]->UnlockRect() : D3DERR_INVALIDCALL;
+}
+void IDirect3DTexture8::setSoft() {
+    if (soft) return;
+    soft = true;
+    levels[0]->dirty = true;
 }
 HRESULT IDirect3DTexture8::AddDirtyRect(const RECT *) { levels[0]->dirty = true; return S_OK; }
 

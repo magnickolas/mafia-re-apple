@@ -10,6 +10,7 @@ struct Options {
     bool immortal = false;  // Tommy, Paulie and Sam take no damage
     bool movingEyes = true;  // the original close-up models, not the patch's
     bool scratches = true;  // car scratches drawn, as before the patch
+    bool softHeadlights = false;  // without the streaks of the original's light
     bool reverb = true;  // EAX room reverb through OpenAL Soft
     int touch = 1;       // on-screen controls: 0 off, 1 automatic (without a controller), 2 on
 };

@@ -47,7 +47,9 @@ constexpr DWORD TEXCOORD_PROJECTED = 2;
 struct IDirect3DTexture8 : D3DResource {
     std::vector<IDirect3DSurface8 *> levels;
     void *native = nullptr;
+    bool soft = false;  // sampled blurred, see soften in device.cpp
     ~IDirect3DTexture8();
+    void setSoft();
     UINT GetLevelCount() const { return levels.size(); }
     HRESULT GetLevelDesc(UINT, D3DSURFACE_DESC *);
     HRESULT GetSurfaceLevel(UINT, IDirect3DSurface8 **);
