@@ -30,9 +30,23 @@ std::filesystem::path documents() {
     return path.fileSystemRepresentation;
 }
 
+// Saves and settings in Documents/Saves, beside the game folder, so Finder and the Files app can copy them.
+// Earlier builds kept them in Library/Application Support/mafia-re: moved here once.
 std::filesystem::path profile() {
-    NSString *path = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject;
-    return std::filesystem::path(path.fileSystemRepresentation) / "mafia-re";
+    namespace fs = std::filesystem;
+    const fs::path saves = documents() / "Saves";
+    NSString *support = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject;
+    const fs::path previous = fs::path(support.fileSystemRepresentation) / "mafia-re";
+    std::error_code ec;
+    if (!fs::exists(saves, ec) && fs::exists(previous, ec)) {
+        fs::rename(previous, saves, ec);
+        if (ec) {
+            ec.clear();
+            fs::copy(previous, saves, fs::copy_options::recursive, ec);
+            if (ec) fprintf(stderr, "moving the saves: %s\n", ec.message().c_str());
+        }
+    }
+    return saves;
 }
 
 // Settings.bundle registers the same defaults for the Settings app.

@@ -150,8 +150,9 @@ The result is `build/ios/Mafia.ipa`: about 4 MB, unsigned, with no game data. It
 1. Sideload the `.ipa` with a tool that signs it with your own Apple ID.
 2. Connect the device to a Mac, open it in Finder, go to **Files**, and copy the whole game folder onto **Mafia**, so that
    the app's Documents holds `Mafia/a1.dta` and the rest.
-3. Start the game. Saves and settings are kept in the app's own Library folder, apart from the game files, so
-   reinstalling the app usually keeps them.
+3. Start the game. Saves and settings go into a **Saves** folder next to the game folder. Copy it with Finder or the
+   Files app to back it up or to move your progress to another device, or to and from the Mac version (`Saves` holds
+   the same files as its `~/Library/Application Support/mafia-re`). Reinstalling the app usually keeps both folders.
 
 ### Settings
 
