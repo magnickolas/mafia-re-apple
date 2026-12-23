@@ -380,7 +380,14 @@ void I3D_projector::ProcessRecList()
     if (mode != PROJECTOR_MODE_ADD && mode != PROJECTOR_MODE_ADD_FADE && mode != PROJECTOR_MODE_ADD_FADE_MID)
         SetClipParams(GetInvMatrix(), GetGeoMatrix(), orthogonal, lift, lift, reverse_factor);
     else
+#ifdef __APPLE__
+        // The lift moves only the clipping's new vertices, by a share of the beam's length: meshes that meet edge to
+        // edge get overlapping copies, and a light added twice draws a bright line there. The depth bias is enough to
+        // keep the light on the faces.
+        SetClipParams(GetInvMatrix(), GetGeoMatrix(), orthogonal, 0.0f, 0.0f, reverse_factor);
+#else
         SetClipParams(GetInvMatrix(), GetGeoMatrix(), orthogonal, lift, 0.0f, reverse_factor);
+#endif
     I3D_visual **rp = ShadowReceivers;
     int i;
     for (i = receiver_count; i--; rp++) {
