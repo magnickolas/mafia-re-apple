@@ -184,6 +184,22 @@ int main(int argc, char **argv) {
     }
     if (!SDL_Init(opts.headless ? SDL_INIT_EVENTS : SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
         return fail(std::string("SDL initialization failed: ") + SDL_GetError(), 1);
+#if !TARGET_OS_IPHONE
+    // Fullscreen without --resolution: the screen's own pixels, halved (or more) past the game's 4096 limit
+    // so the picture stays sharp. A window keeps the size the profile remembers.
+    if (fullscreen && !renderWidth && !opts.headless) {
+        if (const SDL_DisplayMode *mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay())) {
+            const float density = mode->pixel_density > 0 ? mode->pixel_density : 1;
+            int w = int(std::lround(mode->w * density)), h = int(std::lround(mode->h * density));
+            for (int d = 1; d <= 4 && w / d >= 640 && h / d >= 480; ++d)
+                if (validSize(w / d, h / d) && w % d == 0 && h % d == 0) {
+                    renderWidth = w / d;
+                    renderHeight = h / d;
+                    break;
+                }
+        }
+    }
+#endif
     const fs::path remembered = profile / "game-folder.txt";
     if (!data.empty()) {
         if (!installation(data)) {

@@ -114,7 +114,7 @@ Command–Return toggles fullscreen.
 | --- | --- |
 | `--assets DIR` | The game folder. |
 | `--profile DIR` | Where saves and settings go, instead of Application Support. |
-| `--resolution WxH` | Window or screen size, 640×480 to 4096×4096. |
+| `--resolution WxH` | Window or screen size, 640×480 to 4096×4096. Without it, fullscreen uses the screen's own resolution (halved past 4096, as on a 5K display). |
 | `--fullscreen`, `--windowed` | The app starts fullscreen, the command-line program windowed. |
 | `--msaa 1\|2\|4` | Multisampling; 4 is the default, 1 turns it off. |
 | `--fps N\|off` | Frame limit, 20–480 or off. The default is the original's 60. |
