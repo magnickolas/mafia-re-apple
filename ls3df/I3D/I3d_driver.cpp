@@ -21,6 +21,10 @@
 #include "res/resource.h"
 
 #include <stdio.h>
+#ifdef __APPLE__
+#include <stdint.h>
+#include <utility>
+#endif
 
 // VBManager.cpp
 extern C_VBManager cVBMan;
@@ -531,6 +535,72 @@ void I3D_driver::m_DrawFilledTrianglesSW(int *verts, I3D_triface *faces, uint nu
 // FUNCTION: LS3DF11 0x10015bf0
 void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, uint num_faces)
 {
+#ifdef __APPLE__
+    // The same pixels as the original's, which cleared and walked poly for each triangle and filled its bytes, over and
+    // over where triangles overlap: the shadows took most of the frame's time. Here each row is 256 bits, made bytes
+    // once at the end.
+    static uint64_t rows[256][4];
+    static const struct Spread {
+        uint64_t bytes[256];
+        Spread() { for (int i = 0; i < 256; i++) { bytes[i] = 0; for (int b = 0; b < 8; b++) if (i >> b & 1) bytes[i] |= 255ull << 8*b; } }
+    } spread;
+    int top = 256, bottom = 0;
+    for (uint i = num_faces; i; i--, faces++) {
+        const int *a = &verts[faces->vi[0] * 2], *b = &verts[faces->vi[1] * 2], *c = &verts[faces->vi[2] * 2];
+        if (a[1] > b[1]) std::swap(a, b);
+        if (b[1] > c[1]) std::swap(b, c);
+        if (a[1] > b[1]) std::swap(a, b);
+        const int y0 = a[1], y1 = b[1], y2 = c[1];
+        if (y0 == y2)
+            continue;
+        if (y0 < top) {
+            memset(rows[y0], 0, (Min(top, 256) - y0) * sizeof rows[0]);
+            if (top == 256) bottom = y0;
+            top = y0;
+        }
+        if (y2 > bottom) bottom = y2;
+        const int step_long = ((c[0] - a[0]) << 7) / (y2 - y0);
+        int x_long = a[0] << 7;
+        auto span = [](int y, int l, int r) {
+            if (l >= r) return;
+            uint64_t *row = rows[y];
+            int first = l >> 6, last = (r - 1) >> 6;
+            uint64_t left = ~0ull << (l & 63), right = ~0ull >> (63 - ((r - 1) & 63));
+            if (first == last) { row[first] |= left & right; return; }
+            row[first] |= left;
+            for (int w = first + 1; w < last; w++) row[w] = ~0ull;
+            row[last] |= right;
+        };
+        int y = y0;
+        int x = 0, step = 0;
+        if (y1 > y0) {
+            step = ((b[0] - a[0]) << 7) / (y1 - y0);
+            x = a[0] << 7;
+            for (; y < y1; y++, x += step, x_long += step_long) {
+                int p = x >> 7, q = x_long >> 7;
+                span(y, Min(p, q), Max(p, q));
+            }
+        }
+        if (y2 > y1) {
+            // Both short edges end on the middle row
+            int p = b[0], q = x_long >> 7, l = Min(p, q), r = Max(p, q);
+            if (y1 > y0) { int e = x >> 7; l = Min(l, e); r = Max(r, e); }
+            span(y, l, r);
+            step = ((c[0] - b[0]) << 7) / (y2 - y1);
+            x = (b[0] << 7) + step;
+            x_long += step_long;
+            for (y++; y < y2; y++, x += step, x_long += step_long) {
+                int p = x >> 7, q = x_long >> 7;
+                span(y, Min(p, q), Max(p, q));
+            }
+        }
+    }
+    for (int y = top; y < bottom; y++)
+        for (int w = 0; w < 4; w++)
+            if (uint64_t bits = rows[y][w])
+                for (int k = 0; k < 8; k++)
+                    memcpy(pABuffer + y*256 + w*64 + k*8, &spread.bytes[bits >> 8*k & 255], 8);
+#else
     for (uint i = num_faces; i; i--, faces++) {
         const int *v0 = &verts[faces->vi[0] * 2];
         int x0 = v0[0], y0 = v0[1];
@@ -538,19 +608,12 @@ void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, ui
         int x1 = v1[0], y1 = v1[1];
         const int *v2 = &verts[faces->vi[2] * 2];
         int x2 = v2[0], y2 = v2[1];
-#ifdef __APPLE__
-        for (auto &row : poly) {
-            row[0] = 255;
-            row[1] = 0;
-        }
-#else
         __asm {
             lea edi, poly
             mov ecx, 0x80
             mov eax, 0x00ff00ff
             rep stosd
         }
-#endif
         int y_min = y0, y_max = y0;
         if (y1 < y_min)
             y_min = y1;
@@ -563,11 +626,6 @@ void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, ui
         ScanEdge(x0, y0, x1, y1);
         ScanEdge(x1, y1, x2, y2);
         ScanEdge(x2, y2, x0, y0);
-#ifdef __APPLE__
-        for (int y = y_min; y < y_max; ++y)
-            for (int x = poly[y][0]; x < poly[y][1]; ++x)
-                pABuffer[y*256 + x] = 255;
-#else
         __asm {
             lea esi, poly
             mov eax, y_min
@@ -600,8 +658,8 @@ void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, ui
             jnz row
         done:
         }
-#endif
     }
+#endif
 }
 
 // Renders a shadow's triangles (verts: x, y pairs, inside box) into its texture's alpha: through the 16-bit
