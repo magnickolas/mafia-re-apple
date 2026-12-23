@@ -61,6 +61,11 @@ I3D_shadow::I3D_shadow()
     verts_count = -1;
     lights_count = -1;
     shd_flags = 0;
+#ifdef __APPLE__
+    cast_light = NULL;
+    cast_fade = 1.0f;
+    cast_time = 0;
+#endif
     light_dir = S_vector(0.0f, 0.0f, 1.0f);
     visual = new ShadowVisual;
     if (!visual) {
@@ -262,6 +267,9 @@ static void FindParts(I3D_frame *frame)
 LS3D_RESULT I3D_shadow::LinkTo(I3D_frame *frame, uint flags)
 {
     SetTo(frame);
+#ifdef __APPLE__
+    cast_light = NULL;
+#endif
     return I3D_frame::LinkTo(frame, flags);
 }
 
@@ -535,6 +543,9 @@ bool I3D_shadow::UpdateShadowBox()
                 I3D_light **lp = sector->lights.begin();
                 float best = 0.0f, second = 0.0f, sum = 0.0f;
                 I3D_light *light = NULL;
+#ifdef __APPLE__
+                float held = 0.0f;  // cast_light's strength now
+#endif
                 for (int i = sector->lights.size(); i--; lp++) {
                     if (!((*lp)->mode & I3DLIGHTMODE_DYNAMIC_SHADOW) || !((*lp)->m_FrmFlags & FRMFLAGS_ON))
                         continue;
@@ -591,6 +602,10 @@ bool I3D_shadow::UpdateShadowBox()
                         continue;
                     }
                     sum += f;
+#ifdef __APPLE__
+                    if (*lp == cast_light)
+                        held = f;
+#endif
                     if (second < f) {
                         if (best < f) {
                             second = best;
@@ -607,6 +622,38 @@ bool I3D_shadow::UpdateShadowBox()
                     shd_flags |= SHDF_NONE | SHDF_LIGHT_VALID | SHDF_OPACITY_CHANGED | SHDF_DIR_CHANGED;
                     return false;
                 }
+#ifdef __APPLE__
+                // The original fades the shadow only while the two strongest lights are within 5% of each other: for a
+                // car passing street lamps that's 3 or 4 frames, a flicker. Keep the light until another is clearly
+                // stronger, then fade out, turn to the new light and fade in, by time.
+                const float fade_ms = 250.0f;
+                uint now = timeGetTime();
+                float step = (now - cast_time > 100 ? 100 : now - cast_time) / fade_ms;
+                cast_time = now;
+                if (!cast_light) {
+                    cast_light = light;
+                    cast_fade = 1.0f;
+                } else if (held <= 0.0f) {
+                    cast_light = light;
+                    cast_fade = 0.0f;
+                } else if (best > held * 1.1f) {
+                    cast_fade -= step;
+                    if (cast_fade <= 0.0f) {
+                        cast_light = light;
+                        cast_fade = 0.0f;
+                    } else {
+                        light = cast_light;
+                        best = held;
+                    }
+                } else {
+                    light = cast_light;
+                    best = held;
+                    cast_fade = cast_fade + step > 1.0f ? 1.0f : cast_fade + step;
+                }
+                if (cast_fade < 1.0f)
+                    lights_count = -1;  // go on next frame, even if nothing moves
+                float o = best / sum * best / 3.0f * cast_fade;
+#else
                 float o = best / sum * best / 3.0f;
                 // The second strongest light fades the shadow out from 95% of the strongest one's light on. The
                 // constant is a local float: VC6 folds 1 - edge_k from the float 0.95 (0x3d4cccd0), where
@@ -615,6 +662,7 @@ bool I3D_shadow::UpdateShadowBox()
                 float edge = best * edge_k;
                 if (second > edge)
                     o *= 1.0f - (second - edge) / (best * (1.0f - edge_k));
+#endif
                 if (o < 1.0f / 256) {
                     opacity = 0.0f;
                     shd_flags |= SHDF_NONE | SHDF_LIGHT_VALID | SHDF_OPACITY_CHANGED | SHDF_DIR_CHANGED;
