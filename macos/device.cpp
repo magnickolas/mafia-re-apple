@@ -85,6 +85,42 @@ D3DMATRIX product(const D3DMATRIX &a, const D3DMATRIX &b) {
                 m.m[i][j] += a.m[i][k] * b.m[k][j];
     return m;
 }
+// world * view * projection in double precision, for vertices relative to the camera's place in the model (eye).
+// Thousands of metres from the origin, the float product and the vertices' large coordinates are off by a different
+// hundredth of a millimetre for every object and view: enough to shake the line where two surfaces cross at a shallow
+// angle, and to make near-coplanar ones flicker.
+void eyeTransform(const D3DMATRIX &world, const D3DMATRIX &view, const D3DMATRIX &projection, float *eye,
+                  float *transform) {
+    double wv[4][4] = {}, m[4][4] = {};
+    for (int i=0; i<4; ++i)
+        for (int j=0; j<4; ++j)
+            for (int k=0; k<4; ++k)
+                wv[i][j] += double(world.m[i][k]) * view.m[k][j];
+    for (int i=0; i<4; ++i)
+        for (int j=0; j<4; ++j)
+            for (int k=0; k<4; ++k)
+                m[i][j] += wv[i][k] * projection.m[k][j];
+    // The point that world * view takes to 0, by Cramer's rule; the origin for a flat or a projecting matrix
+    auto cross = [](const double *a, const double *b, double *c) {
+        for (int i=0; i<3; ++i) c[i] = a[(i+1)%3]*b[(i+2)%3] - a[(i+2)%3]*b[(i+1)%3];
+    };
+    auto dot = [](const double *a, const double *b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; };
+    double c[3][3];
+    for (int i=0; i<3; ++i) cross(wv[(i+1)%3], wv[(i+2)%3], c[i]);
+    double det = dot(wv[0], c[0]);
+    bool affine = !wv[0][3] && !wv[1][3] && !wv[2][3];
+    for (int i=0; i<3; ++i) {
+        double e = affine && det ? -dot(wv[3], c[i]) / det : 0;
+        eye[i] = std::isfinite(e) && fabs(e) < 1e6 ? float(e) : 0;
+    }
+    for (int j=0; j<4; ++j) {
+        for (int i=0; i<3; ++i) {
+            m[3][j] += eye[i] * m[i][j];
+            transform[4*i+j] = float(m[i][j]);
+        }
+        transform[12+j] = float(m[3][j]);
+    }
+}
 unsigned vertexCount(D3DPRIMITIVETYPE primitive, UINT n) {
     switch (primitive) {
         case D3DPT_POINTLIST: return n;
@@ -196,8 +232,7 @@ struct IDirect3DDevice8::Context {
         auto fvf = state.fvf;
         metal::State s = {};
         auto &u = s.uniforms;
-        auto m = transform();
-        memcpy(u.transform, &m, sizeof(m));
+        eyeTransform(world, view, projection, u.eye, u.transform);
         u.viewport[0] = viewport.X;
         u.viewport[1] = viewport.Y;
         u.viewport[2] = viewport.Width;

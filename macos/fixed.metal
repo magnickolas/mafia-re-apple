@@ -7,6 +7,7 @@ struct Stage {
 };
 struct Uniforms {
     float4x4 transform;
+    float4 eye;
     float4 viewport;
     uint stride, first, screen, color, specular, uv, pairs, factor;
     Stage stage[2];
@@ -34,7 +35,7 @@ vertex Raster transform(uint index [[vertex_id]], device const uint *data [[buff
         float2 xy = (pos.xy - u.viewport.xy) * 2 / u.viewport.zw - 1;
         v.position = float4(xy.x, -xy.y, pos.z, 1) * w;
     } else {
-        v.position = u.transform * float4(pos, 1);
+        v.position = u.transform * float4(pos - u.eye.xyz, 1);
     }
     // D3DRS_ZBIAS's constant part, exact in depth (draw sets it).
     v.position.z += u.depthOffset * v.position.w;

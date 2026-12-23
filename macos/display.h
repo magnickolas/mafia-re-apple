@@ -10,14 +10,15 @@ struct Stage {
     float bias;
 };
 struct Uniforms {
-    float transform[16];
+    float transform[16];  // of the vertices relative to the eye (device.cpp's eyeTransform)
+    float eye[4];
     float viewport[4];
     uint32_t stride, first, screen, color, specular, uv, pairs, factor;
     Stage stage[2];
     uint32_t alphaTest, alphaRef, fog, fogColor;
     float fogStart, fogEnd, density, depthOffset;
 };
-static_assert(sizeof(Uniforms) == 208);
+static_assert(sizeof(Uniforms) == 224);
 
 struct State {
     Uniforms uniforms;
