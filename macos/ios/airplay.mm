@@ -132,7 +132,14 @@ void MakeCover(UIWindowScene* scene) {
   g_cover.hidden = NO;  // not key: the game's window keeps the keyboard and controllers
 }
 
+// UIKit asserts when a window moves to a scene it is taking down, as when iOS closes the app during AirPlay.
+bool Usable(UIWindowScene* scene) {
+  return scene && scene.activationState != UISceneActivationStateUnattached &&
+         [UIApplication.sharedApplication.connectedScenes containsObject:scene];
+}
+
 void ToDisplay(UIWindow* game) {
+  if (!Usable(g_external)) return;
   g_home = game.windowScene;
   [g_placeholder setHidden:YES];
   g_placeholder = nil;
@@ -149,7 +156,7 @@ void ToDisplay(UIWindow* game) {
 void ToDevice(UIWindow* game) {
   g_away = false;
   ShowCover(false);
-  if (!game || !g_home) {
+  if (!game || !Usable(g_home)) {
     Trace(@"game window lost with the display (window %@, home scene %@)", game, g_home);
     return;
   }
