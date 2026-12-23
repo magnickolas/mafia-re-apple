@@ -372,7 +372,10 @@ void draw(const State &s, Primitive primitive, const void *vertices, unsigned ve
         const float bias = s.bias > 2 ? 24.f : s.bias ? 16.f : 0.f;
         Uniforms uniforms = s.uniforms;
         uniforms.depthOffset = bias / float((1 << 20) - 1) / std::max(s.zmax - s.zmin, 1e-6f);
-        [encoder setDepthBias:0 slopeScale:0.125f * bias clamp:0];
+        // The layers are finer: 16 are half a pixel's slope and, for what faces the eye, 16 millionths of the distance.
+        if (!uniforms.screen)
+            for (int i=2; i<16; i+=4) uniforms.transform[i] *= 1 + s.layer * 1e-6f;
+        [encoder setDepthBias:0 slopeScale:0.125f * bias + (uniforms.screen ? 0 : s.layer / 32.f) clamp:0];
         // Clockwise is Metal's default front face. D3DCULL_CCW discards back faces.
         [encoder setCullMode:s.cull == 3 ? MTLCullModeBack : s.cull == 2 ? MTLCullModeFront : MTLCullModeNone];
         [encoder setTriangleFillMode:s.wireframe ? MTLTriangleFillModeLines : MTLTriangleFillModeFill];
