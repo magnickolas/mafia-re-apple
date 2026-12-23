@@ -46,6 +46,7 @@ vertex Raster transform(uint index [[vertex_id]], device const uint *data [[buff
     v.coords = 0;
     if (u.pairs) v.coords.xy = as_type<float2>(uint2(p[u.uv], p[u.uv+1]));
     if (u.pairs > 1) v.coords.zw = as_type<float2>(uint2(p[u.uv+2], p[u.uv+3]));
+    if (u.stage[0].uv == 2) v.coords.xyz = pos;  // TEXCOORD_PROJECTED
     v.size = 1;
     return v;
 }
@@ -116,6 +117,7 @@ fragment float4 shade(Raster v [[stage_in]], constant Uniforms &u [[buffer(0)]],
     float4 factor = argb(u.factor);
     if (first.color > 1) {
         float2 uv = first.uv ? v.coords.zw : v.coords.xy;
+        if (first.uv == 2) uv = 0.5 + float2(0.5, -0.5) * v.coords.xy / max(v.coords.z, 0.00001f);
         c = stage(first, c, v.diffuse, t0.sample(s0, uv, bias(first.bias)), factor);
         if (second.color > 1) {
             uv = second.uv ? v.coords.zw : v.coords.xy;

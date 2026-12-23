@@ -40,6 +40,10 @@ struct IDirect3DSurface8 : D3DResource {
     HRESULT UnlockRect();
 };
 
+// The port's own D3DTSS_TEXCOORDINDEX: the coordinates of a perspective projection from the origin along z, taken from the
+// position at every pixel (fixed.metal)
+constexpr DWORD TEXCOORD_PROJECTED = 2;
+
 struct IDirect3DTexture8 : D3DResource {
     std::vector<IDirect3DSurface8 *> levels;
     void *native = nullptr;

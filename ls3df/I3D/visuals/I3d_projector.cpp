@@ -905,6 +905,14 @@ void I3D_projector::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
     pGlobalIGraph->SetWorldMatrix(GetMatrix());
     setNewZBias(RsZBiasProjector);
     m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+#ifdef __APPLE__
+    // The vertices' coordinates are right only at the vertices, and bend the picture into bands between them, most where
+    // the light starts. The added lights' vertices aren't lifted, so their positions give the coordinates everywhere.
+    const bool per_pixel = !orthogonal &&
+        (mode == PROJECTOR_MODE_ADD || mode == PROJECTOR_MODE_ADD_FADE || mode == PROJECTOR_MODE_ADD_FADE_MID);
+    if (per_pixel)
+        m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, TEXCOORD_PROJECTED);
+#endif
     if (proj_flags & PROJF_RECEIVERS_VALID) {
         SetVertexFormat(VF_LVERTEX);
         if (help->texture) {
@@ -925,6 +933,10 @@ void I3D_projector::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
                 verts, LS3D_STREAM_LVERTEX);
     }
     m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
+#ifdef __APPLE__
+    if (per_pixel)
+        m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
+#endif
 }
 
 // The projector's part of the 4ds file: the orthogonal flag, the mode and the material
