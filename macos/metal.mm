@@ -233,7 +233,9 @@ bool start(SDL_Window *window, int w, int h, bool vsync, bool stats, int request
                 (unsigned long)layer.maximumDrawableCount);
         }
         NSError *error = nil;
-        shaders = [gpu newLibraryWithSource:[NSString stringWithUTF8String:shaderSource] options:nil error:&error];
+        auto compile = [MTLCompileOptions new];
+        compile.preserveInvariance = YES;
+        shaders = [gpu newLibraryWithSource:[NSString stringWithUTF8String:shaderSource] options:compile error:&error];
         if (!shaders) {
             fprintf(stderr, "Shader error: %s\n", error.localizedDescription.UTF8String);
             return false;
@@ -359,7 +361,10 @@ void draw(const State &s, Primitive primitive, const void *vertices, unsigned ve
         // the depth range (exact, in the vertex shader: Metal scales a float buffer's
         // constant bias by the depth's exponent), plus -0.125 per unit of the slope,
         // most of it when looking along the ground at a low angle.
-        const float bias = s.bias ? 16.f : 0.f;
+        // The projected surfaces (8 and up) go above the decals (2): at the same bias a
+        // shadow over tram tracks ties with them, and rounding, Intel's especially,
+        // decides which parts of it show.
+        const float bias = s.bias > 2 ? 24.f : s.bias ? 16.f : 0.f;
         Uniforms uniforms = s.uniforms;
         uniforms.depthOffset = -bias / float((1 << 20) - 1) / std::max(s.zmax - s.zmin, 1e-6f);
         [encoder setDepthBias:0 slopeScale:-0.125f * bias clamp:0];

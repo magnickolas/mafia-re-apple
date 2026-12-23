@@ -14,7 +14,7 @@ struct Uniforms {
     float fogStart, fogEnd, density, depthOffset;
 };
 struct Raster {
-    float4 position [[position]];
+    float4 position [[position, invariant]];  // the same in every pipeline, for the depth test
     float4 diffuse;
     float4 coords;
     float fog;
