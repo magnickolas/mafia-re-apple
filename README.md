@@ -28,8 +28,8 @@ For the decompilation itself and the byte-exact Windows build, see the
   separate layouts for walking and driving.
 - **Room reverb.** The game's EAX environmental audio, each place's own echo, played through
   [OpenAL Soft](https://github.com/kcat/openal-soft).
-- **Widescreen.** The 4:3 vertical view is kept on wide screens. The HUD, menus, map and radar are scaled to fit, and the
-  startup movies are centred.
+- **Widescreen.** The picture fills wide screens: the original's vertical field of view is kept and the sides show
+  more. The HUD, menus, map and radar keep their proportions, and the 4:3 startup movies are centred.
 - **Options**, each of which can be turned off:
   - moving eyes in close-ups, as [Mafia FusionFix](https://github.com/ThirteenAG/WidescreenFixesPack) restores them;
   - visible car scratches;
