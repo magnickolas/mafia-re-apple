@@ -2060,6 +2060,9 @@ private:
     uint police_action_id;              // 0xf54, SpawnPolice's action number (ai_police_action::id), MamCisloDejAkci's
     float ai_state_priority;            // 0xf58, ForceAI's 1.0, ForceScript's 0: ScriptSwitch weighs ai_priority by it
     float ai_state_param;               // 0xf5c, ForceAI's last parameter (the fights' task, AI's switch on it)
+#ifdef __APPLE__
+    bool panic_untold = false;          // the script doesn't know of the panic that broke its move yet (ForceAI)
+#endif
     int beware_time;                    // 0xf60, BewareCrossFire's: the game's time it looks again, 500 ms on (a guess)
     ai_fight_modes fight_modes;         // 0xf64 (PS2 0x114c)
     std::vector<ai_substate_lock> substate_locks;  // 0x10b4 (the name is ours)

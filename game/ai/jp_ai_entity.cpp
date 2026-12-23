@@ -1503,6 +1503,12 @@ void C_entity::AI(uint time)
         }
         else
             actionsTick(time);
+#ifdef __APPLE__
+        // The script took the entity back (ENEMY_FORCESCRIPT in its ENEMY_TO_AI event): another run away job would stay
+        // under the script's own and hold the script up. The hotel's manager stood at his office's door for it.
+        if (ai_state != ENTITY_STATE_PANIC)
+            break;
+#endif
         job = action_manager.GetBaseJob();
         switch (ai_substate)
         {
@@ -11915,6 +11921,16 @@ void C_entity::ForceAI(uint state, uint substate, uint flags, float param)
         if (ai_state != ENTITY_STATE_1)
             SetEvent(EVENT_ENEMY_TO_AI);
     }
+#ifdef __APPLE__
+    // A scripted move runs in the substate 1, where a panic went untold: the hotel's manager froze on his way for each
+    // shot he heard. Tell the scripts that want their human back from a panic; one busy with an event is told after it.
+    if (state != ENTITY_STATE_PANIC)
+        panic_untold = false;
+    else if (ai_state == ENTITY_STATE_SCRIPT)
+        panic_untold = ai_substate == 1 && faction == ENTITY_FACTION_DEFAULT && !(ai_flags & ENTITYF_NORETURNFROMPANIC);
+    if (panic_untold && SetEvent(EVENT_ENEMY_TO_AI))
+        panic_untold = false;
+#endif
     if (ai_state != state && group_id) {
         if (state == ENTITY_STATE_FIGHT) {
             ai_group *group = AIManager.GetGroups().GetGroup(group_id);
