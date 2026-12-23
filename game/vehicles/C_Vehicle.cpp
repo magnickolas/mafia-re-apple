@@ -1997,6 +1997,20 @@ void C_Vehicle::GameInit()
                         slaif.visual_2 = slaif.model_2->GetChild(0);
                         slaif.model_2->SetOn(false);
                         slaif.model_2->Update();
+#ifdef __APPLE__
+                        // The front and rear wheels' pieces overlap at nearly the same height: with z writes, rounding
+                        // decides where the second shows, in flickering patches. Without, both do, and the shadows
+                        // and projectors fall on the road only, not a second time on the pieces above it.
+                        for (I3D_frame *piece : {slaif.visual_1, slaif.visual_2})
+                        {
+                            if (!piece || piece->GetType() != FRAME_VISUAL)
+                                continue;
+                            I3D_visual *vis = (I3D_visual *)piece;
+                            vis->vis_flags |= VISF_NO_ZWRITE;
+                            vis->SetShadowMode(SHADOW_MODE_0);
+                            vis->SetProjectorMode(SHADOW_MODE_0);
+                        }
+#endif
                         slaif.join_on = false;
                         slaif.laying = false;
                         wheels[i]->slaifs.push_back(slaif);

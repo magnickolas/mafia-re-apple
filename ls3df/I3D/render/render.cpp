@@ -919,6 +919,14 @@ inline void I3D_driver::m_DrawAllSortedFG()
             else
                 setNewClipState(FALSE);
             setNewZBias(rfg->vis->vis_flags & VISF_ZBIAS ? 2 : 0);
+#ifdef __APPLE__
+            if (rfg->vis->vis_flags & VISF_NO_ZWRITE) {
+                m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+                rfg->vis->m_RenderFGroup(rfg);
+                m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
+                continue;
+            }
+#endif
             rfg->vis->m_RenderFGroup(rfg);
         }
     }

@@ -50,6 +50,9 @@ enum SHADOW_MODE {
 #define VISF_WBOUND_VALID 0x40000       // vis_bound_w is up to date (UpdateWBoundProc)
 #define VISF_DEST_LIGHT_VALID 0x80000   // cleared when the frame moves, tested nowhere, 3.76 too (H&D's name; a guess)
 #define VISF_INV_MAT_VALID 0x100000     // inv_matrix is up to date
+#ifdef __APPLE__
+#define VISF_NO_ZWRITE 0x1000000        // the port's: hides nothing drawn after it, for transparent faces that overlap
+#endif
 #define VISF_LOD_CHANGED 0x2000000      // GetObjectLOD changed a VISF_TEXTURE_LOD visual's level
 // The flags the visuals' Duplicate copies: all but VISF_COLOR_CHANGED's nibble, VISF_NO_MIRROR, VISF_PROXY and the
 // validity bits from VISF_WBOUND_VALID up (VISF_BOUND_VALID stays: vis_bound is copied with it)
