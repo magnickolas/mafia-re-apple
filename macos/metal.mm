@@ -14,6 +14,8 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <map>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -43,6 +45,13 @@ int overlayCurrent = -1;
 std::vector<uint8_t> overlayPixels;
 #endif
 std::unordered_map<unsigned, id<MTLRenderPipelineState>> pipelines;
+// The same, compiled for one combination of texture stages, alpha test and fog
+using Settings = std::array<uint32_t, 17>;
+struct Variant {
+    id<MTLRenderPipelineState> state;
+    std::atomic<bool> ready;
+};
+std::map<Settings, std::shared_ptr<Variant>> variants;
 std::unordered_map<unsigned, id<MTLSamplerState>> samplers;
 std::unordered_map<unsigned, id<MTLDepthStencilState>> depthStates;
 float curve[768];
@@ -150,10 +159,22 @@ MTLBlendFactor blend(unsigned factor) {
     };
     return factor < std::size(factors) ? factors[factor] : MTLBlendFactorOne;
 }
-id<MTLRenderPipelineState> pipeline(unsigned src, unsigned dst, bool display = false) {
+// The pixel shader for these settings, or for any
+id<MTLFunction> shade(const Settings *settings) {
+    auto values = [MTLFunctionConstantValues new];
+    const bool fixed = settings;
+    [values setConstantValue:&fixed type:MTLDataTypeBool atIndex:0];
+    const Settings any{};
+    [values setConstantValues:(settings ? *settings : any).data() + 1 type:MTLDataTypeUInt withRange:NSMakeRange(1, 16)];
+    NSError *error = nil;
+    id<MTLFunction> f = [shaders newFunctionWithName:@"shade" constantValues:values error:&error];
+    if (!f) throw std::runtime_error(error.localizedDescription.UTF8String);
+    return f;
+}
+MTLRenderPipelineDescriptor *describe(unsigned src, unsigned dst, bool display, const Settings *settings) {
     auto p = [MTLRenderPipelineDescriptor new];
     p.vertexFunction = [shaders newFunctionWithName:display ? @"fullscreen" : @"transform"];
-    p.fragmentFunction = [shaders newFunctionWithName:display ? @"display" : @"shade"];
+    p.fragmentFunction = display ? [shaders newFunctionWithName:@"display"] : shade(settings);
     p.colorAttachments[0].pixelFormat = format;
     if (!display) {
         p.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
@@ -165,10 +186,42 @@ id<MTLRenderPipelineState> pipeline(unsigned src, unsigned dst, bool display = f
         a.sourceRGBBlendFactor = a.sourceAlphaBlendFactor = blend(src);
         a.destinationRGBBlendFactor = a.destinationAlphaBlendFactor = blend(dst);
     }
+    return p;
+}
+id<MTLRenderPipelineState> pipeline(unsigned src, unsigned dst, bool display = false) {
     NSError *error = nil;
-    auto result = [gpu newRenderPipelineStateWithDescriptor:p error:&error];
+    auto result = [gpu newRenderPipelineStateWithDescriptor:describe(src, dst, display, nullptr) error:&error];
     if (!result) throw std::runtime_error(error.localizedDescription.UTF8String);
     return result;
+}
+// The pipeline made for a draw's own settings. It's compiled in the background, so that a new combination doesn't hold up
+// the frame: until then the one that takes any settings draws the same.
+id<MTLRenderPipelineState> pipeline(const State &s) {
+    const unsigned blending = (s.srcBlend << 8) | s.dstBlend;
+    Settings key{blending};
+    const Stage *stage = s.uniforms.stage;
+    for (int i = 0; i < 2 && stage[i].color > 1; ++i) {
+        const uint32_t values[] = {stage[i].color, stage[i].first, stage[i].second, stage[i].alpha,
+                                   stage[i].alphaFirst, stage[i].alphaSecond, stage[i].uv};
+        std::copy(std::begin(values), std::end(values), key.begin() + 1 + i * 7);
+    }
+    key[15] = s.uniforms.alphaTest;
+    key[16] = s.uniforms.fog;
+    auto &v = variants[key];
+    if (!v) {
+        v = std::make_shared<Variant>();
+        auto made = v;
+        [gpu newRenderPipelineStateWithDescriptor:describe(s.srcBlend, s.dstBlend, false, &key)
+                                completionHandler:^(id<MTLRenderPipelineState> state, NSError *error) {
+            if (!state) { fprintf(stderr, "Shader variant: %s\n", error.localizedDescription.UTF8String); return; }
+            made->state = state;
+            made->ready = true;
+        }];
+    }
+    if (v->ready) return v->state;
+    auto &p = pipelines[blending];
+    if (!p) p = pipeline(s.srcBlend, s.dstBlend);
+    return p;
 }
 id<MTLSamplerState> sampler(unsigned key) {
     auto &result = samplers[key];
@@ -277,6 +330,7 @@ void stop() {
         sync();
         for (auto &f : frames) f.chunks.clear();
         pipelines.clear();
+        variants.clear();
         samplers.clear();
         depthStates.clear();
         white = color = depth = msColor = msDepth = nil;
@@ -344,9 +398,7 @@ void draw(const State &s, Primitive primitive, const void *vertices, unsigned ve
           const uint16_t *indices, unsigned count) {
     @autoreleasepool {
         if (!encoder) clear(false, 0, false, 1);
-        auto &p = pipelines[(s.srcBlend << 8) | s.dstBlend];
-        if (!p) p = pipeline(s.srcBlend, s.dstBlend);
-        [encoder setRenderPipelineState:p];
+        [encoder setRenderPipelineState:pipeline(s)];
         auto &d = depthStates[(s.depthTest << 1) | s.depthWrite];
         if (!d) {
             auto desc = [MTLDepthStencilDescriptor new];

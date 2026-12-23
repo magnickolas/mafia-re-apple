@@ -75,34 +75,61 @@ float4 combine(uint op, float4 a, float4 b, float4 current, float4 factor) {
         default: return current;
     }
 }
-float4 stage(constant Stage &s, float4 current, float4 diffuse, float4 texel, float4 factor) {
+float4 stage(thread const Stage &s, float4 current, float4 diffuse, float4 texel, float4 factor) {
     float4 result = combine(s.color, argument(s.first, diffuse, current, texel, factor),
                             argument(s.second, diffuse, current, texel, factor), current, factor);
     result.a = combine(s.alpha, argument(s.alphaFirst, diffuse, current, texel, factor),
                        argument(s.alphaSecond, diffuse, current, texel, factor), current, factor).a;
     return result;
 }
+// The settings a pipeline was compiled for (metal.mm's Variant), or all of them read from the uniforms while it isn't
+// ready. Without the switches, and the discard where nothing is tested, a pixel costs much less.
+constant bool fixedState [[function_constant(0)]];
+constant uint k1 [[function_constant(1)]];
+constant uint k2 [[function_constant(2)]];
+constant uint k3 [[function_constant(3)]];
+constant uint k4 [[function_constant(4)]];
+constant uint k5 [[function_constant(5)]];
+constant uint k6 [[function_constant(6)]];
+constant uint k7 [[function_constant(7)]];
+constant uint k8 [[function_constant(8)]];
+constant uint k9 [[function_constant(9)]];
+constant uint k10 [[function_constant(10)]];
+constant uint k11 [[function_constant(11)]];
+constant uint k12 [[function_constant(12)]];
+constant uint k13 [[function_constant(13)]];
+constant uint k14 [[function_constant(14)]];
+constant uint k15 [[function_constant(15)]];
+constant uint k16 [[function_constant(16)]];
 fragment float4 shade(Raster v [[stage_in]], constant Uniforms &u [[buffer(0)]],
                       texture2d<float> t0 [[texture(0)]], texture2d<float> t1 [[texture(1)]],
                       sampler s0 [[sampler(0)]], sampler s1 [[sampler(1)]]) {
+    Stage first = u.stage[0], second = u.stage[1];
+    uint alphaTest = u.alphaTest, fog = u.fog;
+    if (fixedState) {
+        first = {k1, k2, k3, k4, k5, k6, k7, first.bias};
+        second = {k8, k9, k10, k11, k12, k13, k14, second.bias};
+        alphaTest = k15;
+        fog = k16;
+    }
     float4 c = v.diffuse;
     float4 factor = argb(u.factor);
-    if (u.stage[0].color > 1) {
-        float2 uv = u.stage[0].uv ? v.coords.zw : v.coords.xy;
-        c = stage(u.stage[0], c, v.diffuse, t0.sample(s0, uv, bias(u.stage[0].bias)), factor);
-        if (u.stage[1].color > 1) {
-            uv = u.stage[1].uv ? v.coords.zw : v.coords.xy;
-            c = stage(u.stage[1], c, v.diffuse, t1.sample(s1, uv, bias(u.stage[1].bias)), factor);
+    if (first.color > 1) {
+        float2 uv = first.uv ? v.coords.zw : v.coords.xy;
+        c = stage(first, c, v.diffuse, t0.sample(s0, uv, bias(first.bias)), factor);
+        if (second.color > 1) {
+            uv = second.uv ? v.coords.zw : v.coords.xy;
+            c = stage(second, c, v.diffuse, t1.sample(s1, uv, bias(second.bias)), factor);
         }
     }
-    if (u.alphaTest == 7 && round(c.a * 255) < u.alphaRef) discard_fragment();
-    if (u.alphaTest == 3 && round(c.a * 255) != u.alphaRef) discard_fragment();
-    if (u.fog) {
+    if (alphaTest == 7 && round(c.a * 255) < u.alphaRef) discard_fragment();
+    if (alphaTest == 3 && round(c.a * 255) != u.alphaRef) discard_fragment();
+    if (fog) {
         float z = 1 / v.position.w;
         float f = v.fog;
-        if (u.fog == 1) f = exp(-z * u.density);
-        if (u.fog == 2) f = exp(-z * z * u.density * u.density);
-        if (u.fog == 3) f = (u.fogEnd - z) / max(u.fogEnd - u.fogStart, 0.00001f);
+        if (fog == 1) f = exp(-z * u.density);
+        if (fog == 2) f = exp(-z * z * u.density * u.density);
+        if (fog == 3) f = (u.fogEnd - z) / max(u.fogEnd - u.fogStart, 0.00001f);
         c.rgb = mix(argb(u.fogColor).rgb, c.rgb, saturate(f));
     }
     return c;
