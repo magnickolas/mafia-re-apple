@@ -45,7 +45,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     set(ENV{PKG_CONFIG_LIBDIR} "${MAFIA_IOS_PREFIX}/lib/pkgconfig")
     set(ENV{PKG_CONFIG_SYSROOT_DIR} "")
 else()
-    # For an app to share: SDK=macosx macos/ios/deps.sh builds the Mac's libraries for macOS 13 (LGPL FFmpeg with only
+    # For an app to share: SDK=macosx macos/ios/deps.sh builds the Mac's libraries for macOS 11 (LGPL FFmpeg with only
     # the movie decoders, OpenAL Soft and FFmpeg as dylibs), and -DMAFIA_DEPS_PREFIX=build/macos-deps/prefix uses
     # them instead of Homebrew's.
     set(MAFIA_DEPS_PREFIX "" CACHE PATH "Mac libraries from deps.sh, instead of Homebrew's")

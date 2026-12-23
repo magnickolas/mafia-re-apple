@@ -32,7 +32,7 @@ The driving physics and the rest of the game's behaviour are kept as the origina
 
 ## Download
 
-[Releases](https://github.com/magnickolas/mafia-re/releases) have Mac apps for macOS 13 or later, one for Apple Silicon
+[Releases](https://github.com/magnickolas/mafia-re/releases) have Mac apps for macOS 11 or later, one for Apple Silicon
 (`Mafia-macOS.zip`) and an untested one for Intel Macs (`Mafia-macOS-x86_64.zip`), and an unsigned `.ipa` for iPhone and
 iPad (iOS 17 or later). None contains game data.
 
@@ -68,11 +68,11 @@ cmake --build build/macos --target app           # optional: build/macos/Mafia.a
 `Mafia.app` carries its own copies of the Homebrew libraries it needs and is ad-hoc signed. It contains no game data.
 
 That app only runs on your macOS version or newer, and Homebrew's FFmpeg makes it GPL. To build one to give to others,
-for macOS 13 and later, with its own LGPL FFmpeg that has only the decoders the game needs:
+for macOS 11 and later, with its own LGPL FFmpeg that has only the decoders the game needs:
 
 ```sh
 SDK=macosx macos/ios/deps.sh                     # once: libraries into build/macos-deps
-cmake -S . -B build/macos-dist -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
+cmake -S . -B build/macos-dist -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
   -DMAFIA_DEPS_PREFIX=$PWD/build/macos-deps/prefix -DBUILD_TESTING=OFF
 cmake --build build/macos-dist --target app      # build/macos-dist/Mafia.app
 ```

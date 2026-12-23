@@ -47,6 +47,10 @@ for d in (macos, frameworks, contents / "Resources"):
 exe = macos / "Mafia"
 shutil.copy2(args.exe, exe)
 
+# The macOS the executable was built for
+load = subprocess.run(["otool", "-l", str(args.exe)], check=True, capture_output=True, text=True).stdout.split()
+minimum = load[load.index("minos") + 1] if "minos" in load else "11.0"
+
 with (contents / "Info.plist").open("wb") as f:
     plistlib.dump({
         "CFBundleDevelopmentRegion": "en",
@@ -62,7 +66,7 @@ with (contents / "Info.plist").open("wb") as f:
         "LSApplicationCategoryType": "public.app-category.action-games",
         "LSArchitecturePriority": subprocess.run(["lipo", "-archs", str(args.exe)], check=True,
                                                  capture_output=True, text=True).stdout.split(),
-        "LSMinimumSystemVersion": "13.0",
+        "LSMinimumSystemVersion": minimum,
         "NSHighResolutionCapable": True,
         "NSSupportsAutomaticGraphicsSwitching": True,
         "GCSupportsGameMode": True,
