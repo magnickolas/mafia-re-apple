@@ -42,7 +42,7 @@ The driving physics and the rest of the game's behaviour are kept as the origina
 ## Download
 
 [Releases](https://github.com/magnickolas/mafia-re-apple/releases) have Mac apps for macOS 11 or later, one for Apple Silicon
-(`Mafia-macOS.zip`) and an untested one for Intel Macs (`Mafia-macOS-x86_64.zip`), and an unsigned `.ipa` for iPhone and
+(`Mafia-macOS.zip`) and one for Intel Macs (`Mafia-macOS-x86_64.zip`), and an unsigned `.ipa` for iPhone and
 iPad (iOS 15 or later). None contains game data.
 
 The Mac app isn't signed by Apple, so macOS blocks it the first time. After unzipping, either run
@@ -58,7 +58,8 @@ signing tool, then copy the game in as described under [Install](#install).
 
 ### Requirements
 
-- An Apple Silicon Mac. Intel Macs are untested.
+- An Apple Silicon or Intel Mac. Older Intel graphics are slow at full resolution: try `--msaa 1` and a lower
+  `--resolution`.
 - Xcode's command line tools and [Homebrew](https://brew.sh):
   `brew install cmake ninja sdl3 ffmpeg libvorbis openal-soft pkgconf`
 - The game installed somewhere. The folder must contain `a1.dta`.
