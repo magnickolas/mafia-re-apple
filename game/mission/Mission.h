@@ -341,6 +341,10 @@ public:
     {
         restore_volume = b;
     }
+#ifdef __APPLE__
+    // Whether the sounds are still muted after the load, until the frames it skips have passed
+    bool IsMuted() const { return restore_volume; }
+#endif
 };
 
 // The mission (PS2 main_mission, Main.cpp's), which act_mission points to

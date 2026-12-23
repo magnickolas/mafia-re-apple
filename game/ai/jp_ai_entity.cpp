@@ -9988,6 +9988,11 @@ void C_entity::Process(uint time)
     case CMD_ENTITY_TALK:
     {
         S_entity_talk_params *p = (S_entity_talk_params *)instructions[cur_command].params;
+#ifdef __APPLE__
+        // As C_program's HUMAN_TALK: not before the sounds are back after a load
+        if (act_mission->IsMuted() && !run_through)
+            break;
+#endif
         if (p->reg == -1)
         {
             command_state = DabingGetFreeChanel();

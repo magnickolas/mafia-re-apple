@@ -5230,6 +5230,12 @@ void C_program::Process(uint time)
     case CMD_HUMAN_TALK:
     {
         int *p = (int *)instructions[cur_command].params;
+#ifdef __APPLE__
+        // The scripts run before the sounds are back after a load: the original loses the first word said then. Not
+        // where CallProcess repeats the command, no frame would pass.
+        if (p[3] == -1 && act_mission->IsMuted() && !run_through)
+            return;
+#endif
         if (p[3] == -1)
         {
             if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]] &&
