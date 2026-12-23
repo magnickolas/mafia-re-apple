@@ -178,6 +178,9 @@ Play with the on-screen touch controls, a controller, a hardware keyboard, or a 
 - **On AirPlay:** the phone becomes a full-screen controller, and a touchpad for the cursor in menus
   (drag, tap to click, two-finger tap to go back).
 
+![Touch controls on foot](docs/touch-on-foot.jpg)
+![Touch controls in a car](docs/touch-in-car.jpg)
+
 ## Controllers
 
 On both platforms the first connected controller works alongside the keyboard and mouse bindings.
