@@ -40,6 +40,7 @@ struct Element {
     bool primary = false;  // Fire: red
     bool arrow = false;    // a triangle instead of the label: label "<" or ">"
     bool editable = true;  // the editor's own buttons aren't
+    bool hidden = false;   // hidden with the editor's ×: still drawn, faded, while editing
 };
 
 struct Finger {
@@ -49,8 +50,8 @@ struct Finger {
     double downAt = 0;
 };
 
-// The editor's changes to one control: its centre moved, its size scaled
-struct Change { float dx = 0, dy = 0, scale = 1; };
+// The editor's changes to one control: its centre moved, its size scaled, or hidden
+struct Change { float dx = 0, dy = 0, scale = 1; bool hidden = false; };
 
 constexpr double holdToDrop = 0.5;     // seconds on Holster that drop the weapon instead
 constexpr double holdToEdit = 1.0;     // seconds on Pause that open the layout editor
@@ -86,20 +87,22 @@ void loadChanges() {
     NSDictionary *saved = [NSUserDefaults.standardUserDefaults dictionaryForKey:@"touch_layout"];
     for (NSString *k in saved) {
         NSArray *v = saved[k];
-        if (![v isKindOfClass:NSArray.class] || v.count != 3) continue;
-        changes[k.UTF8String] = {[v[0] floatValue], [v[1] floatValue], [v[2] floatValue]};
+        if (![v isKindOfClass:NSArray.class] || v.count < 3) continue;
+        changes[k.UTF8String] = {[v[0] floatValue], [v[1] floatValue], [v[2] floatValue],
+                                 v.count > 3 && [v[3] boolValue]};
     }
 }
 
 void saveChanges() {
     NSMutableDictionary *out = [NSMutableDictionary dictionary];
     for (auto &[k, c] : changes)
-        if (c.dx || c.dy || c.scale != 1)
-            out[@(k.c_str())] = @[@(c.dx), @(c.dy), @(c.scale)];
+        if (c.dx || c.dy || c.scale != 1 || c.hidden)
+            out[@(k.c_str())] = @[@(c.dx), @(c.dy), @(c.scale), @(c.hidden)];
     [NSUserDefaults.standardUserDefaults setObject:out forKey:@"touch_layout"];
 }
 
 CGRect circleAt(float cx, float cy, float r) { return CGRectMake(cx - r, cy - r, 2 * r, 2 * r); }
+float distance(CGPoint a, CGPoint b) { return std::hypot(float(a.x - b.x), float(a.y - b.y)); }
 
 // Moved and scaled by the editor's change, about its centre
 CGRect applyChange(const Element &e, const CGRect &r) {
@@ -172,11 +175,22 @@ void build(float w, float h, CGRect safe, bool car, bool controller) {
         pill(R - 86, 86, "Get out", PAD_Y);
         // The steering slider: its own area, under the left thumb
         float half = 140 * k;
-        layout.push_back({CGRectMake(CGRectGetMinX(safe) + 20, B - 110 * k - 24, 2 * half, 48), false, false, "Steer",
-                          0, steerTrack});
+        const CGRect slider = CGRectMake(CGRectGetMinX(safe) + 20, B - 110 * k - 24, 2 * half, 48);
+        layout.push_back({slider, false, false, "Steer", 0, steerTrack});
+        // Looking around while held: left, right, and both at once to look behind, as the game has it
+        const float lookY = CGRectGetMinY(slider) - 16 - 22 * k;
+        layout.push_back({circleAt(CGRectGetMinX(slider) + 24 * k, lookY, 22 * k), true, false, "<", PAD_LB,
+                          none, false, true});
+        layout.push_back({circleAt(CGRectGetMidX(slider), lookY, 24 * k), true, false, "Behind", PAD_LB | PAD_RB});
+        layout.push_back({circleAt(CGRectGetMaxX(slider) - 24 * k, lookY, 22 * k), true, false, ">", PAD_RB,
+                          none, false, true});
     }
     for (auto &e : layout)
-        if (e.editable) e.frame = applyChange(e, e.frame);
+        if (e.editable) {
+            e.frame = applyChange(e, e.frame);
+            auto it = changes.find(key(e));
+            e.hidden = it != changes.end() && it->second.hidden && e.special != steerTrack;
+        }
     layoutW = w; layoutH = h; layoutSafe = safe;
 }
 
@@ -191,6 +205,7 @@ int hit(CGPoint p) {
     for (int i = int(layout.size()) - 1; i >= 0; --i) {
         const Element &e = layout[i];
         if (e.special == steerTrack && !editing) continue;  // the left half steers wherever it's touched
+        if (e.hidden && !editing) continue;
         CGRect r = CGRectInset(e.frame, -8, -8);  // a little slack around each
         if (!CGRectContainsPoint(r, p)) continue;
         if (e.round) {
@@ -221,11 +236,28 @@ float pedalValue(const Element &e, CGPoint p) {
     return std::clamp(0.35f + 0.65f * f, 0.35f, 1.0f);
 }
 
-float distance(CGPoint a, CGPoint b) { return std::hypot(float(a.x - b.x), float(a.y - b.y)); }
+
+// The editor's × (or +, to show again) at a control's top right corner
+bool hideable(const Element &e) { return e.editable && e.special != steerTrack; }
+CGPoint badgeAt(const Element &e) {
+    const CGRect r = e.frame;
+    if (e.round) {
+        float rad = r.size.width / 2;
+        return CGPointMake(CGRectGetMidX(r) + rad * 0.71f, CGRectGetMidY(r) - rad * 0.71f);
+    }
+    return CGPointMake(CGRectGetMaxX(r) - 6, CGRectGetMinY(r) + 4);
+}
 
 // The editor's touches
 void editFinger(Phase phase, uintptr_t id, CGPoint p) {
     if (phase == down) {
+        for (int i = int(layout.size()) - 1; i >= 0; --i)
+            if (hideable(layout[i]) && distance(p, badgeAt(layout[i])) <= 16) {
+                Change &c = changes[key(layout[i])];
+                c.hidden = !c.hidden;
+                rebuild();
+                return;
+            }
         Finger f;
         f.start = f.last = p;
         f.downAt = now();
@@ -653,7 +685,8 @@ void draw(CGContextRef ctx, float w, float h, CGRect safe, bool controller) {
             CGContextSetFillColorWithColor(ctx, gray(0, 0.35f));
             CGContextFillRect(ctx, CGRectMake(0, 0, w, h));
             text(ctx, "Drag a control to move it. Pinch, or hold it and touch with a second finger, to resize.",
-                 CGPointMake(w / 2, h / 2), 12, 0.85f);
+                 CGPointMake(w / 2, h / 2 - 9), 12, 0.85f);
+            text(ctx, "Tap × to hide a control, + to show it again.", CGPointMake(w / 2, h / 2 + 9), 12, 0.85f);
         }
         float stickR = 62 * (controller ? 1.2f : 1.0f);
         // The floating stick, where the thumb landed, or a hint where it appears
@@ -685,11 +718,21 @@ void draw(CGContextRef ctx, float w, float h, CGRect safe, bool controller) {
                     if (layout[i].pedal && !editing) pressure = pedalValue(layout[i], f.last);
                 }
             const Element &e = layout[i];
+            if (e.hidden && !editing) continue;
+            CGContextSaveGState(ctx);
+            if (e.hidden) CGContextSetAlpha(ctx, 0.35f);
             if (e.special == steerTrack) {
                 held = steerAt >= 0;
                 shape(ctx, e, held, 0, held ? steerAt : float(CGRectGetMidX(e.frame)));
             } else {
                 shape(ctx, e, held, pressure, 0);
+            }
+            CGContextRestoreGState(ctx);
+            if (editing && hideable(e)) {
+                CGPoint b = badgeAt(e);
+                circle(ctx, b, 10, e.hidden ? rgba(0.2f, 0.55f, 0.3f, 0.95f) : rgba(0.7f, 0.12f, 0.12f, 0.95f),
+                       gray(1, 0.9f));
+                text(ctx, e.hidden ? "+" : "×", b, 13, 1);
             }
         }
     }
