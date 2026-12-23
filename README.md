@@ -1,4 +1,4 @@
-# Mafia for macOS and iPhone
+# Mafia on macOS & iOS
 
 A native port of *Mafia: The City of Lost Heaven* (Illusion Softworks, 2002) to Macs, iPhone and iPad. It is built
 from the decompiled source of [Marvisak/mafia-re](https://github.com/Marvisak/mafia-re), compiled as a native 64-bit
