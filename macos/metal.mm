@@ -6,6 +6,8 @@
 #include <SDL3/SDL.h>
 #if TARGET_OS_IPHONE
 #include "ios/ios.h"
+#include "ios/touch.h"
+#include "pad.h"
 #endif
 #include <algorithm>
 #include <array>
@@ -32,6 +34,14 @@ bool measurePresentation;
 id<MTLCommandBuffer> commands;
 id<MTLRenderCommandEncoder> encoder;
 id<MTLRenderPipelineState> blit;
+#if TARGET_OS_IPHONE
+// The touch controls over the game: drawn by CoreGraphics when they change, one texture per frame in flight
+SDL_Window *sdlWindow;
+id<MTLRenderPipelineState> overlayPipeline;
+id<MTLTexture> overlays[3];
+int overlayCurrent = -1;
+std::vector<uint8_t> overlayPixels;
+#endif
 std::unordered_map<unsigned, id<MTLRenderPipelineState>> pipelines;
 std::unordered_map<unsigned, id<MTLSamplerState>> samplers;
 std::unordered_map<unsigned, id<MTLDepthStencilState>> depthStates;
@@ -229,6 +239,21 @@ bool start(SDL_Window *window, int w, int h, bool vsync, bool stats, int request
             return false;
         }
         blit = pipeline(0, 0, true);
+#if TARGET_OS_IPHONE
+        sdlWindow = window;
+        {
+            auto p = [MTLRenderPipelineDescriptor new];
+            p.vertexFunction = [shaders newFunctionWithName:@"fullscreen"];
+            p.fragmentFunction = [shaders newFunctionWithName:@"overlay"];
+            auto a = p.colorAttachments[0];
+            a.pixelFormat = format;
+            a.blendingEnabled = YES;
+            a.sourceRGBBlendFactor = a.sourceAlphaBlendFactor = MTLBlendFactorOne;  // premultiplied
+            a.destinationRGBBlendFactor = a.destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
+            overlayPipeline = [gpu newRenderPipelineStateWithDescriptor:p error:&error];
+            if (!overlayPipeline) fprintf(stderr, "Overlay: %s\n", error.localizedDescription.UTF8String);
+        }
+#endif
         color = makeTexture(w, h, 1, format, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
         depth = makeTexture(w, h, 1, MTLPixelFormatDepth32Float, MTLTextureUsageRenderTarget);
         if (samples > 1) {
@@ -254,6 +279,12 @@ void stop() {
         depthStates.clear();
         white = color = depth = msColor = msDepth = nil;
         blit = nil;
+#if TARGET_OS_IPHONE
+        overlayPipeline = nil;
+        for (auto &t : overlays) t = nil;
+        overlayCurrent = -1;
+        sdlWindow = nullptr;
+#endif
         shaders = nil;
         queue = nil;
         layer = nil;
@@ -381,6 +412,38 @@ static void displayTiming(double timestamp) {
     worst = 0;
 }
 
+#if TARGET_OS_IPHONE
+// The touch controls' texture for this frame, redrawn only when they changed; nil when they're hidden
+id<MTLTexture> overlayTexture() {
+    if (!overlayPipeline || !sdlWindow || !mafia::touchOverlay()) { overlayCurrent = -1; return nil; }
+    int w = 0, h = 0;
+    SDL_GetWindowSize(sdlWindow, &w, &h);
+    if (w <= 0 || h <= 0) return nil;
+    const float scale = 2;  // pixels per point: sharp enough, and a quarter of a 3x screen to draw and upload
+    const int pw = int(w * scale), ph = int(h * scale);
+    id<MTLTexture> last = overlayCurrent >= 0 ? overlays[overlayCurrent] : nil;
+    bool sized = last && int(last.width) == pw && int(last.height) == ph;
+    if (sized && !mafia::touch::changed()) return last;
+    SDL_Rect safe{0, 0, w, h};
+    SDL_GetWindowSafeArea(sdlWindow, &safe);
+    overlayPixels.assign(size_t(pw) * ph * 4, 0);
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef ctx = CGBitmapContextCreate(overlayPixels.data(), pw, ph, 8, pw * 4, space,
+                                             kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+    CGColorSpaceRelease(space);
+    if (!ctx) return nil;
+    // Points, y down
+    CGContextTranslateCTM(ctx, 0, ph);
+    CGContextScaleCTM(ctx, scale, -scale);
+    mafia::touch::draw(ctx, w, h, CGRectMake(safe.x, safe.y, safe.w, safe.h), false);
+    CGContextRelease(ctx);
+    overlayCurrent = (overlayCurrent + 1) % 3;
+    __strong id<MTLTexture> &t = overlays[overlayCurrent];
+    if (!t || int(t.width) != pw || int(t.height) != ph) t = makeTexture(pw, ph, 1, format, MTLTextureUsageShaderRead);
+    [t replaceRegion:MTLRegionMake2D(0, 0, pw, ph) mipmapLevel:0 withBytes:overlayPixels.data() bytesPerRow:pw * 4];
+    return t;
+}
+#endif
 void present() {
     @autoreleasepool {
         endPass();
@@ -403,6 +466,15 @@ void present() {
                 [out setFragmentTexture:color atIndex:0];
                 [out setFragmentBytes:curve length:sizeof(curve) atIndex:0];
                 [out drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+#if TARGET_OS_IPHONE
+                if (id<MTLTexture> controls = overlayTexture()) {
+                    // The whole screen, not the game's letterboxed picture
+                    [out setViewport:MTLViewport{0, 0, w, h, 0, 1}];
+                    [out setRenderPipelineState:overlayPipeline];
+                    [out setFragmentTexture:controls atIndex:0];
+                    [out drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                }
+#endif
                 [out endEncoding];
 #if !TARGET_OS_SIMULATOR  // the Simulator's drawables report no presentation
                 if (measurePresentation)

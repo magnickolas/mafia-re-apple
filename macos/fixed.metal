@@ -118,3 +118,8 @@ fragment float4 display(Blit v [[stage_in]], texture2d<float> frame [[texture(0)
     uint3 c = uint3(round(frame.sample(linearFilter, v.uv).rgb * 255));
     return float4(curve[c.r], curve[256 + c.g], curve[512 + c.b], 1);
 }
+// The touch controls (iOS), premultiplied, over the whole screen
+fragment float4 overlay(Blit v [[stage_in]], texture2d<float> controls [[texture(0)]]) {
+    constexpr sampler linearFilter(filter::linear, address::clamp_to_edge);
+    return controls.sample(linearFilter, v.uv);
+}

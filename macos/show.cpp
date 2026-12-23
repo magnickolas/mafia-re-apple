@@ -400,10 +400,12 @@ LS3D_RESULT IShow::RenderVideoUntilKeyPressOrEnd() {
     if (!m_Init || !m_native->video) return I3DERR_NOTINITIALIZED;
     Play();
     int displayed = -1;
+    mafia::tapped();  // only a tap from now on skips
     while (GetEvent() == ISHOW_EVENT_PLAYING) {
         pGlobalIGraph->ProcessWinMessages();
         pGlobalIGraph->UpdateKeyboardData();
-        if (mafia::quitRequested || pGlobalIGraph->ReadKey()) { Stop(); break; }
+        // A key, or a tap or click (the original only took keys)
+        if (mafia::quitRequested || pGlobalIGraph->ReadKey() || mafia::tapped()) { Stop(); break; }
         if (displayed == m_DecodedFrameNum) { Sleep(1); continue; }
         displayed = m_DecodedFrameNum;
         pGlobalIGraph->Clear(0, 1, D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER);

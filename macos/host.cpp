@@ -14,6 +14,7 @@
 #include <TargetConditionals.h>
 #if TARGET_OS_IPHONE
 #include "ios/ios.h"
+#include "ios/touch.h"
 #endif
 
 namespace mafia {
@@ -25,6 +26,13 @@ static int wheel, replayX, replayY;
 static unsigned buttons;
 static bool typing;
 bool menuOpen;
+bool playerInCar;
+static bool tapFlag;
+#if TARGET_OS_IPHONE
+// A finger in a menu: the cursor jumps there, then the left button is held while the finger
+// stays down and for at least two frames, so a quick tap is never lost between frames.
+static struct { bool active, down; float x, y; int delay, press; } menuTap;
+#endif  // a tap or click since the last tapped(): skips a movie
 static SDL_Gamepad *gamepad;
 
 // The first controller connected; another takes over when it goes
@@ -45,16 +53,22 @@ static float stick(SDL_GamepadAxis axis) {
     if (m < dead) return 0;
     return std::copysign(std::min(1.0f, (m - dead) / (1 - dead)), v);
 }
+#if TARGET_OS_IPHONE
+static bool touchActive() { return !options.headless && touch::active(gamepad != nullptr); }
+#endif
 Pad pad() {
     Pad p;
+#if TARGET_OS_IPHONE
+    if (touchActive()) touch::addTo(p);
+#endif
     if (!gamepad) return p;
     p.connected = true;
-    p.lx = stick(SDL_GAMEPAD_AXIS_LEFTX);
-    p.ly = stick(SDL_GAMEPAD_AXIS_LEFTY);
     p.rx = stick(SDL_GAMEPAD_AXIS_RIGHTX);
     p.ry = stick(SDL_GAMEPAD_AXIS_RIGHTY);
-    p.lt = std::max(0.0f, stick(SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
-    p.rt = std::max(0.0f, stick(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+    p.lx = std::clamp(p.lx + stick(SDL_GAMEPAD_AXIS_LEFTX), -1.0f, 1.0f);
+    p.ly = std::clamp(p.ly + stick(SDL_GAMEPAD_AXIS_LEFTY), -1.0f, 1.0f);
+    p.lt = std::max(p.lt, stick(SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
+    p.rt = std::max(p.rt, stick(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
     for (int b = 0; b <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT; ++b)
         if (SDL_GetGamepadButton(gamepad, SDL_GamepadButton(b))) p.buttons |= 1u << b;
     return p;
@@ -248,6 +262,11 @@ static void finish(int code) {
     fflush(nullptr);
     std::_Exit(code);
 }
+bool tapped() {
+    bool t = tapFlag;
+    tapFlag = false;
+    return t;
+}
 void events(unsigned &lastKey, unsigned &lastChar, unsigned *chars, unsigned size) {
     auto input = [&](int key, bool pressed, unsigned c) {
         if (key) keys[key] = pressed ? 0x80 : 0;
@@ -258,9 +277,47 @@ void events(unsigned &lastKey, unsigned &lastChar, unsigned *chars, unsigned siz
             for (unsigned j = 1; j < size; ++j)
                 if (!chars[j]) { chars[j] = c; break; }
     };
+#if TARGET_OS_IPHONE
+    // Touch controls in play: SDL's touches stop being a mouse (in menus they stay clicks)
+    static bool touching, escapeHeld;
+    const bool overlay = touchActive() && touch::overGame();
+    if (overlay != touching) {
+        touching = overlay;
+        if (!overlay) touch::reset();
+    }
+    if (escapeHeld) { input(DIK_ESCAPE, false, 0); escapeHeld = false; }
+#endif
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
         switch (e.type) {
+        case SDL_EVENT_MOUSE_BUTTON_DOWN: tapFlag = true; break;
+        case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_MOTION:
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_CANCELED: {
+#if TARGET_OS_IPHONE
+            if (e.type == SDL_EVENT_FINGER_DOWN) tapFlag = true;
+            if (!window) break;
+            int w = 0, h = 0;
+            SDL_GetWindowSize(window, &w, &h);
+            if (!touching) {
+                if (e.type == SDL_EVENT_FINGER_DOWN)
+                    menuTap = {true, true, e.tfinger.x * w, e.tfinger.y * h, 1, 2};
+                else if (menuTap.active && e.type == SDL_EVENT_FINGER_MOTION)
+                    menuTap.x = e.tfinger.x * w, menuTap.y = e.tfinger.y * h;
+                else if (e.type != SDL_EVENT_FINGER_MOTION)
+                    menuTap.down = false;
+                break;
+            }
+            SDL_Rect safe{0, 0, w, h};
+            SDL_GetWindowSafeArea(window, &safe);
+            auto phase = e.type == SDL_EVENT_FINGER_DOWN ? touch::down
+                         : e.type == SDL_EVENT_FINGER_MOTION ? touch::moved : touch::up;
+            touch::finger(phase, uintptr_t(e.tfinger.fingerID), e.tfinger.x * w, e.tfinger.y * h, w, h,
+                          CGRectMake(safe.x, safe.y, safe.w, safe.h));
+#endif
+            break;
+        }
         case SDL_EVENT_QUIT:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED: quitRequested = true; break;
         case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
@@ -312,6 +369,10 @@ void events(unsigned &lastKey, unsigned &lastChar, unsigned *chars, unsigned siz
         }
     }
     padMenuStick(input);
+#if TARGET_OS_IPHONE
+    if (touch::escape()) { input(DIK_ESCAPE, true, 27); escapeHeld = true; }
+    ios::updateController(touchActive());
+#endif
     while (nextAction < actions.size() && actions[nextAction].when <= frame) {
         auto &a = actions[nextAction++];
         if (a.key == "quit") quitRequested = true;
@@ -356,12 +417,25 @@ void mouse(DIMOUSESTATE &state, POINT &pos, bool relative) {
         held |= midiButtons;
     }
 #endif
+#if TARGET_OS_IPHONE
+    int tpX, tpY;
+    bool tpButton;
+    if (touch::touchpad(metal::width(), tpX, tpY, tpButton)) {
+        midiX += tpX;
+        midiY += tpY;
+        if (tpButton) held |= SDL_BUTTON_LMASK;
+    }
+#endif
     int padX = 0, padY = 0;
     padCursor(padX, padY, held);
     midiX += padX;
     midiY += padY;
-    state.lX = lroundf(x) + replayX + midiX;
-    state.lY = lroundf(y) + replayY + midiY;
+    int lookX = 0, lookY = 0;
+#if TARGET_OS_IPHONE
+    if (touchActive()) touch::look(lookX, lookY);
+#endif
+    state.lX = lroundf(x) + replayX + midiX + lookX;
+    state.lY = lroundf(y) + replayY + midiY + lookY;
     state.lZ = wheel;
     replayX = replayY = wheel = 0;
     state.rgbButtons[0] = held & SDL_BUTTON_LMASK ? 0x80 : 0;
@@ -376,7 +450,28 @@ void mouse(DIMOUSESTATE &state, POINT &pos, bool relative) {
         // Keep SDL's pointer, which taps also move, where the adapter took the cursor.
         if (midiX || midiY) warp(pos.x, pos.y);
     }
+#if TARGET_OS_IPHONE
+    if (menuTap.active && window) {
+        WindowMapping view;
+        pos = {std::clamp(int((menuTap.x - view.left) / view.scale), 0, metal::width() - 1),
+               std::clamp(int((menuTap.y - view.top) / view.scale), 0, metal::height() - 1)};
+        bool pressed = false;
+        if (menuTap.delay > 0) --menuTap.delay;  // first the cursor moves, so the item is hovered
+        else {
+            pressed = menuTap.down || menuTap.press > 0;
+            if (menuTap.press > 0) --menuTap.press;
+        }
+        if (pressed) state.rgbButtons[0] = 0x80;
+        if (!menuTap.down && !menuTap.delay && !menuTap.press) {
+            menuTap.active = false;
+            warp(pos.x, pos.y);  // leave SDL's pointer where the cursor now is
+        }
+    }
+#endif
 }
+#if TARGET_OS_IPHONE
+bool touchOverlay() { return touchActive() && touch::overGame(); }
+#endif
 void warp(int x, int y) {
     if (!window) return;
     WindowMapping view;

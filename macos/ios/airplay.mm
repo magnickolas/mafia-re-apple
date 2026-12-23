@@ -16,6 +16,7 @@
 
 #include <SDL3/SDL.h>
 #include "ios.h"
+#include "touch.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -54,6 +55,7 @@ UIWindowScene* g_external = nil;   // the display's scene, while connected
 UIWindow* g_placeholder = nil;     // on the display before the game
 UIWindow* g_cover = nil;           // on the device: behind the game, or the cover
 UILabel* g_cover_label = nil;
+UIView* g_controller = nil;        // on the cover: the touch controls as a full-screen controller
 UIWindowScene* g_home = nil;       // the game window's own scene
 bool g_started = false;            // startAirPlay has run
 bool g_away = false;               // the game window is on the display
@@ -111,6 +113,7 @@ void ShowCover(bool on) {
   g_cover.userInteractionEnabled = on;
   g_cover.rootViewController.view.backgroundColor = on ? UIColor.blackColor : UIColor.clearColor;
   g_cover_label.hidden = !on;
+  if (!on) g_controller.hidden = YES;
 }
 
 void MakeCover(UIWindowScene* scene) {
@@ -119,6 +122,11 @@ void MakeCover(UIWindowScene* scene) {
   UIViewController* vc = [NSClassFromString(@"MafiaPhoneController") new];
   g_cover_label = Label(@"Playing on AirPlay", vc.view.bounds);
   [vc.view addSubview:g_cover_label];
+  g_controller = [[NSClassFromString(@"MafiaTouchView") alloc] initWithFrame:vc.view.bounds];
+  g_controller.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  g_controller.multipleTouchEnabled = YES;
+  g_controller.hidden = YES;
+  [vc.view addSubview:g_controller];
   g_cover.rootViewController = vc;
   ShowCover(false);
   g_cover.hidden = NO;  // not key: the game's window keeps the keyboard and controllers
@@ -186,6 +194,31 @@ void Update() {
 }  // namespace
 
 @interface MafiaAirPlayDelegate : UIResponder <UIWindowSceneDelegate>
+@end
+
+// The phone as a controller while the game plays on AirPlay: the touch controls, drawn and touched here (touch.mm)
+@interface MafiaTouchView : UIView
+@end
+
+@implementation MafiaTouchView
+- (void)drawRect:(CGRect)rect {
+  CGRect b = self.bounds;
+  mafia::touch::draw(UIGraphicsGetCurrentContext(), b.size.width, b.size.height,
+                     UIEdgeInsetsInsetRect(b, self.safeAreaInsets), true);
+}
+- (void)send:(NSSet<UITouch*>*)touches phase:(mafia::touch::Phase)phase {
+  CGRect b = self.bounds;
+  CGRect safe = UIEdgeInsetsInsetRect(b, self.safeAreaInsets);
+  for (UITouch* t in touches) {
+    CGPoint p = [t locationInView:self];
+    mafia::touch::finger(phase, (uintptr_t)(__bridge void*)t, p.x, p.y, b.size.width, b.size.height, safe);
+  }
+  if (mafia::touch::changed()) [self setNeedsDisplay];
+}
+- (void)touchesBegan:(NSSet<UITouch*>*)t withEvent:(UIEvent*)e { [self send:t phase:mafia::touch::down]; }
+- (void)touchesMoved:(NSSet<UITouch*>*)t withEvent:(UIEvent*)e { [self send:t phase:mafia::touch::moved]; }
+- (void)touchesEnded:(NSSet<UITouch*>*)t withEvent:(UIEvent*)e { [self send:t phase:mafia::touch::up]; }
+- (void)touchesCancelled:(NSSet<UITouch*>*)t withEvent:(UIEvent*)e { [self send:t phase:mafia::touch::up]; }
 @end
 
 // The device window's view controller (MakeCover): registers the display.
@@ -331,6 +364,19 @@ void mafia::ios::startAirPlay() {
     last = n;
   }];
   Update();
+}
+
+// Once a frame: the phone's controller shown while the game is away and the touch controls are in use
+void mafia::ios::updateController(bool active) {
+  if (!g_controller) return;
+  bool show = g_away && (active || mafia::touch::touchpadActive());
+  if (g_controller.hidden == show) {
+    g_controller.hidden = !show;
+    g_cover_label.hidden = show || !g_away;
+    if (!show) mafia::touch::reset();
+    else [g_controller setNeedsDisplay];
+  }
+  if (show && mafia::touch::changed()) [g_controller setNeedsDisplay];
 }
 
 // Whether the game is on the external display.

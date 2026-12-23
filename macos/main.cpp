@@ -13,6 +13,7 @@
 #if TARGET_OS_IPHONE
 #include <SDL3/SDL_main.h>
 #include "ios/ios.h"
+#include "ios/touch.h"
 #endif
 
 static bool noSound;
@@ -104,6 +105,8 @@ int main(int argc, char **argv) {
     g_restoreEyes = device.movingEyes;
     g_restoreScratches = device.scratches;
     noReverb = !device.reverb;
+    mafia::touch::start(device.touch == 0 ? mafia::touch::Mode::off
+                        : device.touch == 2 ? mafia::touch::Mode::on : mafia::touch::Mode::automatic);
     fullscreen = true;
 #endif
     auto &opts = mafia::options;
@@ -167,6 +170,7 @@ int main(int argc, char **argv) {
     if (data.empty()) data = mafia::ios::documents();
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
     SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "2");
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");  // host.cpp turns fingers into menu clicks itself
 #endif
     if (profile.empty()) {
         const char *home = getenv("HOME");

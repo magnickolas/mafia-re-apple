@@ -72,7 +72,15 @@
 		<dict>
 			<key>Type</key><string>PSGroupSpecifier</string>
 			<key>Title</key><string>Displays and input</string>
-			<key>FooterText</key><string>AirPlay on: an AirPlay or cabled display becomes the game's screen. Off: it mirrors the device. The MIDI mouse adapter is described at github.com/magnickolas/midi-mouse.</string>
+			<key>FooterText</key><string>AirPlay on: an AirPlay or cabled display becomes the game's screen, and the device becomes a controller. Off: it mirrors the device. Touch controls: Automatic shows them unless a game controller is connected. Hold Pause for a second to move and resize them. The MIDI mouse adapter is described at github.com/magnickolas/midi-mouse.</string>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSMultiValueSpecifier</string>
+			<key>Title</key><string>Touch controls</string>
+			<key>Key</key><string>touch</string>
+			<key>DefaultValue</key><string>auto</string>
+			<key>Titles</key><array><string>Automatic</string><string>On</string><string>Off</string></array>
+			<key>Values</key><array><string>auto</string><string>on</string><string>off</string></array>
 		</dict>
 		<dict>
 			<key>Type</key><string>PSToggleSwitchSpecifier</string>

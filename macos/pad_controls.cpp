@@ -47,9 +47,16 @@ void PadControls(float *values, float *pressed, int count)
 
     mafia::Pad p = mafia::pad();
     float pad[NUM_CONTROLS] = {};
+    mafia::playerInCar = InCar();
+    // A roll button (touch controls): the side key tapped twice, as the game detects a roll (C_player.cpp):
+    // pressed, let go and pressed again within 200 ms, nothing else held meanwhile
+    static int rollSide;
+    static float rollAt;
+    if (p.roll && !rollSide) { rollSide = p.roll; rollAt = 0; }
     if (p.connected) {
         auto button = [&](unsigned bit) { return p.buttons & bit ? 1.0f : 0.0f; };
-        if (InCar()) {
+        if (mafia::playerInCar) {
+            rollSide = 0;
             // The analog ones in the secondary slots, where the original's defaults put the first joystick
             pad[CTRL_STEER_LEFT + CTRL_SECONDARY] = std::max(0.0f, -p.lx);
             pad[CTRL_STEER_RIGHT + CTRL_SECONDARY] = std::max(0.0f, p.lx);
@@ -84,6 +91,13 @@ void PadControls(float *values, float *pressed, int count)
             pad[CTRL_CYCLE_DOWN] = button(mafia::PAD_DOWN);
             pad[CTRL_HIDE_WEAPON] = button(mafia::PAD_LEFT);
             pad[CTRL_DROP_WEAPON] = button(mafia::PAD_RIGHT);
+            if (rollSide) {
+                rollAt += dt;
+                bool press = rollAt < 0.05f || (rollAt >= 0.11f && rollAt < 0.2f);
+                pad[CTRL_FORWARD] = pad[CTRL_BACKWARD] = pad[CTRL_LEFT] = pad[CTRL_RIGHT] = 0;
+                if (press) pad[rollSide < 0 ? CTRL_LEFT : CTRL_RIGHT] = 1;
+                if (rollAt >= 0.2f) rollSide = 0;
+            }
         }
         pad[CTRL_MAP] = button(mafia::PAD_BACK);
     }

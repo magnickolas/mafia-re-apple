@@ -11,6 +11,7 @@ struct Options {
     bool movingEyes = true;  // the original close-up models, not the patch's
     bool scratches = true;  // car scratches drawn, as before the patch
     bool reverb = true;  // EAX room reverb through OpenAL Soft
+    int touch = 1;       // on-screen controls: 0 off, 1 automatic (without a controller), 2 on
 };
 
 std::filesystem::path documents();  // shared with Finder and the Files app: the installation goes here
@@ -27,6 +28,7 @@ bool midiMouse(int &dx, int &dy, int &wheel, unsigned &buttons);
 
 void startAirPlay();
 bool onAirPlay();
+void updateController(bool touchActive);  // once a frame: the phone as a controller while the game is on AirPlay
 
 // Appends a stamped line to Library/Caches/airplay.txt, which survives relaunches.
 void trace(const char *line);

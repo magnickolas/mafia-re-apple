@@ -161,13 +161,22 @@ The options live in the iOS Settings app, under **Apps → Mafia**, and take eff
 | Immortal Tommy, Paulie and Sam | off by default |
 | Game on AirPlay display | on: the external display becomes the game's screen; off: it mirrors the device |
 | MIDI mouse adapter | on by default |
+| Touch controls | Automatic (default: shown without a controller), On, Off |
 
 Use a TV size for AirPlay to fill a 16:9 display.
 
 ### Input
 
-There are no touch controls. Play with a controller, a hardware keyboard, or a USB mouse through the
-[MIDI mouse adapter](https://github.com/magnickolas/midi-mouse). Taps act as mouse clicks in the menus.
+Play with the on-screen touch controls, a controller, a hardware keyboard, or a USB mouse through the
+[MIDI mouse adapter](https://github.com/magnickolas/midi-mouse). Taps click in the menus and skip movies.
+
+- **On foot:** the left half is a stick that appears under the thumb; drag on the right half to look and
+  aim. Buttons for fire, aim, reload, jump, use, roll, crouch, holster (hold to drop) and weapons.
+- **In a car:** a steering slider on the left; gas and brake pedals press harder the higher the thumb.
+- **Layout editor:** hold Pause for a second. Drag a control to move it, pinch to resize it, then Done.
+  The layout is saved.
+- **On AirPlay:** the phone becomes a full-screen controller, and a touchpad for the cursor in menus
+  (drag, tap to click, two-finger tap to go back).
 
 ## Controllers
 
@@ -209,7 +218,8 @@ Changes to the game itself are made in place behind `#ifdef __APPLE__`.
 ## Status
 
 - Every story mission loads. A full playthrough has not been finished yet.
-- Not done: touch controls, and checking that the Windows byte-exact build still matches after
+- Touch controls have had little testing on a device yet.
+- Not done: checking that the Windows byte-exact build still matches after
   the port's edits.
 
 ## Credits and legal
