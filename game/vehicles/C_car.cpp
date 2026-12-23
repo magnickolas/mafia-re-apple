@@ -1125,6 +1125,11 @@ void C_car::GameInit()
     scene->SetFrameSectorPos(model_frame, model_frame->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f));
     car_energy = car_energy_params.z;
     prev_pos = pos;
+#ifdef __APPLE__
+    // Nothing else sets it before PlayStep's first speed, which then came from whatever the memory held; a NaN stays in
+    // the front wheels' roll_angle, which hides them for the rest of a cutscene
+    record_pos = pos;
+#endif
     must_steal = false;
     police_car = false;
     mafia_driven = false;
