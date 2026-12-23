@@ -156,9 +156,13 @@ void build(float w, float h, CGRect safe, bool car, bool controller) {
         layout.push_back({CGRectMake(gasX, bottom - gasH, gasW, gasH), false, true, "GAS", 0, gas});
         layout.push_back({CGRectMake(gasX - 14 * k - gasW, bottom - brakeH, gasW, brakeH), false, true, "BRAKE", 0, brake});
         if (controller) {
-            button(60, 240, 34, "Handbrake", PAD_X);
-            button(150, 300, 26, "Horn", PAD_L3);
-            button(60, 320, 22, "Limit", PAD_B);
+            // A row in the space between the top pills and the pedals: Handbrake over Gas,
+            // Horn over Brake, Limit further left
+            const float y = ((T + 38) + (bottom - gasH)) / 2;
+            const float gasMid = gasX + gasW / 2, brakeMid = gasMid - 14 * k - gasW;
+            layout.push_back({circleAt(gasMid, y, 34 * k), true, false, "Handbrake", PAD_X});
+            layout.push_back({circleAt(brakeMid, y, 26 * k), true, false, "Horn", PAD_L3});
+            layout.push_back({circleAt(brakeMid - 90 * k, y, 22 * k), true, false, "Limit", PAD_B});
         } else {
             button(100, 196, 34, "Handbrake", PAD_X);
             button(30, 262, 24, "Horn", PAD_L3);
