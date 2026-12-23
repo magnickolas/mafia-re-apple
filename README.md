@@ -22,7 +22,7 @@ For the decompilation itself and the byte-exact Windows build, see the
 - **Controllers.** Xbox, PlayStation and MFi controllers, alongside the keyboard and mouse, with the console versions'
   separate layouts for walking and driving.
 - **Room reverb.** The game's EAX environmental audio, each place's own echo, played through
-  [OpenAL Soft](https://github.com/kcat/openal-soft) as [DSOAL](https://github.com/kcat/dsoal) does on Windows.
+  [OpenAL Soft](https://github.com/kcat/openal-soft).
 - **Widescreen.** The 4:3 vertical view is kept on wide screens. The HUD, menus, map and radar are scaled to fit, and the
   startup movies are centred.
 - **Options**, each of which can be turned off:
@@ -218,6 +218,6 @@ Changes to the game itself are made in place behind `#ifdef __APPLE__`.
 - [Mafia FusionFix](https://github.com/ThirteenAG/WidescreenFixesPack), the reference for the moving eyes
   and the decals' depth bias.
 - [OpenAL Soft](https://github.com/kcat/openal-soft) (LGPL), which plays the sound; the iPhone build links it
-  statically. [DSOAL](https://github.com/kcat/dsoal) showed the way for EAX.
+  statically.
 - *Mafia* and its assets belong to their owners. This project is not affiliated with or endorsed by them, and it is
   meant for people who own the game.
