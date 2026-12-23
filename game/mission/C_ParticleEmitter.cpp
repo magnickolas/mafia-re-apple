@@ -18,6 +18,10 @@ C_ParticleEmitter::~C_ParticleEmitter()
         delete types.back();
         types.pop_back();
     }
+#ifdef __APPLE__
+    if (parent)
+        parent->Release();
+#endif
 }
 
 // FUNCTION: GAME 0x448610
@@ -29,6 +33,10 @@ void C_ParticleEmitter::Reset()
         particle_parts.push_back(*type);
     }
     types.clear();
+#ifdef __APPLE__
+    if (parent)
+        parent->Release();
+#endif
     parent = NULL;
     emitting = true;
     frozen = false;
@@ -40,6 +48,13 @@ void C_ParticleEmitter::Reset()
 void C_ParticleEmitter::Init(I3D_frame *at, const S_vector &p, const S_vector &d, bool pos_local, bool dir_local,
     const S_vector &off, const S_vector &off_spread)
 {
+#ifdef __APPLE__
+    // Keep the frame alive: a gun put away with its smoke still rising was deleted under the emitter
+    if (at)
+        at->m_RefCount++;
+    if (parent)
+        parent->Release();
+#endif
     parent = at;
     dir = d;
     pos = p;
@@ -91,6 +106,11 @@ void C_ParticleEmitter::CreateParticle(C_ParticleType *type, int time)
 // FUNCTION: GAME 0x448960
 bool C_ParticleEmitter::Tick(int time)
 {
+#ifdef __APPLE__
+    // Only the emitter still holds its frame: no new particles, those in the air live on
+    if (parent && parent->m_RefCount == 1)
+        emitting = false;
+#endif
     if (frozen)
         return true;
     int num_new = 0;
