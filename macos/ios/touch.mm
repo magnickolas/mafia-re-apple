@@ -682,15 +682,7 @@ void draw(CGContextRef ctx, float w, float h, CGRect safe, bool controller) {
     dirty = false;
     @autoreleasepool {
         if (controller) {
-            // The phone as a controller: a dark red ground, like the icon
-            CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-            CGFloat comps[] = {0.28, 0.04, 0.07, 1, 0.06, 0.01, 0.02, 1};
-            CGFloat locs[] = {0, 1};
-            CGGradientRef g = CGGradientCreateWithColorComponents(space, comps, locs, 2);
-            CGContextDrawRadialGradient(ctx, g, CGPointMake(w / 2, h / 2), 0, CGPointMake(w / 2, h / 2), w * 0.6f,
-                                        kCGGradientDrawsAfterEndLocation);
-            CGGradientRelease(g);
-            CGColorSpaceRelease(space);
+            // Over MafiaGroundView (airplay.mm)
             if (mafia::cutscenePlaying && !touchpadActive()) {
                 text(ctx, "Tap to skip", CGPointMake(w / 2, h / 2), 14, 0.5f);
                 return;

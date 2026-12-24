@@ -544,6 +544,10 @@ void present() {
 #if !TARGET_OS_SIMULATOR  // the Simulator's drawables report no presentation
                 if (measurePresentation)
                     [drawable addPresentedHandler:^(id<MTLDrawable> d) { displayTiming(d.presentedTime); }];
+#if TARGET_OS_IPHONE
+                if (mafia::ios::onAirPlay())
+                    [drawable addPresentedHandler:^(id<MTLDrawable> d) { mafia::ios::presented(d.presentedTime); }];
+#endif
 #endif
                 [commands presentDrawable:drawable];
             }

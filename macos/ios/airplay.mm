@@ -18,8 +18,10 @@
 #include "ios.h"
 #include "touch.h"
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
+#include <mutex>
 
 namespace {
 
@@ -55,11 +57,16 @@ UIWindowScene* g_external = nil;   // the display's scene, while connected
 UIWindow* g_placeholder = nil;     // on the display before the game
 UIWindow* g_cover = nil;           // on the device: behind the game, or the cover
 UILabel* g_cover_label = nil;
+UIView* g_ground = nil;            // its background, which is never redrawn
 UIView* g_controller = nil;        // on the cover: the touch controls as a full-screen controller
 UIWindowScene* g_home = nil;       // the game window's own scene
 bool g_started = false;            // startAirPlay has run
 bool g_away = false;               // the game window is on the display
+bool g_connecting = false;         // inside the display scene's willConnect
 NSTimer* g_retry = nil;
+struct Shown { double last = 0, worst = 0; unsigned frames = 0, late = 0; };
+Shown g_shown;
+std::mutex g_shown_mutex;
 
 UIWindow* GameWindow() {
   if (!(SDL_WasInit(SDL_INIT_VIDEO) & SDL_INIT_VIDEO)) return nil;
@@ -113,7 +120,7 @@ void ShowCover(bool on) {
   g_cover.userInteractionEnabled = on;
   g_cover.rootViewController.view.backgroundColor = on ? UIColor.blackColor : UIColor.clearColor;
   g_cover_label.hidden = !on;
-  if (!on) g_controller.hidden = YES;
+  if (!on) g_controller.hidden = g_ground.hidden = YES;
 }
 
 void MakeCover(UIWindowScene* scene) {
@@ -122,7 +129,17 @@ void MakeCover(UIWindowScene* scene) {
   UIViewController* vc = [NSClassFromString(@"MafiaPhoneController") new];
   g_cover_label = Label(@"Playing on AirPlay", vc.view.bounds);
   [vc.view addSubview:g_cover_label];
+  g_ground = [[NSClassFromString(@"MafiaGroundView") alloc] initWithFrame:vc.view.bounds];
+  g_ground.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  g_ground.userInteractionEnabled = NO;
+  g_ground.hidden = YES;
+  [vc.view addSubview:g_ground];
   g_controller = [[NSClassFromString(@"MafiaTouchView") alloc] initWithFrame:vc.view.bounds];
+  g_controller.opaque = NO;
+  g_controller.backgroundColor = UIColor.clearColor;
+  // The game waits while this view is drawn: two pixels a point, as over the game, and rasterised on another thread
+  g_controller.contentScaleFactor = 2;
+  g_controller.layer.drawsAsynchronously = YES;
   g_controller.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
   g_controller.multipleTouchEnabled = YES;
   g_controller.hidden = YES;
@@ -139,7 +156,11 @@ bool Usable(UIWindowScene* scene) {
 }
 
 void ToDisplay(UIWindow* game) {
-  if (!Usable(g_external)) return;
+  // A scene still connecting counts as unattached too, but takes the window
+  if (!g_connecting && !Usable(g_external)) {
+    Trace(@"external display not ready (state %ld)", (long)g_external.activationState);
+    return;
+  }
   g_home = game.windowScene;
   [g_placeholder setHidden:YES];
   g_placeholder = nil;
@@ -150,7 +171,11 @@ void ToDisplay(UIWindow* game) {
   g_away = true;
   ShowCover(true);
   const CGSize s = g_external.coordinateSpace.bounds.size;
-  Trace(@"game on the external display, %.0fx%.0f points @%.0fx", s.width, s.height, g_external.screen.scale);
+  NSMutableArray* modes = [NSMutableArray array];
+  for (UIScreenMode* m in g_external.screen.availableModes)
+    [modes addObject:[NSString stringWithFormat:@"%.0fx%.0f", m.size.width, m.size.height]];
+  Trace(@"game on the external display, %.0fx%.0f points @%.0fx, up to %ld fps, modes %@", s.width, s.height,
+        g_external.screen.scale, (long)g_external.screen.maximumFramesPerSecond, [modes componentsJoinedByString:@" "]);
 }
 
 void ToDevice(UIWindow* game) {
@@ -203,6 +228,24 @@ void Update() {
 @interface MafiaAirPlayDelegate : UIResponder <UIWindowSceneDelegate>
 @end
 
+// A dark red ground, like the icon
+@interface MafiaGroundView : UIView
+@end
+@implementation MafiaGroundView
++ (Class)layerClass { return CAGradientLayer.class; }
+- (instancetype)initWithFrame:(CGRect)frame {
+  if ((self = [super initWithFrame:frame])) {
+    CAGradientLayer* g = (CAGradientLayer*)self.layer;
+    g.type = kCAGradientLayerRadial;
+    g.colors = @[ (id)[UIColor colorWithRed:0.28 green:0.04 blue:0.07 alpha:1].CGColor,
+                  (id)[UIColor colorWithRed:0.06 green:0.01 blue:0.02 alpha:1].CGColor ];
+    g.startPoint = CGPointMake(0.5, 0.5);
+    g.endPoint = CGPointMake(1.1, 1.8);
+  }
+  return self;
+}
+@end
+
 // The phone as a controller while the game plays on AirPlay: the touch controls, drawn and touched here (touch.mm)
 @interface MafiaTouchView : UIView
 @end
@@ -220,7 +263,7 @@ void Update() {
     CGPoint p = [t locationInView:self];
     mafia::touch::finger(phase, (uintptr_t)(__bridge void*)t, p.x, p.y, b.size.width, b.size.height, safe);
   }
-  if (mafia::touch::changed()) [self setNeedsDisplay];
+  // updateController redraws
 }
 - (void)touchesBegan:(NSSet<UITouch*>*)t withEvent:(UIEvent*)e { [self send:t phase:mafia::touch::down]; }
 - (void)touchesMoved:(NSSet<UITouch*>*)t withEvent:(UIEvent*)e { [self send:t phase:mafia::touch::moved]; }
@@ -338,7 +381,17 @@ BOOL g_available = NO;
   if (![scene isKindOfClass:UIWindowScene.class]) return;
   g_external = (UIWindowScene*)scene;
   Trace(@"external display connected: %@", g_external.screen);
+  g_connecting = true;
   Update();
+  g_connecting = false;
+}
+
+// Again once the scene is up, should the game not have moved yet
+- (void)sceneWillEnterForeground:(UIScene*)scene {
+  if (scene == g_external && !g_away) Update();
+}
+- (void)sceneDidBecomeActive:(UIScene*)scene {
+  if (scene == g_external && !g_away) Update();
 }
 
 - (void)sceneDidDisconnect:(UIScene*)scene {
@@ -381,12 +434,55 @@ void mafia::ios::updateController(bool active) {
   if (!g_controller) return;
   bool show = g_away && (active || mafia::touch::touchpadActive());
   if (g_controller.hidden == show) {
-    g_controller.hidden = !show;
+    g_controller.hidden = g_ground.hidden = !show;
     g_cover_label.hidden = show || !g_away;
     if (!show) mafia::touch::reset();
     else [g_controller setNeedsDisplay];
   }
-  if (show && mafia::touch::changed()) [g_controller setNeedsDisplay];
+  // 30 times a second is plenty for buttons lighting up; the touches themselves reach the game at once
+  static CFTimeInterval drawn;
+  const CFTimeInterval now = CACurrentMediaTime();
+  if (show && now - drawn > 0.03 && mafia::touch::changed()) {
+    drawn = now;
+    [g_controller setNeedsDisplay];
+  }
+  // How evenly the game runs there, for airplay.txt: its frames as made, and as the display showed them (presented)
+  static CFTimeInterval first, last, worst;
+  static unsigned frames, late;
+  if (!g_away || now - last > 1) {
+    first = last = now;
+    worst = 0;
+    frames = late = 0;
+    return;
+  }
+  worst = std::max(worst, now - last);
+  late += now - last > 0.025;
+  last = now;
+  ++frames;
+  if (now - first < 10) return;
+  Shown s;
+  {
+    std::lock_guard<std::mutex> lock(g_shown_mutex);
+    s = g_shown;
+    g_shown = Shown{.last = s.last};
+  }
+  Trace(@"last 10 s: %.1f fps made, worst %.0f ms, %u late; %u shown, worst %.0f ms, %u late", frames / (now - first),
+        worst * 1000, late, s.frames, s.worst * 1000, s.late);
+  first = now;
+  worst = 0;
+  frames = late = 0;
+}
+
+// A frame reached the external display at that time. On Metal's thread.
+void mafia::ios::presented(double time) {
+  if (time <= 0) return;
+  std::lock_guard<std::mutex> lock(g_shown_mutex);
+  const double gap = time - g_shown.last;
+  g_shown.last = time;
+  if (gap <= 0 || gap > 1) return;
+  g_shown.worst = std::max(g_shown.worst, gap);
+  g_shown.late += gap > 0.025;
+  ++g_shown.frames;
 }
 
 // Whether the game is on the external display.
