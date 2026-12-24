@@ -644,6 +644,24 @@ void GameLoopSingle()
     }
 }
 
+#ifdef __APPLE__
+// The options written at once: the original keeps them for its own exit, which iOS and a forced quit never reach
+bool g_optionsOpen = false; // a menu of options is up, whose changes aren't written yet
+void SaveOptions()
+{
+    S_mission_options &options = act_mission->GetOptions();
+    setting.level_of_detail = options.GetLevelOfDetail();
+    setting.draw_distance = options.GetDrawDistance();
+    setting.game_effects = options.game_effects;
+    setting.game_sounds = options.game_sounds;
+    setting.shadows = options.GetShadows();
+    setting.particles = options.GetParticles();
+    SaveSettings(setting);
+    if (!profileIgnoreSave)
+        mafiaLoadSave.ProfileSave(); // the volumes, the gamma and the controls
+}
+#endif
+
 // IGraph's error handler (PC only, the name is ours). Out of video memory, the game saves the settings without true
 // color textures for the next start, says so and quits.
 // FUNCTION: GAME 0x5beb00

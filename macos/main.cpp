@@ -29,6 +29,8 @@ extern bool g_immortalHeroes;  // game/actors/C_human.cpp
 extern bool g_restoreEyes;     // rw_data/rw_data.cpp
 extern bool g_softHeadlights;  // game/vehicles/C_Vehicle.cpp
 extern bool g_farView;         // game/mission/Mission.cpp
+extern bool g_optionsOpen;     // game/Main.cpp
+void SaveOptions();
 extern bool g_restoreScratches;  // ls3df/I3D/visuals/I3d_projector.cpp
 
 static bool positive(const char *arg, int &n) {
@@ -276,6 +278,11 @@ int main(int argc, char **argv) {
     if (device.midiMouse) mafia::ios::startMidiMouse();
     if (device.airplay) mafia::ios::startAirPlay();
 #endif
+    // Swiping the app away sends it to the background first, then kills it: keep what an open options menu changed
+    SDL_AddEventWatch([](void *, SDL_Event *e) {
+        if (e->type == SDL_EVENT_WILL_ENTER_BACKGROUND && g_optionsOpen) SaveOptions();
+        return true;
+    }, nullptr);
     StartEngine();
     int result = MafiaMain(nullptr);
 #if TARGET_OS_IPHONE
@@ -319,6 +326,9 @@ bool LoadSettings(S_settings &s) {
 
 bool SaveSettings(S_settings &s) {
     if (mafia::options.headless) return true;
-    std::ofstream out("settings.bin", std::ios::binary);
-    return bool(out.write(reinterpret_cast<const char *>(&s), sizeof(s)));
+    // Through a second file, so that being killed halfway leaves the old settings whole
+    std::ofstream out("settings.new", std::ios::binary);
+    out.write(reinterpret_cast<const char *>(&s), sizeof(s));
+    out.close();
+    return out && !std::rename("settings.new", "settings.bin");
 }

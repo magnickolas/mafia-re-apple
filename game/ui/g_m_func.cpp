@@ -29,6 +29,11 @@
 #include "IGraph/IGraph.h"
 #include "rw_data.h"
 
+#ifdef __APPLE__
+extern bool g_optionsOpen; // game/Main.cpp
+void SaveOptions();
+#endif
+
 // The main menu's window, tables\menu\mainmenu.mnu (the items are g_menu.h's)
 #define MAINMENU_WINDOW 1               // "Main Menu:"
 
@@ -359,6 +364,14 @@ public:
     virtual int OnCreate();
     // An item sets its setting and applies it
     virtual int OnClick(uint id);
+#ifdef __APPLE__
+    virtual int OnClose()
+    {
+        SaveOptions();
+        g_optionsOpen = false;
+        return 0;
+    }
+#endif
 };
 
 // The free ride's choices, "freeride" (PS2 GM_FreeRide, g_m_func.cpp, which has an OnChange of its own), 0x38 bytes,
@@ -705,6 +718,9 @@ inline const char *GM_OptionsAudioVideo::OnBeforeCreate()
 // FUNCTION: GAME 0x5e0bc0
 int GM_OptionsAudioVideo::OnCreate()
 {
+#ifdef __APPLE__
+    g_optionsOpen = true;
+#endif
     flags &= ~MENUF_DRAW_PARENT;
     SetFloat(OPTIONSA_SOUNDS, mafiaLoadSave.GetSettings().sound_volume);
     SetFloat(OPTIONSA_MUSIC, mafiaLoadSave.GetSettings().music_volume);
@@ -878,6 +894,9 @@ inline const char *GM_OptionsControls::OnBeforeCreate()
 // FUNCTION: GAME 0x5e14a0
 int GM_OptionsControls::OnCreate()
 {
+#ifdef __APPLE__
+    g_optionsOpen = true;
+#endif
     flags &= ~MENUF_DRAW_PARENT;
     SetFloat(OPTIONSC_STEERING_LINEARITY, mafiaLoadSave.GetSettings().steering_linearity);
     SetFloat(OPTIONSC_AIMING_SENSITIVITY_X, mafiaLoadSave.GetSettings().aiming_sensitivity_x);
@@ -910,6 +929,10 @@ int GM_OptionsControls::OnClose()
     mafiaLoadSave.ApplyControls();
     mafiaIndicators.GameInit();
     mafiaLoadSave.Refresh(REFRESH_ALL);
+#ifdef __APPLE__
+    SaveOptions();
+    g_optionsOpen = false;
+#endif
     return 0;
 }
 
