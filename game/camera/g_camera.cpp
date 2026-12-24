@@ -21,6 +21,9 @@
 
 #include "actors/C_human.h"
 #include "actors/C_player.h"
+#ifdef __APPLE__
+#include "g_material.h"
+#endif
 #include "ai/pathweb.h"
 #include "collision/g_colls.h"
 #include "input/controls.h"
@@ -35,6 +38,11 @@
 
 #include "IGraph/IGraph.h"
 #include "I3D/I3D.h"
+
+#ifdef __APPLE__
+bool g_modernCameraFoot = false;
+bool g_modernCameraCar = false;
+#endif
 
 // The longest frame Tick moves the camera by, in milliseconds (the name is ours)
 #define MAX_TICK_TIME 83
@@ -216,6 +224,10 @@ void G_Camera::Reset()
     free_look = false;
     push_pop.clear();
     needLookFromEyes = 0.0f;
+#ifdef __APPLE__
+    walk_orbit = walk_free = false;
+    car_yaw = car_pitch = car_idle = car_aim = 0.0f;
+#endif
 }
 
 // FUNCTION: GAME 0x5ed120
@@ -381,6 +393,16 @@ void G_Camera::Tick(uint time)
     if (time > MAX_TICK_TIME)
         time = MAX_TICK_TIME;
     float dt = time / 1000.0f;
+#ifdef __APPLE__
+    tick_time = dt;
+    if (mode_changed)
+    {
+        // A new camera starts behind the player or the car
+        car_yaw = car_pitch = car_idle = car_aim = 0.0f;
+        if (player)
+            walk_yaw = (float)atan2(player->GetDir().x, player->GetDir().z);
+    }
+#endif
     // Two tests: one `if` fewer renumbers the blocks the statics' names carry (cameraDirUpDown's)
     if (mode == CAMERA_MENU && !frozen)
         return;
@@ -931,7 +953,11 @@ void G_Camera::Tick(uint time)
                 (S_vector &)up = S_vector(0.0f, 1.0f, 0.0f);
                 float s = (float)sin(tilt * PI);
                 float c = (float)cos(tilt * PI);
+#ifdef __APPLE__
+                dir = WalkDir();
+#else
                 dir = player->GetDir();
+#endif
                 S_vector target = dir * (p[CAMV_P_AHEAD] * 10.0f - 5.0f) +
                     S_vector(0.0f, p[CAMV_P_HEIGHT] * 5.0f - poklesVDrepu, 0.0f);
                 S_vector behind = target + dir * c * p[CAMV_P_BEHIND] * -5.0f +
@@ -940,7 +966,11 @@ void G_Camera::Tick(uint time)
                 d.y = c;
                 S_vector eye = behind + d * (p[CAMV_P_ALONG] * 10.0f - 5.0f);
                 I3D_frame *neck = player->GetFrame()->FindChildFrame("neck", ENUMF_ALL);
+#ifdef __APPLE__
+                camInDir = WalkDir();
+#else
                 camInDir = player->GetDir();
+#endif
                 if (!neck)
                     camInPos = player->GetPos() + S_vector(0.0f, EYE_HEIGHT, 0.0f);
                 else
@@ -1021,6 +1051,86 @@ void G_Camera::Tick(uint time)
     mode_changed = false;
 }
 
+#ifdef __APPLE__
+S_vector G_Camera::WalkDir() const
+{
+    if (!walk_orbit)
+        return player->GetDir();
+    return S_vector((float)sin(walk_yaw), 0.0f, (float)cos(walk_yaw));
+}
+
+// Whether the mouse steers the car, and so can't turn the camera too
+static bool MouseSteers()
+{
+    const int steering[] = {CTRL_STEER_LEFT, CTRL_STEER_RIGHT, CTRL_STEER_LEFT + CTRL_SECONDARY,
+        CTRL_STEER_RIGHT + CTRL_SECONDARY};
+    for (int index : steering)
+    {
+        S_control binding = {};
+        controls.GetControl(&binding, index);
+        if (binding.device == CONTROL_MOUSE && binding.code >= CONTROL_MOUSE_X)
+            return true;
+    }
+    return false;
+}
+
+// The camera moves round the car, where the free look (FreeLookBase) only turns it on the spot. The turn is added to
+// the car camera's own direction, so the view still follows the car, and goes gently back to 0 after 1 s without a
+// movement or a shot, whether the car drives or stands. With the crosshair on, or another weapon aimed, the camera rises over the roof, so
+// that the line it looks along, which the shots take, clears the car.
+void G_Camera::OrbitCar(S_vector &target, S_vector &look)
+{
+    const float RETURN_AFTER = 1.0f, RETURN_EASE = 0.75f;      // s, the second until it returns at full speed
+    const float LOWEST = 0.05f, LOWEST_AIMED = -0.35f, HIGHEST = 1.2f;  // the camera's height as an angle
+    const S_profile_settings &settings = mafiaLoadSave.GetSettings();
+    float x = 0.0f, y = 0.0f;
+    bool fire = false;
+    if (!(mafiaIndicators.GetShowFlags() & INDF_MENU) && !((C_player *)player)->PortControlsLocked())
+    {
+        if (!MouseSteers())
+        {
+            x = controls.GetValue(CTRL_AIM, 0) * settings.aiming_sensitivity_x * 5.0f;
+            y = controls.GetValue(CTRL_AIM + CTRL_SECONDARY, 0) * settings.aiming_sensitivity_y * PI;
+            if (settings.mouse_inverted)
+                y = -y;
+        }
+        fire = controls.GetValue(CTRL_FIRE, 0) > .25f || controls.GetValue(CTRL_FIRE + CTRL_SECONDARY, 0) > .25f;
+    }
+    if (x != 0.0f || y != 0.0f || fire)
+        car_idle = 0.0f;
+    else
+        car_idle += tick_time;
+    car_yaw = (float)remainder(car_yaw + x, 2 * PI);
+    car_pitch += y;
+    if (car_idle > RETURN_AFTER)
+    {
+        float ease = Min(1.0f, (car_idle - RETURN_AFTER) / RETURN_EASE);
+        float keep = (float)exp(-3.0f * ease * tick_time);
+        car_yaw *= keep;
+        car_pitch *= keep;
+    }
+
+    bool aiming = mafiaIndicators.IsShown(INDF_CROSSHAIR) || free_look && player->weapon_kind != WEAPON_KIND_FISTS;
+    if (aiming)
+        car_aim = Min(1.0f, car_aim + tick_time * 4.0f);
+    else
+        car_aim = Max(0.0f, car_aim - tick_time * 4.0f);
+    target.y += car_aim * Max(0.0f, car->GetVehicleSize(false).y - params[CAMV_C_HEIGHT] * 10.0f + 0.5f);
+
+    float length = look.Magnitude();
+    if (length < 0.001f)
+        return;
+    float own = (float)asin(Max(-1.0f, Min(1.0f, -look.y / length)));
+    float lowest = Min(own, LOWEST + (LOWEST_AIMED - LOWEST) * car_aim);
+    float height = Max(lowest, Min(HIGHEST, own + car_pitch));
+    car_pitch = height - own;
+    float yaw = (float)atan2(look.x, look.z) + car_yaw;
+    look.x = length * (float)(sin(yaw) * cos(height));
+    look.y = -length * (float)sin(height);
+    look.z = length * (float)(cos(yaw) * cos(height));
+}
+#endif
+
 // Puts the camera at target - look, or where the collision test from target back along look stops short of it, and
 // turns it along look, or with free_look lets the player look around (PS2 name; PS2 scales look.y by a third
 // argument where the PC keeps look.y at -5 or more). The car cameras of Tick call it last.
@@ -1030,6 +1140,19 @@ void G_Camera::WantPosCar(const S_vector &target, const S_vector &look)
     S_vector dir = look;
     if (dir.y < -5.0f)
         dir *= -5.0f / dir.y;
+#ifdef __APPLE__
+    if (g_modernCameraCar && player)
+    {
+        S_vector centre = target;
+        OrbitCar(centre, dir);
+        S_vector at = centre - dir;
+        gifCollision.TestSphereB(centre, -dir, 0.35f, &at, NULL, COLF_ALL, 0);
+        camera->SetPos(at);
+        camera->SetDir(dir, 0.0f);
+        camera->Update();
+        return;
+    }
+#endif
     // Assigned, not initialized: the original computes it into a temporary and copies it (PS2 the same)
     S_vector pos;
     pos = target - dir;
@@ -1127,7 +1250,12 @@ void G_Camera::WantPos(const S_vector &target, const S_vector &pos, const S_vect
             S_vector d = player->GetDir();
             S_vector side(d.x, 1.0f, d.z);
             camera->SetPos(pp);
+#ifdef __APPLE__
+            // The camera already goes round the player by the mouse
+            if (free_look && !walk_orbit)
+#else
             if (free_look)
+#endif
                 FreeLook(controls.GetValue(CTRL_AIM, 0), controls.GetValue(CTRL_AIM + CTRL_SECONDARY, 0));
             else
                 camera->SetDir(dir, 0.0f);

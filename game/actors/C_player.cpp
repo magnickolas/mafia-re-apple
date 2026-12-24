@@ -190,6 +190,61 @@ void C_player::Death()
     C_human::Death();
 }
 
+#ifdef __APPLE__
+// Turns the direction towards yaw by at most step (radians); true once it is there
+static bool TurnTowards(S_vector &dir, float yaw, float step)
+{
+    float now = (float)atan2(dir.x, dir.z);
+    float left = (float)remainder(yaw - now, 2 * PI);
+    bool there = (float)fabs(left) <= step;
+    if (!there)
+        yaw = now + (left > 0.0f ? step : -step);
+    dir.x = (float)sin(yaw);
+    dir.z = (float)cos(yaw);
+    return there;
+}
+
+// The modern camera on foot (g_modernCameraFoot), before the controls: the mouse turns the camera, not the player, while no
+// crosshair is shown, nothing is thrown or carried and no strike was made in the last 3 s. When that ends the player
+// first turns to where the camera looks, so that the original's camera, behind him, takes over from the same place.
+static void ModernWalk(C_human *human, uint time, float *values, bool allowed)
+{
+    static int fight_time = 0;
+    G_Camera &camera = act_mission->GetGame()->GetCamera();
+    if (!g_modernCameraFoot || !allowed || human->car || camera.GetMode() != CAMERA_P_BEHIND)
+    {
+        camera.walk_orbit = camera.walk_free = false;
+        fight_time = 0;
+        return;
+    }
+    if (values[CTRL_FIRE] > .25f || values[CTRL_FIRE + CTRL_SECONDARY] > .25f)
+        fight_time = 3000;
+    else if (fight_time > 0)
+        fight_time -= time;
+    camera.walk_free = fight_time <= 0 && !mafiaIndicators.IsShown(INDF_CROSSHAIR) &&
+        human->weapon_kind != WEAPON_KIND_THROWN && !human->box && !human->dead_body;
+    if (camera.walk_free && !camera.walk_orbit)
+    {
+        camera.walk_orbit = true;
+        camera.walk_yaw = (float)atan2(human->dir.x, human->dir.z);
+    }
+    if (!camera.walk_orbit)
+        return;
+    // AI_walk's factors
+    S_profile_settings &settings = mafiaLoadSave.GetSettings();
+    camera.walk_yaw = (float)remainder(camera.walk_yaw + settings.aiming_sensitivity_x * values[CTRL_AIM] * 5.0f, 2 * PI);
+    float y = settings.aiming_sensitivity_y * values[CTRL_AIM + CTRL_SECONDARY];
+    human->tilt += settings.mouse_inverted ? -y : y;
+    if (human->tilt > .85f)
+        human->tilt = .85f;
+    else if (human->tilt < .1f)
+        human->tilt = .1f;
+    if (!camera.walk_free && (human->action_state == HUMAN_ACTION_STAND || human->action_state == HUMAN_ACTION_WALK) &&
+        TurnTowards(human->dir, camera.walk_yaw, time * .02f))
+        camera.walk_orbit = false;
+}
+#endif
+
 // The player on foot, by the controls' values and their presses (C_controls::GetValues'). The HUD's mark of an object
 // to use within reach and the thief bar of a held throw come first; then, alive and standing, walking or seated: walk
 // or run (always_run, CTRL_WALK inverting it), the side roll (a side key tapped twice within 200 ms, the profile's
@@ -324,6 +379,12 @@ void C_player::AI_walk(uint time, float *values, float *pressed)
         y *= -1.0f;
     if (act_mission->GetGame()->GetCamera().mode == CAMERA_CP_SNIPER)
         y *= .05f;
+#ifdef __APPLE__
+    // ModernWalk has turned the camera
+    const bool orbit = act_mission->GetGame()->GetCamera().walk_orbit;
+    if (orbit)
+        y = 0.0f;
+#endif
     tilt += y;
     if (tilt > .85f)
         tilt = .85f;
@@ -333,6 +394,10 @@ void C_player::AI_walk(uint time, float *values, float *pressed)
     float x = settings.aiming_sensitivity_x * values[CTRL_AIM] * 5.0f;
     if (act_mission->GetGame()->GetCamera().GetMode() == CAMERA_CP_SNIPER)
         x *= .05f;
+#ifdef __APPLE__
+    if (orbit)
+        x = turn_pending = 0.0f;
+#endif
     bool turning = anim_id == ANIM_LEFT1 || anim_id == ANIM_RIGHT1;
     float ax = (float)fabs(x);
     if (5.0f * (float)fabs(y) > ax)
@@ -374,6 +439,31 @@ void C_player::AI_walk(uint time, float *values, float *pressed)
         dir = dir.RotateByMatrix(m);
     }
 
+#ifdef __APPLE__
+    // The keys (or a stick, at any angle) walk by the camera: the player turns to that side and goes forward
+    if (act_mission->GetGame()->GetCamera().walk_free && (forward || backward || left || right))
+    {
+        float yaw = act_mission->GetGame()->GetCamera().walk_yaw;
+        if (side_step_state == 3 && pressed[CTRL_JUMP] > .25f)
+        {
+            // A side roll goes to the camera's side
+            TurnTowards(dir, yaw, PI);
+        }
+        else
+        {
+            float ahead = 0.0f, aside = 0.0f;
+            if (forward || backward)
+                ahead = Max(values[CTRL_FORWARD], values[CTRL_FORWARD + CTRL_SECONDARY]) -
+                    Max(values[CTRL_BACKWARD], values[CTRL_BACKWARD + CTRL_SECONDARY]);
+            if (left || right)
+                aside = Max(values[CTRL_RIGHT], values[CTRL_RIGHT + CTRL_SECONDARY]) -
+                    Max(values[CTRL_LEFT], values[CTRL_LEFT + CTRL_SECONDARY]);
+            TurnTowards(dir, yaw + (float)atan2(aside, ahead), time * .009f);
+            forward = true;
+            backward = left = right = false;
+        }
+    }
+#endif
     if (forward)
     {
         if (left)
@@ -1060,6 +1150,9 @@ void C_player::AI(uint time)
     }
     if (values[CTRL_OBJECTIVES] > .25f)
         mafiaLoadSave.ObjectivesDisplay();
+#ifdef __APPLE__
+    ModernWalk(this, time, values, !controls_locked && !look_frame && alive);
+#endif
     if (!controls_locked)
     {
         if (car && car->GetType() == ACTOR_CAR)
@@ -1096,7 +1189,12 @@ void C_player::AI(uint time)
     {
         I3D_camera *cam = act_mission->GetScene()->GetActiveCamera();
         S_vector pos = cam->GetWorldPos() + cam->GetWorldDir() * 10.0f;
+#ifdef __APPLE__
+        // His body doesn't twist to the modern camera's side
+        if (weapon_kind == WEAPON_KIND_FISTS || act_mission->GetGame()->GetCamera().walk_orbit)
+#else
         if (weapon_kind == WEAPON_KIND_FISTS)
+#endif
             PoseNullRotate();
         else if (aimed)
             PoseSetPoseAimed(pos);

@@ -129,6 +129,8 @@ Command–Return toggles fullscreen.
 | `--no-scratches` | Keep car scratches invisible, as the original. |
 | `--soft-headlights` | Smooth the streaks in the headlights' light. |
 | `--far-view` | Show the city up to 600 m away, whatever the draw distance. Needs a faster processor. |
+| `--modern-camera-foot` | On foot, the mouse moves the camera around Tommy while no crosshair is shown. |
+| `--modern-camera-car` | In a car, the mouse moves the camera around the car. |
 | `--no-reverb` | Play without room reverb. |
 | `--no-vibration` | Play without controller vibration. |
 | `--immortal` | Tommy, Paulie and Sam take no damage from shots, fists or cars. |

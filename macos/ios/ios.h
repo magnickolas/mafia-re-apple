@@ -12,6 +12,8 @@ struct Options {
     bool scratches = true;  // car scratches drawn, as before the patch
     bool softHeadlights = false;  // without the streaks of the original's light
     bool farView = false;         // the city drawn up to 600 m away
+    bool modernCameraFoot = false;  // looking around moves the camera round the player
+    bool modernCameraCar = false;   // and round the car
     bool vibration = true;  // the game's force feedback on the phone or a controller
     bool reverb = true;  // EAX room reverb through OpenAL Soft
     int touch = 1;       // on-screen controls: 0 off, 1 automatic (without a controller), 2 on
