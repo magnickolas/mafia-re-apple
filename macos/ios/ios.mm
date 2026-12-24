@@ -55,7 +55,7 @@ static NSUserDefaults *defaults() {
         NSUserDefaults *u = NSUserDefaults.standardUserDefaults;
         [u registerDefaults:@{
             @"resolution": @"screen", @"msaa": @4, @"fps": @60, @"movies": @YES,
-            @"airplay": @YES, @"midi_mouse": @YES, @"immortal": @NO, @"moving_eyes": @YES, @"scratches": @YES, @"soft_headlights": @NO,
+            @"airplay": @YES, @"midi_mouse": @YES, @"immortal": @NO, @"moving_eyes": @YES, @"scratches": @YES, @"soft_headlights": @NO, @"far_view": @NO,
             @"reverb": @YES, @"touch": @"auto",
         }];
         return u;
@@ -90,6 +90,7 @@ Options options() {
     o.movingEyes = [defaults() boolForKey:@"moving_eyes"];
     o.scratches = [defaults() boolForKey:@"scratches"];
     o.softHeadlights = [defaults() boolForKey:@"soft_headlights"];
+    o.farView = [defaults() boolForKey:@"far_view"];
     o.reverb = [defaults() boolForKey:@"reverb"];
     NSString *touch = [defaults() stringForKey:@"touch"];
     o.touch = [touch isEqualToString:@"off"] ? 0 : [touch isEqualToString:@"on"] ? 2 : 1;

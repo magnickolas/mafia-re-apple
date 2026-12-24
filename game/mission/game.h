@@ -79,6 +79,10 @@ enum E_shadow_type
 // The bit of C_game::cheats with which the city's blocks are active farther from the camera (C_cache_base_block::Tick;
 // the name is ours): CUMDAL toggles it
 #define GAMEF_FAR_BLOCKS 0x200
+#ifdef __APPLE__
+// --far-view, or the iOS Settings app's Far view: every mission starts with GAMEF_FAR_BLOCKS on. Off by default
+extern bool g_farView;
+#endif
 // The bit of C_game::cheats with which the player steals and hijacks any car, those the garage's profile can't steal
 // too (C_player's Can_UseCar and Do_AB_OwnerNULL; the name is ours): CORNUFSE toggles it
 #define GAMEF_STEAL_ALL 0x20

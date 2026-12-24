@@ -317,7 +317,11 @@ bool C_game::Init()
     }
     C_public_physics::spawned_things.clear();
     strcpy(cheat_keys, "");
+#ifdef __APPLE__
+    cheats = g_farView ? GAMEF_FAR_BLOCKS : 0;
+#else
     cheats = 0;
+#endif
     game_done = false;
     mission_end = 0;
     growing_projectors = 0;
@@ -2740,7 +2744,12 @@ bool C_game::CheatKey(char key)
                 }
             }
             else
+#ifdef __APPLE__
+                // The original only stores the distance, and the camera keeps its 600 m
+                act_mission->UpdateSettings();
+#else
                 act_mission->GetOptions().SetDrawDistance(act_mission->GetOptions().GetDrawDistance());
+#endif
             base_cache.SetCamPos(S_vector(0.0f, -1000.0f, 0.0f));
             base_cache.SetTimer(10000);
             base_cache.Tick(1);

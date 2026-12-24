@@ -1739,6 +1739,10 @@ void C_mission::FinishTimeTransparentObjects()
     t_transparent.clear();
 }
 
+#ifdef __APPLE__
+bool g_farView = false;
+#endif
+
 // With the city's blocks open the camera sees the options' part of its range, and the level of detail can go below 1
 // (PS2's the same). The level's bits are read through its address, which keeps it in memory from its copy on, as the
 // original's (I3DFloatAsInt's copy leaves it on the FPU stack)
@@ -1752,6 +1756,16 @@ void C_mission::UpdateSettings()
             cam->SetRange(.05f, options.far_range * options.draw_distance);
         else
             cam->SetRange(.05f, options.far_range);
+#ifdef __APPLE__
+        // The far blocks need the camera to see them: CUMDAL's 600 m, also after the options change
+        if (base_cache.IsOpen() && (game->GetCheats() & GAMEF_FAR_BLOCKS))
+        {
+            float near_range, far_range;
+            cam->GetRange(near_range, far_range);
+            if (far_range < 600.0f)
+                cam->SetRange(near_range, 600.0f);
+        }
+#endif
         cam->Update();
     }
     float lod = options.level_of_detail;

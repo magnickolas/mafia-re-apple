@@ -8,7 +8,7 @@
 		<dict>
 			<key>Type</key><string>PSGroupSpecifier</string>
 			<key>Title</key><string>Video</string>
-			<key>FooterText</key><string>Takes effect the next time Mafia starts. TV sizes fill a 16:9 AirPlay display. The game was tuned at 60 fps: other frame limits may change how cars handle. Off follows the screen, up to 120 fps. Moving eyes uses the original close-up models of the main characters, whose eyes the game's patch froze. Car scratches shows the scrapes cars get, which the patch made invisible. Soft headlights smooths the streaks in the light of cars' headlights. Room reverb plays the echo of each place, the game's EAX effect.</string>
+			<key>FooterText</key><string>Takes effect the next time Mafia starts. TV sizes fill a 16:9 AirPlay display. The game was tuned at 60 fps: other frame limits may change how cars handle. Off follows the screen, up to 120 fps. Moving eyes uses the original close-up models of the main characters, whose eyes the game's patch froze. Car scratches shows the scrapes cars get, which the patch made invisible. Soft headlights smooths the streaks in the light of cars' headlights. Far view shows the city up to 600 m away, and may lower the frame rate. Room reverb plays the echo of each place, the game's EAX effect.</string>
 		</dict>
 		<dict>
 			<key>Type</key><string>PSMultiValueSpecifier</string>
@@ -56,6 +56,12 @@
 			<key>Type</key><string>PSToggleSwitchSpecifier</string>
 			<key>Title</key><string>Soft headlights</string>
 			<key>Key</key><string>soft_headlights</string>
+			<key>DefaultValue</key><false/>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSToggleSwitchSpecifier</string>
+			<key>Title</key><string>Far view</string>
+			<key>Key</key><string>far_view</string>
 			<key>DefaultValue</key><false/>
 		</dict>
 		<dict>
