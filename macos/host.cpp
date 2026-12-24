@@ -1,4 +1,5 @@
 #include "host.h"
+#include "vibration.h"
 #include "display.h"
 #include <d3d8.h>
 #include "ijoy.h"
@@ -43,6 +44,7 @@ bool menuCursor(int &x, int &y) {
     return false;
 }  // a tap or click since the last tapped(): skips a movie
 static SDL_Gamepad *gamepad;
+static bool gamepadRumbles;
 
 // The first controller connected; another takes over when it goes
 static void openGamepad() {
@@ -51,7 +53,10 @@ static void openGamepad() {
     SDL_JoystickID *ids = SDL_GetGamepads(&count);
     if (ids && count) {
         gamepad = SDL_OpenGamepad(ids[0]);
-        if (gamepad) fprintf(stderr, "Controller: %s\n", SDL_GetGamepadName(gamepad));
+        gamepadRumbles = gamepad && SDL_GetBooleanProperty(SDL_GetGamepadProperties(gamepad),
+                                                           SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false);
+        if (gamepad) fprintf(stderr, "Controller: %s%s\n", SDL_GetGamepadName(gamepad),
+                             gamepadRumbles ? ", vibrates" : "");
     }
     SDL_free(ids);
 }
@@ -517,7 +522,35 @@ static void reportTiming() {
     count = 0;
 }
 
+// The game's vibration goes to the controller, if one is connected and has motors, or to the phone while it's played
+// with the on-screen controls. Still in menus and cutscenes.
+static void vibrate() {
+    if (!vibration || options.headless) return;
+    float low = 0, high = 0;
+    if (!menuOpen && !cutscenePlaying) vibrationLevels(low, high);
+    // The faintest left out: the engine's hum at its default strength would only drain the battery. In 32 steps, so
+    // that a steady hum isn't sent again each frame.
+    if (std::max(low, high) < 0.08f) low = high = 0;
+    low = std::round(low * 32) / 32;
+    high = std::round(high * 32) / 32;
+    static float sentLow, sentHigh;
+    static Uint64 sentAt;
+    if (gamepad && gamepadRumbles) {
+        const Uint64 now = SDL_GetTicks();
+        if (low != sentLow || high != sentHigh || ((low || high) && now - sentAt > 250)) {
+            // Half a second at most: should the game hang, the motors stop
+            SDL_RumbleGamepad(gamepad, Uint16(low * 65535), Uint16(high * 65535), 500);
+            sentLow = low; sentHigh = high; sentAt = now;
+        }
+        low = high = 0;
+    }
+#if TARGET_OS_IPHONE
+    if (touchActive()) ios::vibrate(low, high);
+    else ios::vibrate(0, 0);
+#endif
+}
 void framePresented() {
+    vibrate();
     updateMedia();
     ++frame;
     if (options.stats) reportTiming();

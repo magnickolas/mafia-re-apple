@@ -676,6 +676,9 @@ bool C_car::SetOwner(C_actor *act, int seat, float mass)
                 ff_manager.Stop(ff_road);
                 ff_manager.Stop(ff_impact);
                 ff_manager.Stop(ff_engine);
+#ifdef __APPLE__
+                ff_velocity = S_vector(0.0f, 0.0f, 0.0f); // getting into the next car isn't a crash
+#endif
             }
             driven_by_player = false;
             has_driver = false;
@@ -1464,7 +1467,12 @@ void C_car::Update(uint time)
     give_way = false;
     // section 3: the force feedback (PC only)
     if (ff_steering != -1 && v_seats.size() && v_seats[0].owner && driven_by_player) {
+#ifdef __APPLE__
+        // Also while the stick is at rest: vibration isn't the steering stick's own force
+        if (analog_steer || ff_manager.IsCarEffects()) {
+#else
         if (analog_steer) {
+#endif
             ff_road_time += time;
             ff_engine_time += time;
             ff_steering_time += time;

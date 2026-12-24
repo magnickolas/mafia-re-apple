@@ -8,6 +8,9 @@
 
 #include "input/controls.h"
 #include "ui/g_loadsave.h"
+#ifdef __APPLE__
+#include "vibration.h"
+#endif
 
 // FUNCTION: GAME 0x444430
 C_ff_manager::S_envelope::S_envelope()
@@ -125,6 +128,11 @@ void C_ff_manager::Reset()
 // FUNCTION: GAME 0x4446b0
 void C_ff_manager::GameInit()
 {
+#ifdef __APPLE__
+    // Whatever the controls: which device shakes, if any, is decided as the effects play (macos/host.cpp)
+    human_effects = car_effects = mafia::vibration;
+    next_id = 0;
+#else
     S_control binding;
     S_joy_info info;
     controls.GetControl(&binding, CTRL_FORWARD + CTRL_SECONDARY);
@@ -144,6 +152,7 @@ void C_ff_manager::GameInit()
     else
         car_effects = false;
     next_id = 0;
+#endif
 }
 
 // Frees the effects, stopping the started ones first
@@ -209,6 +218,9 @@ int C_ff_manager::CreateEffect(int type, float direction, uint duration, float g
         break;
     }
     e->joy = NULL;
+#ifdef __APPLE__
+    e->effect = mafia::newVibration();
+#else
     S_control binding;
     if (e->human)
     {
@@ -236,6 +248,7 @@ int C_ff_manager::CreateEffect(int type, float direction, uint duration, float g
             }
         }
     }
+#endif
     effects.push_back(e);
     e->SetType();
     e->GetFFEffect()->UpdateEffect();
@@ -312,6 +325,10 @@ void C_ff_manager::SetCondition(int id, const S_condition *condition_0, const S_
         S_condition *c1 = new S_condition;
         *c0 = *condition_0;
         *c1 = *condition_1;
+#ifdef __APPLE__
+        delete ((S_condition_effect *)e)->condition_0; // the original leaks one pair each time
+        delete ((S_condition_effect *)e)->condition_1;
+#endif
         ((S_condition_effect *)e)->condition_0 = c0;
         ((S_condition_effect *)e)->condition_1 = c1;
         if (e->IsPlaying())

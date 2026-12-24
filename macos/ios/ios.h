@@ -12,6 +12,7 @@ struct Options {
     bool scratches = true;  // car scratches drawn, as before the patch
     bool softHeadlights = false;  // without the streaks of the original's light
     bool farView = false;         // the city drawn up to 600 m away
+    bool vibration = true;  // the game's force feedback on the phone or a controller
     bool reverb = true;  // EAX room reverb through OpenAL Soft
     int touch = 1;       // on-screen controls: 0 off, 1 automatic (without a controller), 2 on
 };
@@ -32,6 +33,9 @@ void startAirPlay();
 bool onAirPlay();
 bool otherInput();  // a MIDI mouse has sent something, or a hardware keyboard or mouse is connected
 void updateController(bool touchActive);  // once a frame: the phone as a controller while the game is on AirPlay
+
+// The phone's own vibration, the strength of a low and a high motor, 0..1. Once a frame.
+void vibrate(float low, float high);
 
 // Appends a stamped line to Library/Caches/airplay.txt, which survives relaunches.
 void trace(const char *line);

@@ -37,7 +37,8 @@ For the decompilation itself and the byte-exact Windows build, see the
   - a farther view of the city;
   - a frame limit other than the original 60;
   - immortal Tommy, Paulie and Sam;
-  - room reverb.
+  - room reverb;
+  - vibration, from the game's own force feedback, on controllers and the iPhone itself.
 
 The driving physics and the rest of the game's behaviour are kept as the original has them.
 
@@ -129,6 +130,7 @@ Command–Return toggles fullscreen.
 | `--soft-headlights` | Smooth the streaks in the headlights' light. |
 | `--far-view` | Show the city up to 600 m away, whatever the draw distance. Needs a faster processor. |
 | `--no-reverb` | Play without room reverb. |
+| `--no-vibration` | Play without controller vibration. |
 | `--immortal` | Tommy, Paulie and Sam take no damage from shots, fists or cars. |
 
 Testing options: `--headless`, `--frames N`, `--step-ms N`, `--replay FILE`, `--capture FILE.png`, `--stats`,
@@ -168,7 +170,7 @@ The options live in the iOS Settings app, under **Apps → Mafia**, and take eff
 | Resolution | Screen (default), Half screen, 1080p TV, 720p TV |
 | Antialiasing | Off, 2×, 4× (default) |
 | Frame limit | 30, 40, 60 (original, default), 120, Off |
-| Movies, Moving eyes, Car scratches, Room reverb | on by default |
+| Movies, Moving eyes, Car scratches, Room reverb, Vibration | on by default |
 | Soft headlights, Far view, Immortal Tommy, Paulie and Sam | off by default |
 | Game on AirPlay display | on: the external display becomes the game's screen; off: it mirrors the device |
 | MIDI mouse adapter | on by default |
@@ -222,6 +224,7 @@ provided:
 | `sound.cpp` | DirectSound and its 3D sound on OpenAL Soft, with EAX 3.0's room settings on its EAX reverb. |
 | `show.cpp` | Bink and AVI movies through FFmpeg, music through Vorbis. |
 | `collision.cpp` | Rebuilds the level's packed collision records for 64-bit. |
+| `vibration.cpp` | The game's force feedback as controller or iPhone vibration. |
 | `ios/` | The iPhone's settings, AirPlay, MIDI mouse, icon and `.ipa` packaging. |
 
 Changes to the game itself are made in place behind `#ifdef __APPLE__`.

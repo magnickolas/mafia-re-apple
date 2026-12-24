@@ -1,4 +1,5 @@
 #include "host.h"
+#include "vibration.h"
 #include "files.h"
 #include "Main.h"
 #include <SDL3/SDL.h>
@@ -111,6 +112,7 @@ int main(int argc, char **argv) {
     g_softHeadlights = device.softHeadlights;
     g_farView = device.farView;
     noReverb = !device.reverb;
+    mafia::vibration = device.vibration;
     mafia::touch::start(device.touch == 0 ? mafia::touch::Mode::off
                         : device.touch == 2 ? mafia::touch::Mode::on : mafia::touch::Mode::automatic);
     fullscreen = true;
@@ -123,6 +125,7 @@ int main(int argc, char **argv) {
         if (flag == "--headless") opts.headless = true;
         else if (flag == "--no-sound") noSound = true;
         else if (flag == "--no-reverb") noReverb = true;
+        else if (flag == "--no-vibration") mafia::vibration = false;
         else if (flag == "--no-movies") opts.noMovies = true;
         else if (flag == "--immortal") g_immortalHeroes = true;
         else if (flag == "--static-eyes") g_restoreEyes = false;
@@ -158,7 +161,7 @@ int main(int argc, char **argv) {
         else if (i+1 < argc && flag == "--frames" && positive(argv[++i], opts.frames)) {}
         else if (i+1 < argc && flag == "--step-ms" && positive(argv[++i], opts.step)) {}
         else {
-            const std::string usage = std::string("Usage: Mafia ") + "[--assets DIR] [--profile DIR] [--no-movies] [--tutorial] [--no-sound] [--no-reverb] [--headless]"
+            const std::string usage = std::string("Usage: Mafia ") + "[--assets DIR] [--profile DIR] [--no-movies] [--tutorial] [--no-sound] [--no-reverb] [--no-vibration] [--headless]"
                 " [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed] [--fps N|off] [--immortal] [--static-eyes] [--no-scratches] [--soft-headlights] [--far-view] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]";
             if (flag == "--help") { printf("%s\n", usage.c_str()); return 0; }
             return fail("Unknown option " + std::string(flag) + "\n\n" + usage);

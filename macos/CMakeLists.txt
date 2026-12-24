@@ -83,14 +83,14 @@ if(IOS OR MAFIA_DEPS_PREFIX)
     target_link_libraries(Mafia PRIVATE ${FFMPEG_STATIC_LIBRARIES})
 endif()
 if(IOS)
-    target_sources(Mafia PRIVATE ios/ios.mm ios/airplay.mm ios/touch.mm ios/midi_mouse/midi_mouse_coremidi.c)
-    set_source_files_properties(ios/ios.mm ios/airplay.mm ios/touch.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_sources(Mafia PRIVATE ios/ios.mm ios/airplay.mm ios/touch.mm ios/haptics.mm ios/midi_mouse/midi_mouse_coremidi.c)
+    set_source_files_properties(ios/ios.mm ios/airplay.mm ios/touch.mm ios/haptics.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     target_link_libraries(Mafia PRIVATE "-framework UIKit" "-framework CoreMIDI" "-framework CoreFoundation"
-        "-framework AVFoundation" "-framework CoreText")
+        "-framework AVFoundation" "-framework CoreText" "-framework CoreHaptics")
 elseif(NOT MAFIA_DEPS_PREFIX)
     target_link_libraries(Mafia PRIVATE PkgConfig::FFMPEG)
 endif()
-target_sources(game PRIVATE collision.cpp diagnostics.cpp pad_controls.cpp)
+target_sources(game PRIVATE collision.cpp diagnostics.cpp pad_controls.cpp vibration.cpp)
 
 if(IOS)
     # An unsigned .ipa without game data: cmake --build build/ios --target ipa
