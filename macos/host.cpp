@@ -186,6 +186,7 @@ struct Action {
 };
 static std::vector<Action> actions;
 static size_t nextAction;
+static int replayWidth, replayHeight;  // a replay's stand-in for the picture moving to another display
 
 static void mapKeys() {
     // DirectInput DIK codes index the original game's saved bindings.
@@ -228,7 +229,7 @@ IDirect3DDevice8 *openDisplay(HWND &handle, int width, int height, bool vsync, b
             if (line.empty() || line[0] == '#') continue;
             std::istringstream row(line);
             Action a = {};
-            if (!(row >> a.when >> a.key >> a.a) || (a.key == "mouse" && !(row >> a.b)) ||
+            if (!(row >> a.when >> a.key >> a.a) || ((a.key == "mouse" || a.key == "size") && !(row >> a.b)) ||
                 (!actions.empty() && actions.back().when > a.when))
                 throw std::runtime_error("Invalid replay: " + line);
             actions.push_back(a);
@@ -401,6 +402,7 @@ void events(unsigned &lastKey, unsigned &lastChar, unsigned *chars, unsigned siz
         if (a.key == "quit") quitRequested = true;
         else if (a.key == "mouse") { replayX += a.a; replayY += a.b; }
         else if (a.key == "buttons") buttons = a.a;
+        else if (a.key == "size") { replayWidth = a.a; replayHeight = a.b; }
         else {
             auto s = SDL_GetScancodeFromName(a.key.c_str());
             if (!dik[s]) throw std::runtime_error("Unknown replay key " + a.key);
@@ -413,6 +415,15 @@ void keyboard(BYTE *out) { memcpy(out, keys.data(), keys.size()); }
 const char *keyName(int k) {
     return k > 0 && k < 256 ? reinterpret_cast<const char *>(names[k].c_str()) : nullptr;
 }
+bool pictureSize(int &w, int &h) {
+    w = replayWidth;
+    h = replayHeight;
+#if TARGET_OS_IPHONE
+    ios::pictureSize(w, h);
+#endif
+    return w && h && (w != metal::width() || h != metal::height());
+}
+void resizeDisplay(int w, int h) { metal::resize(w, h); }
 void relativeMouse(bool on) {
     if (window && !options.replay) SDL_SetWindowRelativeMouseMode(window, on);
 }

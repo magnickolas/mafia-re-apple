@@ -34,6 +34,7 @@ enum Primitive { Points, Lines, LineStrip, Triangles, TriangleStrip };
 
 bool start(SDL_Window *, int width, int height, bool vsync, bool stats, int samples);
 void stop();
+void resize(int width, int height);  // between frames
 int width();
 int height();
 void clear(bool color, uint32_t argb, bool depth, float z);

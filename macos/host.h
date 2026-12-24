@@ -22,6 +22,8 @@ extern bool quitRequested;
 
 IDirect3DDevice8 *openDisplay(HWND &window, int width, int height, bool vsync, bool fullscreen, int samples);
 void closeDisplay();
+bool pictureSize(int &width, int &height);  // the size to draw at, if the display now needs another
+void resizeDisplay(int width, int height);
 void resetFrameClock();
 unsigned nextFrameTime(unsigned maximum);
 void setTitle(const char *);

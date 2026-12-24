@@ -31,6 +31,7 @@ bool midiMouse(int &dx, int &dy, int &wheel, unsigned &buttons);
 
 void startAirPlay();
 bool onAirPlay();
+void pictureSize(int &width, int &height);  // the shape of the display the game is on now
 void presented(double time);  // when a frame was shown there
 bool otherInput();  // a MIDI mouse has sent something, or a hardware keyboard or mouse is connected
 void updateController(bool touchActive);  // once a frame: the phone as a controller while the game is on AirPlay

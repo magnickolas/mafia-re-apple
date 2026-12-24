@@ -526,6 +526,38 @@ static inline void SetFPUControl(ushort control)
 #endif
 }
 
+#ifdef __APPLE__
+static I3DENUMRET __stdcall cbCameraShape(I3D_frame *frame, ptr_uint aspect)
+{
+    ((I3D_camera *)frame)->SetAspectRatio(*(float *)aspect);
+    return I3DENUMRET_OK;
+}
+
+// Between frames and with no menu open, as a menu's items are placed when it opens: takes the shape of the display the
+// game has moved to (AirPlay), or of the device's own again
+void FitPicture()
+{
+    int sx, sy;
+    if (!mafia::pictureSize(sx, sy))
+        return;
+    mafia::resizeDisplay(sx, sy);
+    IGRAPH_INIT_DESC *desc = igraph->GetResInitDesc();
+    desc->width = desc->child_rect.right = sx;
+    desc->height = desc->child_rect.bottom = sy;
+    LS3D_VIEWPORT viewport = {0, 0, (uint)sx, (uint)sy, 0.0f, 1.0f};
+    igraph->SetViewPort(&viewport);
+    mafiaIndicators.ResolutionChanged();
+    I3D_scene *scene = act_mission ? act_mission->GetScene() : NULL;
+    if (!scene)
+        return;
+    float aspect = (float)sx / sy;
+    scene->SetViewport(0, 0, sx, sy);
+    scene->EnumFrames(cbCameraShape, (ptr_uint)&aspect, ENUMF_CAMERA, NULL);
+    if (scene->GetActiveCamera())
+        scene->GetActiveCamera()->SetAspectRatio(aspect);
+}
+#endif
+
 // The game's loop (PS2's), which main runs after loading each mission, while the game is initialized: the windows'
 // messages and the input, the joysticks and the controls, the cheats' keys (a key a cheat took leaves the controls
 // without values and Escape unpressed), the cutscene's time and the mission's tick, the city's blocks, Escape's menu (in
@@ -548,6 +580,7 @@ void GameLoopSingle()
 #ifdef __APPLE__
         if (mafia::quitRequested)
             break;
+        FitPicture();
 #endif
         igraph->UpdateMouseData();
         igraph->UpdateKeyboardData();

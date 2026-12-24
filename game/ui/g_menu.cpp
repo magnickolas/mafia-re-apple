@@ -19,6 +19,7 @@
 #include "mission/Mission.h"
 #ifdef __APPLE__
 #include "host.h"
+void FitPicture();  // Main.cpp
 #endif
 #include "mission/game.h"
 
@@ -1503,6 +1504,8 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
     if (!menu)
         return 0;
 #ifdef __APPLE__
+    if (!mafia::menuOpen)
+        FitPicture();
     menuScreenScale = mafiaIndicators.GetScreenScale();
 #else
     switch (parheliaIndex)
@@ -1609,6 +1612,8 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
     activeMenuWindow = NULL;
 #ifdef __APPLE__
     mafia::menuOpen = was_open;
+    if (!was_open)
+        FitPicture();
 #endif
     mafiaIndicators.PopFlags();
     if (controls_read)

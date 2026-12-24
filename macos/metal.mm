@@ -256,6 +256,21 @@ id<MTLTexture> makeTexture(int w, int h, int levels, MTLPixelFormat fmt, MTLText
 
 int width() { return int(color.width); }
 int height() { return int(color.height); }
+static void makeTargets(int w, int h) {
+    color = makeTexture(w, h, 1, format, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
+    depth = makeTexture(w, h, 1, MTLPixelFormatDepth32Float, MTLTextureUsageRenderTarget);
+    if (samples > 1) {
+        msColor = makeTexture(w, h, 1, format, MTLTextureUsageRenderTarget, samples);
+        msDepth = makeTexture(w, h, 1, MTLPixelFormatDepth32Float, MTLTextureUsageRenderTarget, samples);
+    }
+}
+void resize(int w, int h) {
+    @autoreleasepool {
+        sync();
+        makeTargets(w, h);
+        clear(true, 0, true, 1);
+    }
+}
 bool start(SDL_Window *window, int w, int h, bool vsync, bool stats, int requestedSamples) {
     @autoreleasepool {
         gpu = MTLCreateSystemDefaultDevice();
@@ -309,12 +324,7 @@ bool start(SDL_Window *window, int w, int h, bool vsync, bool stats, int request
             if (!overlayPipeline) fprintf(stderr, "Overlay: %s\n", error.localizedDescription.UTF8String);
         }
 #endif
-        color = makeTexture(w, h, 1, format, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
-        depth = makeTexture(w, h, 1, MTLPixelFormatDepth32Float, MTLTextureUsageRenderTarget);
-        if (samples > 1) {
-            msColor = makeTexture(w, h, 1, format, MTLTextureUsageRenderTarget, samples);
-            msDepth = makeTexture(w, h, 1, MTLPixelFormatDepth32Float, MTLTextureUsageRenderTarget, samples);
-        }
+        makeTargets(w, h);
         white = makeTexture(1, 1, 1, format, MTLTextureUsageShaderRead);
         uint32_t pixel = 0xffffffff;
         [white replaceRegion:MTLRegionMake2D(0, 0, 1, 1) mipmapLevel:0 withBytes:&pixel bytesPerRow:4];

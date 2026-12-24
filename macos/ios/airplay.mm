@@ -19,6 +19,7 @@
 #include "touch.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <mutex>
@@ -62,6 +63,7 @@ UIView* g_controller = nil;        // on the cover: the touch controls as a full
 UIWindowScene* g_home = nil;       // the game window's own scene
 bool g_started = false;            // startAirPlay has run
 bool g_away = false;               // the game window is on the display
+int g_width = 0, g_height = 0;     // the picture that fills the display the game is on
 bool g_connecting = false;         // inside the display scene's willConnect
 NSTimer* g_retry = nil;
 struct Shown { double last = 0, worst = 0; unsigned frames = 0, late = 0; };
@@ -155,6 +157,21 @@ bool Usable(UIWindowScene* scene) {
          [UIApplication.sharedApplication.connectedScenes containsObject:scene];
 }
 
+// The settings' number of pixels in the display's shape, so that it costs the GPU the same
+void FitPicture() {
+  const auto o = mafia::ios::options();
+  g_width = o.width;
+  g_height = o.height;
+  if (!g_away) return;
+  const CGSize s = g_external.coordinateSpace.bounds.size;
+  const double scale = g_external.screen.scale, w = s.width * scale, h = s.height * scale;
+  if (w < 1 || h < 1) return;
+  const double high = std::min({std::sqrt(double(o.width) * o.height * h / w), h, 4096 * h / w});
+  g_height = std::max(int(std::lround(high / 2)) * 2, 480);
+  g_width = std::clamp(int(std::lround(g_height * w / h / 2)) * 2, 640, 4096);
+  Trace(@"picture %dx%d", g_width, g_height);
+}
+
 void ToDisplay(UIWindow* game) {
   // A scene still connecting counts as unattached too, but takes the window
   if (!g_connecting && !Usable(g_external)) {
@@ -169,6 +186,7 @@ void ToDisplay(UIWindow* game) {
   SetScale(game, g_external.screen.scale);
   [game makeKeyAndVisible];
   g_away = true;
+  FitPicture();
   ShowCover(true);
   const CGSize s = g_external.coordinateSpace.bounds.size;
   NSMutableArray* modes = [NSMutableArray array];
@@ -180,6 +198,7 @@ void ToDisplay(UIWindow* game) {
 
 void ToDevice(UIWindow* game) {
   g_away = false;
+  FitPicture();
   ShowCover(false);
   if (!game || !Usable(g_home)) {
     Trace(@"game window lost with the display (window %@, home scene %@)", game, g_home);
@@ -486,4 +505,11 @@ void mafia::ios::presented(double time) {
 }
 
 // Whether the game is on the external display.
+void mafia::ios::pictureSize(int& width, int& height) {
+  if (g_width) {
+    width = g_width;
+    height = g_height;
+  }
+}
+
 bool mafia::ios::onAirPlay() { return g_away; }
