@@ -176,7 +176,7 @@ The options live in the iOS Settings app, under **Apps → Mafia**, and take eff
 | MIDI mouse adapter | on by default |
 | Touch controls | Automatic (default: hidden while a controller, keyboard, mouse or MIDI mouse is in use), On, Off |
 
-Use a TV size for AirPlay to fill a 16:9 display.
+On AirPlay the picture takes the display's shape, with about as many pixels as the chosen size.
 
 ### Input
 
