@@ -32,7 +32,7 @@ bool editingLayout();
 // for a picture `width` pixels wide since the last call, and whether the left button is down.
 bool touchpadActive();
 
-// In a menu on the device itself, a Back button (Escape) at the top left
+// In a menu on the device itself, a Back button (Escape) at the top left, hidden in automatic mode as the controls are
 bool menuBackShown();
 bool menuFinger(Phase phase, uintptr_t id, float x, float y, CGRect safe);  // true: the finger is Back's
 bool touchpad(int width, int &dx, int &dy, bool &button);           // the layout editor is open (held Pause): no input reaches the game

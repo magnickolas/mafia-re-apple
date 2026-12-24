@@ -326,7 +326,10 @@ void reset() {
     lookX = lookY = 0;
 }
 
+bool otherInput;  // a controller, keyboard or mouse, as active() last heard (every frame)
+
 bool active(bool controllerConnected) {
+    otherInput = controllerConnected;
     if (mode == Mode::off || mafia::menuOpen) return false;
     return mode == Mode::on || !controllerConnected;
 }
@@ -347,7 +350,9 @@ bool skipTapped, skipWas;
 bool backHeld, backWas;
 uintptr_t backFinger;
 
-bool menuBackShown() { return mode != Mode::off && mafia::menuOpen && !mafia::ios::onAirPlay(); }
+bool menuBackShown() {
+    return (mode == Mode::on || (mode == Mode::automatic && !otherInput)) && mafia::menuOpen && !mafia::ios::onAirPlay();
+}
 CGRect backRect(CGRect safe) { return CGRectMake(CGRectGetMinX(safe) + 12, CGRectGetMinY(safe) + 10, 84, 36); }
 
 bool menuFinger(Phase phase, uintptr_t id, float x, float y, CGRect safe) {
