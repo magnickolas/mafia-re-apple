@@ -21,6 +21,32 @@
 #include "IGraph/IGraph.h"
 #include "I3D/I3D.h"
 #include "rw_data.h"
+#ifdef __APPLE__
+#include "files.h"
+
+// The Countryside Map mod's picture, the city and the country north of it, in place of the city's map when it is in the
+// Mods folder. It is as wide as the city's map in the world and three times as high. The mod's own plugin is for Windows.
+#define COUNTRY_MAP "maps\\fullmap.bmp"
+static bool CountryMap()
+{
+    static const bool found = !mafia::mod_file(COUNTRY_MAP).empty();
+    return found;
+}
+
+// The country's levels, where no script enables the map: the original has none of the country
+static bool InCountry()
+{
+    const char *name = act_mission ? act_mission->GetMissionName() : NULL;
+    return name && strcasestr(name, "krajina");
+}
+
+// The part of the map's height DrawAll shows, and half of it
+#define MAP_SHOWN map_height
+#define MAP_SHOWN_HALF half_height
+#else
+#define MAP_SHOWN .55f
+#define MAP_SHOWN_HALF .275f
+#endif
 
 // The needles' angles were written in degrees, with pi as 3.1415 (the name is ours)
 #define DEGREES(a) ((a) * 3.1415f / 180.0f)
@@ -3375,8 +3401,18 @@ void G_IndicatorsClass::DrawAll()
                 pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
             }
             // The world's x and z on the map texture, 0 to 1
+#ifdef __APPLE__
+            const bool country = CountryMap();
+            const S_vector map_scale(.00022986f, 0.0f, country ? -.00050728f / 3.0f : -.00050728f);
+            const S_vector map_offset = country ? S_vector(.733788f, 0.0f, .68426f) : S_vector(.7346424f, 0.0f, .470246f);
+            // The part of its height shown
+            const float map_height = country ? .55f / 3.0f : .55f, half_height = map_height * .5f;
+            pos *= map_scale;
+            pos += map_offset;
+#else
             pos *= S_vector(.00022986f, 0.0f, -.00050728f);
             pos += S_vector(.7346424f, 0.0f, .470246f);
+#endif
             dir.y = 0.0f;
             dir.Normalize();
             S_vector2 map_pos;
@@ -3407,20 +3443,25 @@ void G_IndicatorsClass::DrawAll()
             if (show_flags & INDF_COMPASS && compass_destination)
             {
                 dest_pos = compass_destination->GetWorldPos();
+#ifdef __APPLE__
+                dest_pos *= map_scale;
+                dest_pos += map_offset;
+#else
                 dest_pos *= S_vector(.00022986f, 0.0f, -.00050728f);
                 dest_pos += S_vector(.7346424f, 0.0f, .470246f);
+#endif
                 dest = S_vector2(dest_pos.x, dest_pos.z);
             }
             // The window of the map shown, .4 by .55 of it, centered on the player as far as the map goes
-            S_vector2 corner = map_pos - S_vector2(.2f, .275f);
+            S_vector2 corner = map_pos - S_vector2(.2f, MAP_SHOWN_HALF);
             if (corner.x < 0.0f)
                 corner.x = 0.0f;
             if (corner.y < 0.0f)
                 corner.y = 0.0f;
             if (corner.x + .4f > 1.0f)
                 corner.x = 1.0f - .4f;
-            if (corner.y + .55f > 1.0f)
-                corner.y = 1.0f - .55f;
+            if (corner.y + MAP_SHOWN > 1.0f)
+                corner.y = 1.0f - MAP_SHOWN;
             // Drawn over the HUD's screen from .1 to .9 of its width and from .13 to .87 of its height
 #ifdef __APPLE__
             S_vector2 size = S_vector2(800.0f, 600.0f) * screen_scale;
@@ -3451,14 +3492,14 @@ void G_IndicatorsClass::DrawAll()
             verts[2].rhw = 1.0f;
             verts[2].color = 0x7fffffff;
             verts[2].u = corner.x;
-            verts[2].v = corner.y + .55f;
+            verts[2].v = corner.y + MAP_SHOWN;
             verts[3].x = br.x;
             verts[3].y = br.y;
             verts[3].z = 0.0f;
             verts[3].rhw = 1.0f;
             verts[3].color = 0x7fffffff;
             verts[3].u = corner.x + .4f;
-            verts[3].v = corner.y + .55f;
+            verts[3].v = corner.y + MAP_SHOWN;
             igraph->SetTexture(texture_map);
             igraph->DrawPrimitiveList(PT_TRIANGLESTRIP, 2, verts, LS3D_STREAM_TLVERTEX);
             // Its frame, two black rectangles one pixel apart
@@ -3542,7 +3583,7 @@ void G_IndicatorsClass::DrawAll()
                 S_vector2 a = d * (screen_scale.y * 8.0f);
                 S_vector2 b = n * (screen_scale.y * 5.0f);
                 S_vector2 c = mapOrigin + size * .5f
-                    + (map_pos - corner - S_vector2(.2f, .275f)) * size * S_vector2(.8f / .4f, .74f / .55f);
+                    + (map_pos - corner - S_vector2(.2f, MAP_SHOWN_HALF)) * size * S_vector2(.8f / .4f, .74f / MAP_SHOWN);
                 S_vector2 p0 = c + b - a;
                 S_vector2 p1 = c - b - a;
                 S_vector2 p2 = c + a + a;
@@ -3611,7 +3652,7 @@ void G_IndicatorsClass::DrawAll()
                 // to the center onto the window's edge
                 bool clipped = false;
                 S_vector2 e;
-                e = (dest - corner - S_vector2(.2f, .275f)) * S_vector2(1.0f / .4f, 1.0f / .55f);
+                e = (dest - corner - S_vector2(.2f, MAP_SHOWN_HALF)) * S_vector2(1.0f / .4f, 1.0f / MAP_SHOWN);
                 if (e.x < -.5f)
                 {
                     e.y *= -.5f / e.x;
@@ -4242,6 +4283,12 @@ void G_IndicatorsClass::Tick(uint time)
 {
     play_time += time;
     float dt = time * .001f;
+#ifdef __APPLE__
+    if (!map_enabled && InCountry() && CountryMap())
+        MapEnable(true);
+    if (map_enabled && !texture_map && CountryMap())
+        igraph->CreateITexture("fullmap.bmp", NULL, 0, &texture_map);
+#endif
     if (map_enabled && !texture_map)
         // STRING: GAME 0x639310
         igraph->CreateITexture("0mapar.bmp", NULL, 0, &texture_map);

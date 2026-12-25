@@ -214,6 +214,9 @@ undo it. The game's own folders count: `anims`, `diff`, `maps`, `missions`, `mod
 Mods that are programs, such as `.asi` plugins, DLLs or a changed `Game.exe`, only work on Windows. Mods that change
 missions may not work with existing saves.
 
+The Countryside Map mod is one of those, but the port shows its picture without the plugin: with `maps/fullmap.bmp` from
+it in the `Mods` folder, the map key shows the city and the countryside on one map, in the countryside too.
+
 ## Controllers
 
 On both platforms the first connected controller works alongside the keyboard and mouse bindings.
