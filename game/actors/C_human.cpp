@@ -5145,6 +5145,29 @@ void C_human::MovementIntern(uint time)
                     DYNCOLLF_DROPPED | DYNCOLLF_UPPER, COLF2_VEHICLE_ONLY);
             }
             gifCollision.SetStepActor(NULL);
+#ifdef __APPLE__
+            // A ramp can end in a gap a few centimetres wide, whose steep side the line down hits. Taken for no ground,
+            // it pushes a walker back each time he reaches it, for seconds. Where the ground just beyond is walkable
+            // and about level with his feet, walk on over it; a slope or a wall is still too steep there.
+            if (coll && type == ACTOR_ENTITY && !move.IsNull() &&
+                ground_normal.AngleTo(S_vector(0.0f, 1.0f, 0.0f)) > 1.0f) {
+                S_vector d = move;
+                d.y = 0.0f;
+                if (d.Magnitude2() > MRG_ZERO) {
+                    d.Normalize();
+                    S_vector beyond_pos, beyond_normal;
+                    g_collision_header *beyond = (g_collision_header *)gifCollision.TestLineV(
+                        S_vector(hitpos.x, pos.y + .5f, hitpos.z) + d * .1f, S_vector(0.0f, -1.5f, 0.0f), &beyond_pos,
+                        &beyond_normal, DYNCOLLF_DROPPED | DYNCOLLF_UPPER, COLF2_VEHICLE_ONLY);
+                    if (beyond && beyond->material != MAT_WATER_DEATH && fabs(beyond_pos.y - pos.y) < .15f &&
+                        beyond_normal.AngleTo(S_vector(0.0f, 1.0f, 0.0f)) <= 1.0f) {
+                        coll = beyond;
+                        hitpos = beyond_pos;
+                        ground_normal = beyond_normal;
+                    }
+                }
+            }
+#endif
             if (coll && ground_normal.AngleTo(S_vector(0.0f, 1.0f, 0.0f)) > 1.0f)
                 coll = NULL;
         }
