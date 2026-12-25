@@ -43,6 +43,8 @@ struct IDirect3DSurface8 : D3DResource {
 // The port's own D3DTSS_TEXCOORDINDEX: the coordinates of a perspective projection from the origin along z, taken from the
 // position at every pixel (fixed.metal)
 constexpr DWORD TEXCOORD_PROJECTED = 2;
+// The port's own render state: which of its object's face groups is drawn, 0 to 7 (layerOf in device.cpp)
+constexpr D3DRENDERSTATETYPE D3DRS_OBJECT_PART = D3DRENDERSTATETYPE(255);
 
 struct IDirect3DTexture8 : D3DResource {
     std::vector<IDirect3DSurface8 *> levels;

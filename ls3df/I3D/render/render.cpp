@@ -927,6 +927,17 @@ static void KeepOverlapOrder()
 }
 #endif
 
+#ifdef __APPLE__
+// Which of its visual's face groups this is, 0 to 7: they are queued one after another
+static int PartOf(int n)
+{
+    int part = 0;
+    while (part < n && AddFGHlpStruct.fgroups[n - part - 1].vis == AddFGHlpStruct.fgroups[n].vis)
+        part++;
+    return part & 7;
+}
+#endif
+
 // Draws the queued face groups in their sorted order: the opaque ones first, then the weather, then the transparent
 // ones from the last back, then the weather again, each in its sector's fog (PS2 name; inlined everywhere)
 inline void I3D_driver::m_DrawAllSortedFG()
@@ -966,8 +977,14 @@ inline void I3D_driver::m_DrawAllSortedFG()
         else
             setNewClipState(FALSE);
         setNewZBias(rfg->vis->vis_flags & VISF_ZBIAS ? 2 : 0);
+#ifdef __APPLE__
+        m_pD3DDevice8->SetRenderState(D3DRS_OBJECT_PART, PartOf(AddFGHlpStruct.sort[i]));
+#endif
         rfg->vis->m_RenderFGroup(rfg);
     }
+#ifdef __APPLE__
+    m_pD3DDevice8->SetRenderState(D3DRS_OBJECT_PART, 0);
+#endif
     if (GlobalDrawWeather && !renderCB)
         pCurrentScene->m_RenderWeatherSystem();
     if (AddFGHlpStruct.num_transparent) {

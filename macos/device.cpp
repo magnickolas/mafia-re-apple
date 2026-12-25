@@ -130,12 +130,18 @@ D3DMATRIX product(const D3DMATRIX &a, const D3DMATRIX &b) {
 // world * view * projection in double precision, for vertices relative to the camera's place in the model (eye).
 // Some of the maps' objects overlap in the same plane, as the ends of two hedges do at a corner. Rounding would choose
 // between them for every pixel and frame anew; an object's place, which stays, chooses here once.
-int layerOf(const D3DMATRIX &world) {
-    uint32_t bits[16], hash = 2166136261u;
+float layerOf(const D3DMATRIX &world, unsigned part) {
+    uint32_t bits[16], turn = 2166136261u;
     static_assert(sizeof(bits) == sizeof(world.m));
     memcpy(bits, world.m, sizeof(bits));
-    for (auto b : bits) hash = (hash ^ b ^ (b >> 15)) * 16777619u;
-    return (hash ^ (hash >> 13)) >> 7 & 15;
+    for (int i=0; i<12; ++i) turn = (turn ^ bits[i] ^ (bits[i] >> 15)) * 16777619u;
+    // A quarter apart, which rounding still can't bridge. The place counts in millimetres, not in the hash: some objects
+    // have a copy a few beside them, which has to get another one. So do a building's sections, a round number of
+    // centimetres apart: a prime number of layers keeps those from repeating.
+    const auto place = std::llround((world.m[3][0] + 3. * world.m[3][1] + 7. * world.m[3][2]) * 1000);
+    // An object's own parts can overlap too. They get neighbouring ones, never the first after the last, so that what's
+    // modelled just in front of another part stays there.
+    return (((turn ^ (turn >> 13)) + uint32_t(place)) % 53 + part) / 4.f;
 }
 
 // Thousands of metres from the origin, the float product and the vertices' large coordinates are off by a different
@@ -264,7 +270,7 @@ struct IDirect3DDevice8::Context {
     }
     D3DMATRIX transform() const { return product(product(world, view), projection); }
 
-    int layer = 0;  // the last draw's
+    float layer = 0;  // the last draw's
     HRESULT draw(D3DPRIMITIVETYPE type, UINT prims, const void *verts, unsigned strideBytes,
                  const uint16_t *idx, size_t limit) {
         if (!prims) return S_OK;
@@ -337,7 +343,7 @@ struct IDirect3DDevice8::Context {
         s.cull = r[D3DRS_CULLMODE];
         s.bias = r[D3DRS_ZBIAS];
         // What's blended goes over what isn't. A pass that tests for equal depth meets its object's previous one's.
-        if (s.depthTest != D3DCMP_EQUAL) layer = r[D3DRS_ALPHABLENDENABLE] ? 16 : layerOf(world);
+        if (s.depthTest != D3DCMP_EQUAL) layer = r[D3DRS_ALPHABLENDENABLE] ? 16 : layerOf(world, r[D3DRS_OBJECT_PART]);
         s.layer = layer;
         s.wireframe = r[D3DRS_FILLMODE] == D3DFILL_WIREFRAME;
         metal::draw(s, metal::Primitive(type-1), static_cast<const BYTE *>(verts) + first*strideBytes,

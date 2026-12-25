@@ -26,7 +26,7 @@ struct State {
     unsigned samplers[2];
     unsigned srcBlend, dstBlend, depthTest, cull;
     int bias;
-    int layer;  // 0 to 16, which of two surfaces in the same place shows: the higher
+    float layer;  // 0 to 16, which of two surfaces in the same place shows: the higher
     bool depthWrite, wireframe;
     float zmin, zmax;
 };
