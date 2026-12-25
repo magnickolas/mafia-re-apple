@@ -1,6 +1,9 @@
 // The whole DLL is a single translation unit (PS2: __sinit_rw_data.cpp), its functions in the binary's order.
 // The binary was compiled with /Gz, so every free function is __stdcall.
 #include "rw_data_inter.h"
+#ifdef __APPLE__
+#include "files.h"
+#endif
 
 // VC6 lays out the uninitialized globals by the hash bucket of their names (tools/bsshash.py):
 // v_file_h 144, C_l_d 231, C_m_p 259, v_handle 373, unreferenced_buffer 727. dta_first_force is zero-initialized,
@@ -224,6 +227,20 @@ int EXPORT dtaOpen(const char *file_name, bool force_dta)
 {
     C_m_p.Lock();
     int handle;
+#ifdef __APPLE__
+    // The Mods folder's files come before everything
+    const std::string mod = mafia::mod_file(file_name);
+    if (!mod.empty() && (handle = OpenFromFileSystem(mod.c_str())) != DTA_INVALID_HANDLE)
+    {
+        C_m_p.Unlock();
+        return handle;
+    }
+    if (mafia::converted_from_mod(file_name))
+    {
+        C_m_p.Unlock();
+        return DTA_INVALID_HANDLE;
+    }
+#endif
     if (force_dta || dta_first_force)
     {
         handle = OpenFromDTA(file_name);

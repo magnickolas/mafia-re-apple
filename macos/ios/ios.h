@@ -10,6 +10,7 @@ struct Options {
     bool immortal = false;  // Tommy, Paulie and Sam take no damage
     bool movingEyes = true;  // the original close-up models, not the patch's
     bool scratches = true;  // car scratches drawn, as before the patch
+    bool mods = true;       // the game folder's Mods folder is used
     bool softHeadlights = false;  // without the streaks of the original's light
     bool farView = false;         // the city drawn up to 600 m away
     bool modernCameraFoot = false;  // looking around moves the camera round the player

@@ -54,6 +54,12 @@
 		</dict>
 		<dict>
 			<key>Type</key><string>PSToggleSwitchSpecifier</string>
+			<key>Title</key><string>Mods</string>
+			<key>Key</key><string>mods</string>
+			<key>DefaultValue</key><true/>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSToggleSwitchSpecifier</string>
 			<key>Title</key><string>Soft headlights</string>
 			<key>Key</key><string>soft_headlights</string>
 			<key>DefaultValue</key><false/>

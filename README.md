@@ -30,6 +30,7 @@ For the decompilation itself and the byte-exact Windows build, see the
   [OpenAL Soft](https://github.com/kcat/openal-soft).
 - **Widescreen.** The picture fills wide screens: the original's vertical field of view is kept and the sides show
   more. The HUD, menus, map and radar keep their proportions, and the 4:3 startup movies are centred.
+- **Mods.** Replacement models, textures, sounds and other game files load from a [Mods folder](#mods).
 - **Options**, each of which can be turned off:
   - moving eyes in close-ups, as [Mafia FusionFix](https://github.com/ThirteenAG/WidescreenFixesPack) restores them;
   - visible car scratches;
@@ -127,6 +128,7 @@ Command–Return toggles fullscreen.
 | `--no-sound` | Run without audio. |
 | `--static-eyes` | Keep the patched models' fixed eyes. |
 | `--no-scratches` | Keep car scratches invisible, as the original. |
+| `--no-mods` | Ignore the game folder's `Mods` folder. |
 | `--soft-headlights` | Smooth the streaks in the headlights' light. |
 | `--far-view` | Show the city up to 600 m away, whatever the draw distance. Needs a faster processor. |
 | `--modern-camera-foot` | On foot, the mouse moves the camera around Tommy while no crosshair is shown. |
@@ -172,7 +174,7 @@ The options live in the iOS Settings app, under **Apps → Mafia**, and take eff
 | Resolution | Screen (default), Half screen, 1080p TV, 720p TV |
 | Antialiasing | Off, 2×, 4× (default) |
 | Frame limit | 30, 40, 60 (original, default), 120, Off |
-| Movies, Moving eyes, Car scratches, Room reverb, Vibration | on by default |
+| Movies, Moving eyes, Car scratches, Mods, Room reverb, Vibration | on by default |
 | Soft headlights, Far view, Immortal Tommy, Paulie and Sam | off by default |
 | Game on AirPlay display | on: the external display becomes the game's screen; off: it mirrors the device |
 | MIDI mouse adapter | on by default |
@@ -192,6 +194,24 @@ Play with the on-screen touch controls, a controller, a hardware keyboard, or a 
   The layout is saved.
 - **On AirPlay:** the phone becomes a full-screen controller, and a touchpad for the cursor in menus
   (drag, tap to click, two-finger tap to go back).
+
+## Mods
+
+Put a mod into a `Mods` folder inside the game folder, on the Mac or the device, either way:
+
+```
+Mafia/Mods/models/tommy.4ds
+Mafia/Mods/Any name/models/tommy.4ds
+```
+
+Its files are used instead of the ones in the game's archives, which stay as they are; take the mod out of the folder to
+undo it. The game's own folders count: `anims`, `diff`, `maps`, `missions`, `models`, `patch`, `records`, `sounds`,
+`system` and `tables`. When two mods have the same file, the one whose folder comes last by name wins.
+
+`mods.txt`, next to the saves, lists the mods found and each of their files the game has opened.
+
+Mods that are programs, such as `.asi` plugins, DLLs or a changed `Game.exe`, only work on Windows. Mods that change
+missions may not work with existing saves.
 
 ## Controllers
 

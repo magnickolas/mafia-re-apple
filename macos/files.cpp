@@ -1,9 +1,12 @@
 #include "files.h"
 #include <windows.h>
 #include <algorithm>
+#include <map>
 #include <mutex>
+#include <set>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -59,6 +62,87 @@ fs::path read_path(const char *name) {
         return asset_root / path;
     }
     return path;
+}
+
+// By the game's names in lower case with slashes, "models/tommy.4ds"; the images without their extension. Filled
+// before the game's threads start.
+static std::unordered_map<std::string, std::string> mods;
+static std::unordered_set<std::string> mod_images;
+static FILE *mod_log;  // mods.txt beside the saves: the mods found and their files the game opened
+
+static std::string game_name(const char *name) {
+    std::string path(name);
+    std::replace(path.begin(), path.end(), '\\', '/');
+    return lower(fs::path(path).lexically_normal().string());
+}
+
+void find_mods(bool use) {
+    unlink("mods.txt");
+    if (!use) return;
+    // The archives' folders, and the loose sounds'. Nothing else is the game's data, savegame least of all.
+    static const std::set<std::string> folders = {"anims", "diff", "maps", "missions", "models", "patch", "records",
+        "sounds", "system", "tables"};
+    std::error_code ec;
+    fs::path root;
+    for (auto it = fs::directory_iterator(asset_root, ec); !ec && it != fs::directory_iterator(); it.increment(ec))
+        if (lower(it->path().filename().string()) == "mods") root = it->path();
+    if (root.empty()) return;
+    mod_log = fopen("mods.txt", "w");
+    if (!mod_log) mod_log = stderr;
+    setvbuf(mod_log, nullptr, _IOLBF, 0);
+    std::set<fs::path> files;  // in the names' order: of two mods with the same file, the last one's counts
+    for (auto it = fs::recursive_directory_iterator(root, ec); !ec && it != fs::recursive_directory_iterator();
+         it.increment(ec)) {
+        const auto name = it->path().filename().string();
+        std::error_code type;
+        if (name[0] == '.' || name == "__MACOSX") it.disable_recursion_pending();
+        else if (it->is_regular_file(type)) files.insert(it->path().lexically_relative(asset_root));
+    }
+    if (ec) fprintf(mod_log, "Mods: %s\n", ec.message().c_str());
+    std::map<std::string, int> found;
+    int others = 0;
+    for (const auto &file : files) {
+        auto part = std::next(file.begin()), first = part;
+        while (part != file.end() && !folders.count(lower(part->string()))) ++part;
+        if (part == file.end() || std::next(part) == file.end()) { ++others; continue; }
+        ++found[part == first ? "Mods" : "Mods/" + first->string()];
+        fs::path name;
+        for (; part != file.end(); ++part) name /= *part;
+        const auto key = lower(name.string());
+        mods[key] = file.string();
+        const auto type = lower(name.extension().string());
+        if (type == ".bmp" || type == ".tga") mod_images.insert(key.substr(0, key.size() - 4));
+    }
+    for (const auto &mod : found) fprintf(mod_log, "%s: %d files\n", mod.first.c_str(), mod.second);
+    if (others) fprintf(mod_log, "Mods: %d files not in a folder of the game's, such as models or maps, are ignored\n", others);
+}
+
+std::string mod_file(const char *name) {
+    if (mods.empty()) return {};
+    auto found = mods.find(game_name(name));
+    if (found == mods.end()) return {};
+    static std::mutex lock;
+    static std::unordered_set<std::string> logged;
+    std::lock_guard<std::mutex> hold(lock);
+    if (logged.insert(found->second).second) fprintf(mod_log, "Opened %s\n", found->second.c_str());
+    return found->second;
+}
+
+// ITexture.cpp names them <image>_<levels>[L].DX1 to .DX3, .555 or .565, with _<alpha image> after the image for some.
+bool converted_from_mod(const char *name) {
+    if (mod_images.empty()) return false;
+    auto path = game_name(name);
+    const auto dot = path.rfind('.'), end = path.rfind('_');
+    if (dot == path.npos || end == path.npos || end > dot) return false;
+    const auto type = path.substr(dot);
+    if (type.compare(0, 3, ".dx") && type != ".555" && type != ".565") return false;
+    path.resize(end);
+    if (mod_images.count(path)) return true;
+    const auto folder = path.substr(0, path.rfind('/') + 1);
+    for (auto at = path.find('_'); at != path.npos; at = path.find('_', at + 1))
+        if (mod_images.count(path.substr(0, at)) || mod_images.count(path.substr(at + 1)) ||
+            mod_images.count(folder + path.substr(at + 1))) return true;
+    return false;
 }
 }
 

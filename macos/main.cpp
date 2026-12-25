@@ -97,7 +97,7 @@ static fs::path chooseInstallation() {
 int main(int argc, char **argv) {
     if (const char *base = SDL_GetBasePath())
         inBundle = std::string_view(base).find(".app/Contents/") != std::string_view::npos;
-    bool windowed = false;
+    bool windowed = false, mods = true;
 #if TARGET_OS_IPHONE
     // No command line from the home screen: the Settings app holds the options.
     inBundle = true;
@@ -110,6 +110,7 @@ int main(int argc, char **argv) {
     g_immortalHeroes = device.immortal;
     g_restoreEyes = device.movingEyes;
     g_restoreScratches = device.scratches;
+    mods = device.mods;
     g_softHeadlights = device.softHeadlights;
     g_farView = device.farView;
     g_modernCameraFoot = device.modernCameraFoot;
@@ -133,6 +134,7 @@ int main(int argc, char **argv) {
         else if (flag == "--immortal") g_immortalHeroes = true;
         else if (flag == "--static-eyes") g_restoreEyes = false;
         else if (flag == "--no-scratches") g_restoreScratches = false;
+        else if (flag == "--no-mods") mods = false;
         else if (flag == "--soft-headlights") g_softHeadlights = true;
         else if (flag == "--far-view") g_farView = true;
         else if (flag == "--modern-camera-foot") g_modernCameraFoot = true;
@@ -167,7 +169,7 @@ int main(int argc, char **argv) {
         else if (i+1 < argc && flag == "--step-ms" && positive(argv[++i], opts.step)) {}
         else {
             const std::string usage = std::string("Usage: Mafia ") + "[--assets DIR] [--profile DIR] [--no-movies] [--tutorial] [--no-sound] [--no-reverb] [--no-vibration] [--headless]"
-                " [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed] [--fps N|off] [--immortal] [--static-eyes] [--no-scratches] [--soft-headlights] [--far-view] [--modern-camera-foot] [--modern-camera-car] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]";
+                " [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed] [--fps N|off] [--immortal] [--static-eyes] [--no-scratches] [--no-mods] [--soft-headlights] [--far-view] [--modern-camera-foot] [--modern-camera-car] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]";
             if (flag == "--help") { printf("%s\n", usage.c_str()); return 0; }
             return fail("Unknown option " + std::string(flag) + "\n\n" + usage);
         }
@@ -268,6 +270,7 @@ int main(int argc, char **argv) {
     if (ec) {
         return fail("Cannot use profile " + profile.string() + ": " + ec.message());
     }
+    mafia::find_mods(mods);
 #if TARGET_OS_IPHONE
     // The engine starts log.txt afresh; keep the last run's for after a quiet exit.
     fs::rename("log.txt", "log-previous.txt", ec);
