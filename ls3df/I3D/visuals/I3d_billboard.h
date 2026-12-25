@@ -78,6 +78,10 @@ struct GLOW_STRUCT {
 // I3D_lensflare::lf_flags (the name is a guess)
 #define LFF_MET 0x1                     // a visual met it this frame (VisualProc): Render tests what hides it, else fades it
 
+#ifdef __APPLE__
+#define LFF_TEST_NOW 0x2                // Render's turn for this one: a quick test before its interval is over
+#endif
+
 // A light's flare on the screen (PS2 I3D_lensflare, 0x27c bytes on PC; I3d_billboard.cpp): its glows, drawn by Draw
 // (PS2 name), which the scene calls for each lens flare after the rendering
 // VTABLE: LS3DF 0x1009b5c8 I3D_frame
@@ -107,6 +111,9 @@ private:
     uint test_interval;                 // 0x228, ms between the occlusion tests, 150
     uint last_check_col_time;           // 0x22c, timeGetTime() of the last one (Insanity3D's name)
     uint last_update;                   // 0x230, of the last fade step
+#ifdef __APPLE__
+    uint last_quick_test = 0;           // timeGetTime() of the last test against what is drawn only (LFF_TEST_NOW)
+#endif
     float visibility;                   // 0x234, fades to target_visibility
     float target_visibility;            // 0x238, 0 if occluded
     S_vector color;                     // 0x23c, fades to target_color

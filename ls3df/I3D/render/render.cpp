@@ -707,6 +707,25 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
             setNewBlendState(BLENDSTATE_ADD_ALPHA);
             setNewFogState(FALSE, 0, 0.0f, 0.0f, 0);
             setNewClipState(TRUE);
+#ifdef __APPLE__
+            // A flare is tested only every test_interval, up to 0.6 s in some missions: it shines on through whatever the
+            // camera moved behind, and comes back late. Between those tests each is tested against what is drawn only (the
+            // whole scene can take milliseconds), a few a frame, those tested longest ago first.
+            uint now = timeGetTime();
+            for (int n = 4; n--; ) {
+                I3D_lensflare *next = NULL;
+                for (int i = 0; i < scene->lensflares.size(); i++) {
+                    I3D_lensflare *lf = scene->lensflares[i];
+                    if (lf->lf_flags & LFF_MET && now - lf->last_quick_test >= 30 &&
+                        (!next || (int)(lf->last_quick_test - next->last_quick_test) < 0))
+                        next = lf;
+                }
+                if (!next)
+                    break;
+                next->last_quick_test = now;
+                next->lf_flags |= LFF_TEST_NOW;
+            }
+#endif
             for (int i = 0; i < scene->lensflares.size(); i++) {
                 I3D_lensflare *lf = scene->lensflares[i];
                 if (lf->lf_flags & LFF_MET) {

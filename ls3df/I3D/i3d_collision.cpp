@@ -844,6 +844,36 @@ static void testSubtree(I3D_frame *frm)
     }
 }
 
+#ifdef __APPLE__
+// Set around a TestColGeo from Render: only what this frame drew is tested, not the whole scene, which can take
+// milliseconds. Enough for whether the camera sees something in view, as what hides that is in view too.
+bool testColDrawnOnly = false;
+
+static void testDrawn(I3D_sector *sct)
+{
+    for (I3D_visual *vis = sct->m_pNextVisual; vis && !breakTests && cbResult != COLL_ACCEPT_STOP;
+         vis = vis->m_pNextVisual) {
+        if (vis == pWFrame)
+            continue;
+        const I3D_bbox &bb = vis->GetHRBoundVolumeW().bbox;
+        if (bb.IsValid() && !LineIntersectBox(bb.min, bb.max))
+            continue;
+        if (!LineIntersectSphere(vis->GetWBoundVolume().bsphere))
+            continue;
+        switch (vis->GetVisualType()) {
+        case I3D_VISUAL_OBJECT:
+        case I3D_VISUAL_LIT_OBJECT:
+        case I3D_VISUAL_BILLBOARD:
+        case I3D_VISUAL_SINGLEMESH:
+        case I3D_VISUAL_MORPH:
+        case I3D_VISUAL_SINGLEMORPH:
+        case I3D_VISUAL_MIRROR:
+            testVisual(vis);
+        }
+    }
+}
+#endif
+
 // The texel callback without one of the caller's: TEXEL_TRANSPARENT for a transparent texel (alpha below 0.1),
 // TEXEL_PARTIAL else. It takes the alpha as T&l.cpp's TexelCallback does (an additive material's from the color's
 // brightness, the channels weighted 0.3, 0.6 and 0.1), the color's channels in a vector. The texture is tested through
@@ -920,6 +950,18 @@ I3D_frame *I3D_scene::TestColGeo(const S_vector &from, const S_vector &dir, uint
     GetNormal = normal;
     lpNearestObj = NULL;
     vzdalenost2 = 1e16f;
+#ifdef __APPLE__
+    if (testColDrawnOnly) {
+        I3D_sector *sct = sectors;
+        for (int i = num_sectors; i--; sct = sct->next_in_scene)
+            if (sct->sct_flags & SCTF_VISIBLE)
+                testDrawn(sct);
+        testDrawn(primary_sector);
+        testDrawn(omni_sector);
+        testDrawn(near_sector);
+        return lpNearestObj;
+    }
+#endif
     if (flags & COLF_NEAR_SECTOR)
         testSubtree(near_sector);
     testSubtree(primary_sector);

@@ -965,6 +965,10 @@ LS3D_RESULT I3D_lensflare::Duplicate(I3D_frame *const frame)
     return I3D_OK;
 }
 
+#ifdef __APPLE__
+extern bool testColDrawnOnly;       // i3d_collision.cpp
+#endif
+
 // A projected coordinate from 0 to 2 on the viewport: half the viewport's size per unit, from its origin. The helper
 // is a guess: Draw's viewport transforms schedule as the original's only with the coordinates passed by value (a sum
 // in parentheses is one x87 copy more), and PS2 computes both half sizes first.
@@ -1011,7 +1015,28 @@ void I3D_lensflare::Draw(bool test)
     uint time = timeGetTime();
     if (test) {
         uint dtc = time - last_check_col_time;
+#ifdef __APPLE__
+        // A quick test hides the flare at once. It can miss what isn't drawn, so to show the flare again the full one is
+        // made, early but not too often.
+        bool early = false;
+        if (lf_flags & LFF_TEST_NOW && dtc < test_interval) {
+            S_vector seen(1.0f, 1.0f, 1.0f);
+            testColDrawnOnly = true;
+            bool hit = pCurrentScene->TestColGeo(cam_pos, dir,
+                COLF_NEAR_SECTOR | COLF_OMNI_SECTOR | COLF_FIRST_HIT | COLF_COLORKEY | COLF_ACCEPT_ANY, NULL, NULL,
+                NULL, &seen, TexelCallback, m_pParent, 0);
+            testColDrawnOnly = false;
+            if (hit && IsMrgZeroLess(seen.Dot(seen))) {
+                target_color = seen;
+                target_visibility = 0.0f;
+            } else
+                early = IsMrgZeroLess(target_visibility) && dtc >= 100;
+        }
+        lf_flags &= ~LFF_TEST_NOW;
+        if (early || dtc >= test_interval) {
+#else
         if (dtc >= test_interval) {
+#endif
             target_color = S_vector(1.0f, 1.0f, 1.0f);
             last_check_col_time = time;
             target_visibility = 1.0f;
