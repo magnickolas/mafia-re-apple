@@ -14,6 +14,9 @@
 
 #include <stdio.h>
 #include <string.h>
+#ifdef __APPLE__
+#include <vector>
+#endif
 
 // The 4ds loader's state, which the frames' LoadImage functions read from and set: the error, the file and its name
 // GLOBAL: LS3DF 0x101c3be4
@@ -59,6 +62,11 @@ static I3D_VISUAL_TYPE VisualTypes[] = {
     I3D_VISUAL_OBJECT, I3D_VISUAL_LIT_OBJECT, I3D_VISUAL_SINGLEMESH, I3D_VISUAL_SINGLEMORPH, I3D_VISUAL_BILLBOARD,
     I3D_VISUAL_MORPH, I3D_VISUAL_LENSF, I3D_VISUAL_PROJECTOR, I3D_VISUAL_MIRROR,
 };
+
+#ifdef __APPLE__
+// The frame LoadImage is loading
+static int LoadFrameIndex;
+#endif
 
 // Loads a .4ds file: its materials, then its frames, each linked to its parent (by its 1-based index) and loading its
 // own data (the frames' LoadImage functions), then the targets' frames. The frames stay in LoadFramy for the caller;
@@ -176,6 +184,9 @@ LS3D_RESULT LoadImage(const char *file_name, const FILETIME *time)
                 frm->LinkTo(LoadFramy[parent - 1], 0);
             }
             LoadFramy[j] = frm;
+#ifdef __APPLE__
+            LoadFrameIndex = j;
+#endif
             frm->LoadImage();
             if (ImageErrFlg)
                 break;
@@ -213,6 +224,72 @@ LS3D_RESULT LoadImage(const char *file_name, const FILETIME *time)
         LoadMaterialy[i]->Release();
     return ImageErrFlg;
 }
+
+#ifdef __APPLE__
+// The night models of the tall buildings have windows with holes and, right behind them, "pavouk": a surface with dark
+// and lit rooms. One tower's ends below its upper, narrower part, whose windows then show the sky. The window panels
+// above such a surface are added to it, a little further in.
+static void CoverWindows(I3D_mesh_level *inside)
+{
+    const I3D_frame *frm = LoadFramy[LoadFrameIndex];
+    if (!frm->m_pName || strcmp(frm->m_pName, "pavouk") || !inside->num_vertices || !inside->fgroups)
+        return;
+    const float depth = 0.15f;
+    // The rooms' texture coordinates from the windows', as they are to each other in the tower's lower part
+    const float rooms_u = -0.223f, rooms_v = -0.1165f;
+    const S_vector pos = frm->m_LocalMatrix(3);
+    const float top = inside->bbox.max.y + pos.y;
+    std::vector<I3D_vertex> added;
+    for (int i = 0; i < LoadFrameIndex; i++) {
+        I3D_frame *f = LoadFramy[i];
+        if (f->GetType() != FRAME_VISUAL || ((I3D_visual *)f)->GetVisualType() != I3D_VISUAL_OBJECT)
+            continue;
+        I3D_mesh_object *mesh = ((I3D_object *)f)->GetMesh();
+        I3D_mesh_level *level = mesh ? mesh->levels[0] : NULL;
+        if (!level || !level->num_vertices)
+            continue;
+        const S_vector offset = f->m_LocalMatrix(3) - pos;
+        const I3D_vertex *verts = level->LockVertices(0);
+        for (I3D_face_group *fg = level->fgroups; fg; fg = fg->next) {
+            if (!fg->material || !(fg->material->flags & MATF_CKEY_ALPHA) || !fg->num_faces)
+                continue;
+            I3D_triface *faces = fg->GetFaces();
+            for (int j = 0; j < fg->num_faces; j++) {
+                I3D_vertex v[3];
+                bool above = true;
+                for (int k = 0; k < 3; k++) {
+                    v[k] = verts[faces[j][k]];
+                    v[k].pos = v[k].pos + offset - v[k].normal * depth;
+                    v[k].tex.u = 1.0f + v[k].tex.u * rooms_u;
+                    v[k].tex.v = (v[k].tex.v - 1.0f) * rooms_v;
+                    above = above && v[k].pos.y + pos.y > top;
+                }
+                if (above)
+                    added.insert(added.end(), v, v + 3);
+            }
+            fg->UnlockFaces();
+        }
+    }
+    if (added.empty())
+        return;
+    const int num = inside->num_vertices;
+    I3D_face_group *fg = inside->fgroups;
+    const I3D_vertex *v = inside->LockVertices(0);
+    std::vector<I3D_vertex> verts(v, v + num);
+    verts.insert(verts.end(), added.begin(), added.end());
+    const I3D_triface *t = fg->GetFaces();
+    std::vector<I3D_triface> faces(t, t + fg->num_faces);
+    fg->UnlockFaces();
+    for (int i = 0; i < (int)added.size(); i += 3) {
+        I3D_triface face;
+        for (int k = 0; k < 3; k++)
+            face[k] = (ushort)(num + i + k);
+        faces.push_back(face);
+    }
+    inside->SetVertexMesh(verts.data(), (int)verts.size());
+    fg->SetFaces(faces.data(), (int)faces.size());
+}
+#endif
 
 // An object's mesh from the file: a reference to an earlier object's (the frame's index), or its levels, each with its
 // distance, vertices (or LEVEL_UVS_ONLY) and face groups. Errors set
@@ -296,6 +373,9 @@ I3D_mesh_object *LoadMeshImage()
             }
             level->AddFGroup(fg, true);
         }
+#ifdef __APPLE__
+        CoverWindows(level);
+#endif
         mesh->SetLOD(level, i);
         level->Release();
     }
