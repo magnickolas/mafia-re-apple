@@ -2500,6 +2500,34 @@ void ai_path::Update(C_actor *act)
                 DYNCOLLF_UPPER, 0));
             gifCollision.DynSetNextCollOwner(NULL, 0);
         }
+#ifdef __APPLE__
+        // Past its 20th stuck tick the path looks only 0.4 of the way to the way point for what is in the way
+        // (TestDetailLines), which can end short of a shut door the walker already stands at: it was never opened, and
+        // the walker stood there for good. Open one that is right ahead.
+        if (stuck_count > 20 && entity->GetMoveRatio() < 0.3f)
+        {
+            S_vector ahead = target - pos;
+            ahead.y = 0.0f;
+            if (ahead.Magnitude2() > 0.0001f)
+            {
+                ahead.Normalize();
+                gifCollision.DynSetNextCollOwnerMult(entity->GetColls(), entity->NumColls(), 0);
+                tDynamicCollObject *hit = gifCollision.TestLineHDynamic(pos + S_vector(0.0f, 0.75f, 0.0f),
+                    ahead * 0.8f, NULL, NULL, DYNCOLLF_UPPER);
+                gifCollision.DynSetNextCollOwner(NULL, 0);
+                if (hit && hit->owner && hit->owner->GetType() == ACTOR_DOOR)
+                {
+                    C_door *door = (C_door *)hit->owner;
+                    if (door->GetState() == C_door::STATE_CLOSED && !door->IsLocked())
+                    {
+                        door->SetState(C_door::STATE_OPENING, act, true, true);
+                        stuck_count = 0;
+                        return;
+                    }
+                }
+            }
+        }
+#endif
         if (entity->GetMoveColl())
         {
             if (entity->GetMoveColl()->flags & COLLHF_DYNAMIC)
