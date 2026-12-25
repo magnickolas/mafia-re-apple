@@ -351,6 +351,9 @@ struct S_vehicle_seat
 #define VEHDETAIL_DAMAGE 0x4000         // the hits damage the vehicle and its wheels (cleared for an unbreakable car)
 #define VEHDETAIL_DEFORM 0x8000         // the hits deform the body (cleared for an unbreakable car)
 #define VEHDETAIL_ALL 0xdfff            // every bit above, the constructor's
+#ifdef __APPLE__
+#define VEHICLE_LIGHTS_RANGE 150.0f     // the lamps', where the port shows the beams and the cars' shadows too
+#endif
 
 // C_Vehicle::init_flags's bits, set before Init (the names are guesses): the traffic cars, the wrecks and the road
 // blocks have no skid marks; the wrecks' and road blocks' models needn't have the seats, wheels, centre and AI frames

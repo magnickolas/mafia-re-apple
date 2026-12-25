@@ -1378,6 +1378,11 @@ void C_car::Update(uint time)
     }
     if (dist < 22500.0f)
         detail_flags |= VEHDETAIL_LIGHTS;
+#ifdef __APPLE__
+    // The beams come with the lamps, faded by the distance, not at once at 100 m
+    if (dist < VEHICLE_LIGHTS_RANGE * VEHICLE_LIGHTS_RANGE)
+        detail_flags |= VEHDETAIL_PROJECTORS;
+#endif
     if (rendered && dist < 400.0f)
         detail_flags |= VEHDETAIL_WHEEL_RAYS;
     if (collision_timer < 1000 || give_way)

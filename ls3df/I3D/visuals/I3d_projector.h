@@ -70,6 +70,15 @@ public:
     {
         visible_range = r;
     }
+#ifdef __APPLE__
+    // A range that the field of view doesn't change, over whose last third an added projection fades: a vehicle's beams,
+    // which the original shows and hides at once
+    void SetFadingRange(float r)
+    {
+        visible_range = r;
+        fades = true;
+    }
+#endif
 
 private:
     // PC only, the 3.76 engine's names (target/LS3D.dll), ProcessRecList's also its messages'. ProcessShadow is the
@@ -106,6 +115,10 @@ private:
     I3D_sector *sector;                 // 0x258, the one it is in, until it moves
     uint proj_flags;                    // 0x25c, PROJF_RECEIVERS_VALID
     float reverse_factor;               // 0x260
+#ifdef __APPLE__
+    bool fades = false;                 // SetFadingRange
+    float range_fade = 1.0f;            // what is left of the color at this distance
+#endif
 };
 
 // SYNTHETIC: LS3DF 0x10045fe0

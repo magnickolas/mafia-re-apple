@@ -335,6 +335,18 @@ void I3D_projector::m_AddFGroups()
     }
     float r = FOVDistCorrection * visible_range;
     S_vector d = GetWorldPos() - pCurrentCamera->GetWorldPos();
+#ifdef __APPLE__
+    if (fades) {
+        r = visible_range;
+        float f = (r - d.Magnitude()) / (r / 3.0f);
+        f = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
+        // The vertices hold the color: made again when it changes by a step that shows
+        if (f != range_fade && (f == 0.0f || f == 1.0f || fabs(f - range_fade) > .02f)) {
+            range_fade = f;
+            receivers_update = -1;
+        }
+    }
+#endif
     if (d.Magnitude2() > r * r)
         return;
     if (proj_flags & PROJF_RECEIVERS_VALID) {
@@ -777,7 +789,14 @@ void I3D_projector::ProcessProjector()
     receivers_update = m_UpdateCount;
     num_receivers = receiver_count;
     receivers_count = count;
+#ifdef __APPLE__
+    const S_vector full = color;
+    color *= range_fade;
     ProcessRecList();
+    color = full;
+#else
+    ProcessRecList();
+#endif
     AddToRenderList();
 }
 

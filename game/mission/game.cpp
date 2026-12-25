@@ -176,6 +176,11 @@ inline void C_game::TickShadows(uint time)
             if (!(*list)[i].on)
             {
                 SetupShadow(&(*list)[i]);
+#ifdef __APPLE__
+                // A car's shadow as far as its lights, not the original's 100 m
+                if (list == &car_shadow_items)
+                    (*list)[i].model->SetVisibleRange(VEHICLE_LIGHTS_RANGE);
+#endif
                 (*list)[i].model->LinkTo((*list)[i].frame, 0);
                 (*list)[i].frame->Update();
                 (*list)[i].on = true;
@@ -3783,6 +3788,11 @@ bool C_game::SetFrameForShadow(I3D_frame *frm, E_shadow_type type1, E_shadow_typ
                 (*list)[i].model->Close();
                 (*list)[i].frame->Update();
                 SetupShadow(&(*list)[i]);
+#ifdef __APPLE__
+                // A car's shadow as far as its lights, not the original's 100 m
+                if (list == &car_shadow_items)
+                    (*list)[i].model->SetVisibleRange(VEHICLE_LIGHTS_RANGE);
+#endif
                 (*list)[i].model->LinkTo((*list)[i].frame, 0);
                 (*list)[i].frame->Update();
             }

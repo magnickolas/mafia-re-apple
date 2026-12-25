@@ -1285,6 +1285,9 @@ I3D_projector *C_Vehicle::CreateLightProjector(I3D_frame *frm, I3D_light **light
                     proj->SetScale(S_vector(8.0f, 5.0f, 20.0f));
                     proj->SetColor(S_vector(0.5f, 0.5f, 0.5f));
                     proj->SetMode(PROJECTOR_MODE_ADD_FADE);
+#ifdef __APPLE__
+                    proj->SetFadingRange(VEHICLE_LIGHTS_RANGE);
+#endif
                     proj->LinkTo(NULL, 0);
                     ITexture *texture;
                     if (!igraph->CreateITexture(name, "", 0, &texture))
@@ -1379,6 +1382,9 @@ I3D_projector *C_Vehicle::CreateSpecialLightProjector(I3D_frame *frm, I3D_light 
                         proj->SetScale(S_vector(8.0f, 5.0f, 20.0f));
                         proj->SetColor(S_vector(0.5f, 0.5f, 0.5f));
                         proj->SetMode(PROJECTOR_MODE_ADD_FADE);
+#ifdef __APPLE__
+                        proj->SetFadingRange(VEHICLE_LIGHTS_RANGE);
+#endif
                         proj->LinkTo(NULL, 0);
                         ITexture *tex1;
                         ITexture *tex2;
