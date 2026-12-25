@@ -15,6 +15,7 @@
 #ifdef __APPLE__
 #include <algorithm>
 #include <vector>
+#include "water.h"
 #endif
 
 // Set at the start, so the first Render recomputes all the geometry (the driver's SetState sets it again). The file's
@@ -938,6 +939,23 @@ static int PartOf(int n)
 }
 #endif
 
+#ifdef __APPLE__
+// A face group of water, which --water moves
+static void RenderWater(RENDER_FG_HELP_STRUCT *rfg)
+{
+    static uint number;
+    static I3D_scene *scene;
+    if (number != RenderNumber || scene != pCurrentScene) {
+        mafia::updateWater(pCurrentScene);
+        number = RenderNumber;
+        scene = pCurrentScene;
+    }
+    m_pD3DDevice8->SetRenderState(D3DRS_WATER, TRUE);
+    rfg->vis->m_RenderFGroup(rfg);
+    m_pD3DDevice8->SetRenderState(D3DRS_WATER, FALSE);
+}
+#endif
+
 // Draws the queued face groups in their sorted order: the opaque ones first, then the weather, then the transparent
 // ones from the last back, then the weather again, each in its sector's fog (PS2 name; inlined everywhere)
 inline void I3D_driver::m_DrawAllSortedFG()
@@ -979,6 +997,10 @@ inline void I3D_driver::m_DrawAllSortedFG()
         setNewZBias(rfg->vis->vis_flags & VISF_ZBIAS ? 2 : 0);
 #ifdef __APPLE__
         m_pD3DDevice8->SetRenderState(D3DRS_OBJECT_PART, PartOf(AddFGHlpStruct.sort[i]));
+        if (g_waterEffects && mafia::isWater(rfg->texture)) {
+            RenderWater(rfg);
+            continue;
+        }
 #endif
         rfg->vis->m_RenderFGroup(rfg);
     }
@@ -1022,10 +1044,18 @@ inline void I3D_driver::m_DrawAllSortedFG()
                 setNewClipState(FALSE);
             setNewZBias(rfg->vis->vis_flags & VISF_ZBIAS ? 2 : 0);
 #ifdef __APPLE__
+            const bool water = g_waterEffects && mafia::isWater(rfg->texture);
             if (rfg->vis->vis_flags & VISF_NO_ZWRITE) {
                 m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-                rfg->vis->m_RenderFGroup(rfg);
+                if (water)
+                    RenderWater(rfg);
+                else
+                    rfg->vis->m_RenderFGroup(rfg);
                 m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
+                continue;
+            }
+            if (water) {
+                RenderWater(rfg);
                 continue;
             }
 #endif

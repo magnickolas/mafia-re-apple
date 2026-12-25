@@ -19,6 +19,12 @@ struct Uniforms {
     float fogStart, fogEnd, density, depthOffset;
 };
 static_assert(sizeof(Uniforms) == 224);
+struct Water {  // water.metal's
+    float axes[3][4];
+    float eye[4];
+    float sun[4];
+    float sunColor[4];
+};
 
 struct State {
     Uniforms uniforms;
@@ -29,6 +35,8 @@ struct State {
     float layer;  // 0 to 16, which of two surfaces in the same place shows: the higher
     bool depthWrite, wireframe;
     float zmin, zmax;
+    const Water *water;  // drawn as moving water, with the sky over it; or null
+    void *sky;
 };
 enum Primitive { Points, Lines, LineStrip, Triangles, TriangleStrip };
 

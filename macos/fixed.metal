@@ -24,8 +24,7 @@ struct Raster {
 float4 argb(uint c) {
     return float4((c >> 16) & 255, (c >> 8) & 255, c & 255, c >> 24) / 255.0;
 }
-vertex Raster transform(uint index [[vertex_id]], device const uint *data [[buffer(0)]],
-                        constant Uniforms &u [[buffer(1)]]) {
+Raster transformed(uint index, device const uint *data, constant Uniforms &u) {
     device const uint *p = data + (index - u.first) * u.stride;
     float3 pos = as_type<float3>(uint3(p[0], p[1], p[2]));
     Raster v;
@@ -49,6 +48,10 @@ vertex Raster transform(uint index [[vertex_id]], device const uint *data [[buff
     if (u.stage[0].uv == 2) v.coords.xyz = pos;  // TEXCOORD_PROJECTED
     v.size = 1;
     return v;
+}
+vertex Raster transform(uint index [[vertex_id]], device const uint *data [[buffer(0)]],
+                        constant Uniforms &u [[buffer(1)]]) {
+    return transformed(index, data, u);
 }
 
 // D3DTA_* and D3DTOP_* values from the DX8 SDK. LS3D supplies prelit colors.
@@ -102,39 +105,48 @@ constant uint k13 [[function_constant(13)]];
 constant uint k14 [[function_constant(14)]];
 constant uint k15 [[function_constant(15)]];
 constant uint k16 [[function_constant(16)]];
-fragment float4 shade(Raster v [[stage_in]], constant Uniforms &u [[buffer(0)]],
-                      texture2d<float> t0 [[texture(0)]], texture2d<float> t1 [[texture(1)]],
-                      sampler s0 [[sampler(0)]], sampler s1 [[sampler(1)]]) {
+// The texture stages and the alpha test; blur is added to the textures' level of detail
+float4 combined(constant Uniforms &u, float4 diffuse, float4 coords, texture2d<float> t0, texture2d<float> t1,
+                sampler s0, sampler s1, float blur) {
     Stage first = u.stage[0], second = u.stage[1];
-    uint alphaTest = u.alphaTest, fog = u.fog;
+    uint alphaTest = u.alphaTest;
     if (fixedState) {
         first = {k1, k2, k3, k4, k5, k6, k7, first.bias};
         second = {k8, k9, k10, k11, k12, k13, k14, second.bias};
         alphaTest = k15;
-        fog = k16;
     }
-    float4 c = v.diffuse;
+    float4 c = diffuse;
     float4 factor = argb(u.factor);
     if (first.color > 1) {
-        float2 uv = first.uv ? v.coords.zw : v.coords.xy;
-        if (first.uv == 2) uv = 0.5 + float2(0.5, -0.5) * v.coords.xy / max(v.coords.z, 0.00001f);
-        c = stage(first, c, v.diffuse, t0.sample(s0, uv, bias(first.bias)), factor);
+        float2 uv = first.uv ? coords.zw : coords.xy;
+        if (first.uv == 2) uv = 0.5 + float2(0.5, -0.5) * coords.xy / max(coords.z, 0.00001f);
+        c = stage(first, c, diffuse, t0.sample(s0, uv, bias(first.bias + blur)), factor);
         if (second.color > 1) {
-            uv = second.uv ? v.coords.zw : v.coords.xy;
-            c = stage(second, c, v.diffuse, t1.sample(s1, uv, bias(second.bias)), factor);
+            uv = second.uv ? coords.zw : coords.xy;
+            c = stage(second, c, diffuse, t1.sample(s1, uv, bias(second.bias + blur)), factor);
         }
     }
     if (alphaTest == 7 && round(c.a * 255) < u.alphaRef) discard_fragment();
     if (alphaTest == 3 && round(c.a * 255) != u.alphaRef) discard_fragment();
+    return c;
+}
+// position is the pixel's w, vertexFog the vertices' own
+float4 fogged(constant Uniforms &u, float4 c, float position, float vertexFog) {
+    uint fog = fixedState ? k16 : u.fog;
     if (fog) {
-        float z = 1 / v.position.w;
-        float f = v.fog;
+        float z = 1 / position;
+        float f = vertexFog;
         if (fog == 1) f = exp(-z * u.density);
         if (fog == 2) f = exp(-z * z * u.density * u.density);
         if (fog == 3) f = (u.fogEnd - z) / max(u.fogEnd - u.fogStart, 0.00001f);
         c.rgb = mix(argb(u.fogColor).rgb, c.rgb, saturate(f));
     }
     return c;
+}
+fragment float4 shade(Raster v [[stage_in]], constant Uniforms &u [[buffer(0)]],
+                      texture2d<float> t0 [[texture(0)]], texture2d<float> t1 [[texture(1)]],
+                      sampler s0 [[sampler(0)]], sampler s1 [[sampler(1)]]) {
+    return fogged(u, combined(u, v.diffuse, v.coords, t0, t1, s0, s1, 0), v.position.w, v.fog);
 }
 
 struct Blit { float4 position [[position]]; float2 uv; };

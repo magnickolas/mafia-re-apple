@@ -30,6 +30,7 @@ extern bool g_immortalHeroes;  // game/actors/C_human.cpp
 extern bool g_restoreEyes;     // rw_data/rw_data.cpp
 extern bool g_softHeadlights;  // game/vehicles/C_Vehicle.cpp
 extern bool g_farView;         // game/mission/Mission.cpp
+extern bool g_waterEffects;    // macos/water.cpp
 extern bool g_modernCameraFoot, g_modernCameraCar;  // game/camera/g_camera.cpp
 extern bool g_optionsOpen;     // game/Main.cpp
 void SaveOptions();
@@ -113,6 +114,7 @@ int main(int argc, char **argv) {
     mods = device.mods;
     g_softHeadlights = device.softHeadlights;
     g_farView = device.farView;
+    g_waterEffects = device.water;
     g_modernCameraFoot = device.modernCameraFoot;
     g_modernCameraCar = device.modernCameraCar;
     noReverb = !device.reverb;
@@ -137,6 +139,7 @@ int main(int argc, char **argv) {
         else if (flag == "--no-mods") mods = false;
         else if (flag == "--soft-headlights") g_softHeadlights = true;
         else if (flag == "--far-view") g_farView = true;
+        else if (flag == "--water") g_waterEffects = true;
         else if (flag == "--modern-camera-foot") g_modernCameraFoot = true;
         else if (flag == "--modern-camera-car") g_modernCameraCar = true;
         else if (flag == "--fullscreen") fullscreen = true;
@@ -169,7 +172,7 @@ int main(int argc, char **argv) {
         else if (i+1 < argc && flag == "--step-ms" && positive(argv[++i], opts.step)) {}
         else {
             const std::string usage = std::string("Usage: Mafia ") + "[--assets DIR] [--profile DIR] [--no-movies] [--tutorial] [--no-sound] [--no-reverb] [--no-vibration] [--headless]"
-                " [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed] [--fps N|off] [--immortal] [--static-eyes] [--no-scratches] [--no-mods] [--soft-headlights] [--far-view] [--modern-camera-foot] [--modern-camera-car] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]";
+                " [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed] [--fps N|off] [--immortal] [--static-eyes] [--no-scratches] [--no-mods] [--soft-headlights] [--far-view] [--water] [--modern-camera-foot] [--modern-camera-car] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]";
             if (flag == "--help") { printf("%s\n", usage.c_str()); return 0; }
             return fail("Unknown option " + std::string(flag) + "\n\n" + usage);
         }

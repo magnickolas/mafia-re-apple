@@ -72,6 +72,12 @@
 		</dict>
 		<dict>
 			<key>Type</key><string>PSToggleSwitchSpecifier</string>
+			<key>Title</key><string>Water effects</string>
+			<key>Key</key><string>water</string>
+			<key>DefaultValue</key><false/>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSToggleSwitchSpecifier</string>
 			<key>Title</key><string>Modern camera on foot</string>
 			<key>Key</key><string>modern_camera_foot</string>
 			<key>DefaultValue</key><false/>

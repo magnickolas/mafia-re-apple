@@ -55,7 +55,7 @@ static NSUserDefaults *defaults() {
         NSUserDefaults *u = NSUserDefaults.standardUserDefaults;
         [u registerDefaults:@{
             @"resolution": @"screen", @"msaa": @4, @"fps": @60, @"movies": @YES,
-            @"airplay": @YES, @"midi_mouse": @YES, @"immortal": @NO, @"moving_eyes": @YES, @"scratches": @YES, @"mods": @YES, @"soft_headlights": @NO, @"far_view": @NO, @"modern_camera_foot": @NO, @"modern_camera_car": @NO,
+            @"airplay": @YES, @"midi_mouse": @YES, @"immortal": @NO, @"moving_eyes": @YES, @"scratches": @YES, @"mods": @YES, @"soft_headlights": @NO, @"far_view": @NO, @"water": @NO, @"modern_camera_foot": @NO, @"modern_camera_car": @NO,
             @"reverb": @YES, @"vibration": @YES, @"touch": @"auto",
         }];
         return u;
@@ -92,6 +92,7 @@ Options options() {
     o.mods = [defaults() boolForKey:@"mods"];
     o.softHeadlights = [defaults() boolForKey:@"soft_headlights"];
     o.farView = [defaults() boolForKey:@"far_view"];
+    o.water = [defaults() boolForKey:@"water"];
     o.modernCameraFoot = [defaults() boolForKey:@"modern_camera_foot"];
     o.modernCameraCar = [defaults() boolForKey:@"modern_camera_car"];
     o.reverb = [defaults() boolForKey:@"reverb"];

@@ -63,10 +63,12 @@ find_package(Threads REQUIRED)    # the static library's (iOS) link interface na
 find_package(OpenAL CONFIG REQUIRED HINTS /opt/homebrew/opt/openal-soft /usr/local/opt/openal-soft)
 target_link_libraries(Mafia PRIVATE OpenAL::OpenAL)
 
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/fixed.metal")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/fixed.metal" "${CMAKE_CURRENT_SOURCE_DIR}/water.metal")
 file(READ fixed.metal shader)
+file(READ water.metal water_shader)
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/shader.h"
-    CONTENT "static const char shaderSource[] = R\"metal(${shader})metal\";\n")
+    CONTENT "static const char shaderSource[] = R\"metal(${shader}${water_shader})metal\";\n")
 set_source_files_properties(metal.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 target_sources(Mafia PRIVATE metal.mm device.cpp)
 target_link_libraries(Mafia PRIVATE "-framework Metal" "-framework QuartzCore"
@@ -90,6 +92,7 @@ if(IOS)
 elseif(NOT MAFIA_DEPS_PREFIX)
     target_link_libraries(Mafia PRIVATE PkgConfig::FFMPEG)
 endif()
+target_sources(ls3df PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/water.cpp")
 target_sources(game PRIVATE collision.cpp diagnostics.cpp pad_controls.cpp vibration.cpp)
 
 if(IOS)

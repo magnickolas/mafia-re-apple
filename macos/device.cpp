@@ -1,6 +1,7 @@
 #include <d3d8.h>
 #include "host.h"
 #include "display.h"
+#include "water.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -61,6 +62,24 @@ std::vector<uint32_t> soften(const uint32_t *in, int w, int h, int size) {
         }
     return out;
 }
+inline uint32_t argb(D3DFORMAT format, const BYTE *data, size_t i) {
+    unsigned v = pixelSize(format) == 2 ? reinterpret_cast<const uint16_t *>(data)[i] : 0;
+    unsigned r = 255, g = 255, b = 255, a = 255;
+    switch (format) {
+    case D3DFMT_A8R8G8B8: return reinterpret_cast<const uint32_t *>(data)[i];
+    case D3DFMT_X8R8G8B8: return reinterpret_cast<const uint32_t *>(data)[i] | 0xff000000;
+    case D3DFMT_R8G8B8: b = data[i*3]; g = data[i*3+1]; r = data[i*3+2]; break;
+    case D3DFMT_A8: a = data[i]; break;
+    case D3DFMT_L8: r = g = b = data[i]; break;
+    case D3DFMT_A4R4G4B4: a = (v >> 12)*17; [[fallthrough]];
+    case D3DFMT_X4R4G4B4: r = ((v>>8)&15)*17; g = ((v>>4)&15)*17; b = (v&15)*17; break;
+    case D3DFMT_A1R5G5B5: a = v & 0x8000 ? 255 : 0; [[fallthrough]];
+    case D3DFMT_X1R5G5B5: r = ((v>>10)&31)*255/31; g = ((v>>5)&31)*255/31; b = (v&31)*255/31; break;
+    case D3DFMT_R5G6B5: r = (v>>11)*255/31; g = ((v>>5)&63)*255/63; b = (v&31)*255/31; break;
+    default: break;
+    }
+    return (a<<24) | (r<<16) | (g<<8) | b;
+}
 void *prepare(IDirect3DTexture8 *t) {
     if (!t) return nullptr;
     if (t->native && std::none_of(t->levels.begin(), t->levels.end(), [](auto s) { return s->dirty; }))
@@ -78,24 +97,7 @@ void *prepare(IDirect3DTexture8 *t) {
         const BYTE *data = s->bytes.data();
         if (d.Format != D3DFMT_A8R8G8B8) {
             pixels.resize(d.Width*d.Height);
-            auto words = reinterpret_cast<const uint16_t *>(data);
-            for (size_t i = 0; i < pixels.size(); ++i) {
-                unsigned v = pixelSize(d.Format) == 2 ? words[i] : 0;
-                unsigned r = 255, g = 255, b = 255, a = 255;
-                switch (d.Format) {
-                case D3DFMT_X8R8G8B8: pixels[i] = reinterpret_cast<const uint32_t *>(data)[i] | 0xff000000; continue;
-                case D3DFMT_R8G8B8: b = data[i*3]; g = data[i*3+1]; r = data[i*3+2]; break;
-                case D3DFMT_A8: a = data[i]; break;
-                case D3DFMT_L8: r = g = b = data[i]; break;
-                case D3DFMT_A4R4G4B4: a = (v >> 12)*17; [[fallthrough]];
-                case D3DFMT_X4R4G4B4: r = ((v>>8)&15)*17; g = ((v>>4)&15)*17; b = (v&15)*17; break;
-                case D3DFMT_A1R5G5B5: a = v & 0x8000 ? 255 : 0; [[fallthrough]];
-                case D3DFMT_X1R5G5B5: r = ((v>>10)&31)*255/31; g = ((v>>5)&31)*255/31; b = (v&31)*255/31; break;
-                case D3DFMT_R5G6B5: r = (v>>11)*255/31; g = ((v>>5)&63)*255/63; b = (v&31)*255/31; break;
-                default: break;
-                }
-                pixels[i] = (a<<24) | (r<<16) | (g<<8) | b;
-            }
+            for (size_t i = 0; i < pixels.size(); ++i) pixels[i] = argb(d.Format, data, i);
             data = reinterpret_cast<const BYTE *>(pixels.data());
         }
         if (!t->soft)
@@ -181,6 +183,24 @@ void eyeTransform(const D3DMATRIX &world, const D3DMATRIX &view, const D3DMATRIX
         transform[12+j] = float(m[3][j]);
     }
 }
+// Whether these triangles lie flat, as open water does and the same texture on a wall doesn't
+bool level(const D3DMATRIX &world, const BYTE *vertices, unsigned stride, const uint16_t *idx, unsigned count) {
+    auto at = [&](unsigned i) {
+        auto p = reinterpret_cast<const float *>(vertices + size_t(idx ? idx[i] : i) * stride);
+        std::array<float, 3> q;
+        for (int j=0; j<3; ++j) q[j] = p[0]*world.m[0][j] + p[1]*world.m[1][j] + p[2]*world.m[2][j];
+        return q;
+    };
+    float up = 0, all = 0;
+    for (unsigned i=0; i+2<count; i+=3) {
+        auto a = at(i), b = at(i+1), c = at(i+2);
+        for (int j=0; j<3; ++j) b[j] -= a[j], c[j] -= a[j];
+        float x = b[1]*c[2] - b[2]*c[1], y = b[2]*c[0] - b[0]*c[2], z = b[0]*c[1] - b[1]*c[0];
+        up += fabsf(y);
+        all += std::sqrt(x*x + y*y + z*z);
+    }
+    return up > .9f * all;
+}
 unsigned vertexCount(D3DPRIMITIVETYPE primitive, UINT n) {
     switch (primitive) {
         case D3DPT_POINTLIST: return n;
@@ -191,6 +211,8 @@ unsigned vertexCount(D3DPRIMITIVETYPE primitive, UINT n) {
     }
 }
 }
+
+uint32_t mafia::texel(const IDirect3DSurface8 &s, size_t i) { return argb(s.desc.Format, s.bytes.data(), i); }
 
 IDirect3DSurface8::IDirect3DSurface8(UINT w, UINT h, D3DFORMAT f) : pitch(w*pixelSize(f)) {
     desc.Width = w;
@@ -267,8 +289,36 @@ struct IDirect3DDevice8::Context {
         if (vb) vb->Release();
         if (ib) ib->Release();
         for (auto t : textures) if (t) t->Release();
+        metal::release(sky);
     }
     D3DMATRIX transform() const { return product(product(world, view), projection); }
+
+    void *sky = nullptr;  // mafia::waterSky's pixels
+    unsigned skyVersion = 0;
+    metal::Water water;
+    void addWater(metal::State &s) {
+        const auto &from = mafia::waterSky;
+        if (!sky || skyVersion != from.version) {
+            metal::release(sky);  // frames in flight keep theirs
+            sky = metal::texture(from.width, from.height, 1);
+            metal::upload(sky, 0, from.width, from.height, from.pixels);
+            skyVersion = from.version;
+        }
+        const float *eye = s.uniforms.eye;
+        for (int j=0; j<3; ++j) {
+            double e = world.m[3][j];
+            for (int i=0; i<3; ++i) {
+                water.axes[i][j] = world.m[i][j];
+                e += double(eye[i]) * world.m[i][j];
+            }
+            water.eye[j] = float(e);
+            water.sun[j] = from.sun[j];
+            water.sunColor[j] = from.sunColor[j];
+        }
+        water.eye[3] = from.seconds;
+        s.water = &water;
+        s.sky = sky;
+    }
 
     float layer = 0;  // the last draw's
     HRESULT draw(D3DPRIMITIVETYPE type, UINT prims, const void *verts, unsigned strideBytes,
@@ -346,6 +396,8 @@ struct IDirect3DDevice8::Context {
         if (s.depthTest != D3DCMP_EQUAL) layer = r[D3DRS_ALPHABLENDENABLE] ? 16 : layerOf(world, r[D3DRS_OBJECT_PART]);
         s.layer = layer;
         s.wireframe = r[D3DRS_FILLMODE] == D3DFILL_WIREFRAME;
+        if (r[D3DRS_WATER] && !u.screen && type == D3DPT_TRIANGLELIST &&
+            level(world, static_cast<const BYTE *>(verts), strideBytes, idx, count)) addWater(s);
         metal::draw(s, metal::Primitive(type-1), static_cast<const BYTE *>(verts) + first*strideBytes,
                     end-first, idx, count);
         return S_OK;

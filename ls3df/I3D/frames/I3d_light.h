@@ -70,6 +70,8 @@ public:
     virtual void __stdcall SetRange(float near1, float far1);
     virtual void __stdcall SetCone(float inner, float outer);
 #ifdef __APPLE__
+    const S_vector &GetDiffuse() const { return diffuse; }
+    const S_vector &GetColor() const { return color; }
     float SpotFactor(float cosine) const
     {
         if (cosine <= outer_cos || cosine < 0.0f)
