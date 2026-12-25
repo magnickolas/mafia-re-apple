@@ -94,6 +94,9 @@ public:
     }
 
 private:
+#ifdef __APPLE__
+    void PortLinkOpenLeaf();
+#endif
     E_state state;                      // 0x70 (PS2 0xf0, the name is ours)
     float angle;                        // 0x74, how far the door is open, 0 to max_angle (the name is ours)
     tDynamicCollObject coll;            // 0x78, the door's collision, a box (the name is ours)

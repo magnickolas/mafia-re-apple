@@ -12,6 +12,18 @@
 
 #include <string.h>
 
+#ifdef __APPLE__
+// Puts a door that stands open into the room its leaf is in, as SetState does when someone opens it. One that a mission
+// or a saved game opens at once stayed in its doorway's sector, and vanished with the doorway at the edge of the view.
+void C_door::PortLinkOpenLeaf()
+{
+    if (state == STATE_CLOSED || in_omni_sector || !frame->GetParent() || frame->GetParent()->GetType() != FRAME_SECTOR)
+        return;
+    S_vector leaf = (frame->GetWorldPos() + leaf_end * frame->GetMatrix()) * .5f;
+    act_mission->GetScene()->SetFrameSectorPos(frame, leaf);
+}
+#endif
+
 // The settings' defaults: a wooden door, opened by a quarter turn either way
 // FUNCTION: GAME 0x439290
 C_door::C_door()
@@ -383,6 +395,9 @@ void C_door::GameInit()
     }
 
     TurnFrame();
+#ifdef __APPLE__
+    PortLinkOpenLeaf();
+#endif
     SetActState(ACTSTATE_INACTIVE);
     door_flags |= DOORF_IN_GAMEINIT;
 }
@@ -561,6 +576,9 @@ bool C_door::SaveGameLoad(void **buf)
         }
     }
     TurnFrame();
+#ifdef __APPLE__
+    PortLinkOpenLeaf();
+#endif
     if (door_flags & DOORF_USING)
         act_mission->GetGame()->GetUsingObject().AddObject(GetUsingObject());
     else
@@ -583,6 +601,9 @@ void C_door::SetOpenAngle(float open)
     angle = open * max_angle;
     state = STATE_OPEN;
     TurnFrame();
+#ifdef __APPLE__
+    PortLinkOpenLeaf();
+#endif
 }
 
 // The point the door's leaf ends in, in the world
