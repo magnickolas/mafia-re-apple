@@ -1382,6 +1382,9 @@ void C_car::Update(uint time)
     // The beams come with the lamps, faded by the distance, not at once at 100 m
     if (dist < VEHICLE_LIGHTS_RANGE * VEHICLE_LIGHTS_RANGE)
         detail_flags |= VEHDETAIL_PROJECTORS;
+    // The far traffic isn't dark at night
+    if (g_farTraffic && traffic_car)
+        detail_flags |= VEHDETAIL_LIGHTS;
 #endif
     if (rendered && dist < 400.0f)
         detail_flags |= VEHDETAIL_WHEEL_RAYS;

@@ -20,6 +20,11 @@ class I3D_model;
 // The count of the names' order name_order holds (the name is ours)
 #define TRAFFIC_NAME_ORDER_SIZE 100
 
+#ifdef __APPLE__
+// An option: the traffic's cars come and go as far away as the camera sees, up to 450 m, and there are more of them
+extern bool g_farTraffic;
+#endif
+
 // The traffic's cars (PS2 C_traffic_car, C_trf_c.cpp), 0x26c bytes (PS2's 0x290): an actor of the mission's scene that
 // drives a set of cars (elems, taken from a pool per car name) along the mission's roads around the camera. The
 // functions are declared in PS2's order.
@@ -200,6 +205,14 @@ private:
     uint spawn_timer;                   // 0x260, a time in ms, which AI counts to 350
     uchar unknown_264[4];               // 0x264, between two dwords, nothing reads it
     uint lane_change_timer;                    // 0x268, a time in ms
+#ifdef __APPLE__
+    // The far traffic's (g_farTraffic): how much farther than the data's distances the cars go now, the cars the data
+    // asks for, and those wanted for the distance. num_elems is then the most there can be.
+    float far_scale;
+    int near_elems;
+    int wanted_elems;
+    void UpdateFarTraffic();
+#endif
 
 public:
     // The class's statics (PS2 names), the counts ChlupatejVystrik and MafianVystrik count down

@@ -13,6 +13,7 @@ struct Options {
     bool mods = true;       // the game folder's Mods folder is used
     bool steadyHeadlights = true;   // lit by the pixel, not by the vertex
     bool softHeadlights = false;  // without the streaks of the original's light
+    bool farTraffic = false;      // cars up to 450 m away, and more of them
     bool farView = false;         // the city drawn up to 600 m away
     bool water = false;           // open water ripples and takes the sky's colour
     bool modernCameraFoot = false;  // looking around moves the camera round the player
