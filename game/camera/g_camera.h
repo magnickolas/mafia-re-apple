@@ -191,6 +191,10 @@ public:
     float car_pitch = 0.0f;
     float car_idle = 0.0f;
     float car_aim = 0.0f;
+    // The turn still to come (the movements reach the view over a few frames), and for how long the mouse has moved
+    float car_turn_x = 0.0f;
+    float car_turn_y = 0.0f;
+    float car_moving = 0.0f;
     float tick_time = 0.0f;
     // The direction the camera on foot is behind
     S_vector WalkDir() const;

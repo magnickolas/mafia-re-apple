@@ -226,7 +226,7 @@ void G_Camera::Reset()
     needLookFromEyes = 0.0f;
 #ifdef __APPLE__
     walk_orbit = walk_free = false;
-    car_yaw = car_pitch = car_idle = car_aim = 0.0f;
+    car_yaw = car_pitch = car_idle = car_aim = car_turn_x = car_turn_y = car_moving = 0.0f;
 #endif
 }
 
@@ -398,7 +398,7 @@ void G_Camera::Tick(uint time)
     if (mode_changed)
     {
         // A new camera starts behind the player or the car
-        car_yaw = car_pitch = car_idle = car_aim = 0.0f;
+        car_yaw = car_pitch = car_idle = car_aim = car_turn_x = car_turn_y = car_moving = 0.0f;
         if (player)
             walk_yaw = (float)atan2(player->GetDir().x, player->GetDir().z);
     }
@@ -1096,12 +1096,32 @@ void G_Camera::OrbitCar(S_vector &target, S_vector &look)
         }
         fire = controls.GetValue(CTRL_FIRE, 0) > .25f || controls.GetValue(CTRL_FIRE + CTRL_SECONDARY, 0) > .25f;
     }
+    // Without a crosshair the view leaves the road gently: the first movements after a pause count for less, and each is
+    // spread over a few frames. Aimed, it follows the mouse exactly.
+    const float PAUSE = 0.5f, SOFT_START = 0.35f, FIRST_SHARE = 0.2f, SPREAD = 0.06f;
+    if (x != 0.0f || y != 0.0f)
+    {
+        if (car_idle > PAUSE)
+            car_moving = 0.0f;
+        car_moving += tick_time;
+        if (car_aim == 0.0f)
+        {
+            float share = Min(1.0f, FIRST_SHARE + (1.0f - FIRST_SHARE) * car_moving / SOFT_START);
+            x *= share;
+            y *= share;
+        }
+    }
     if (x != 0.0f || y != 0.0f || fire)
         car_idle = 0.0f;
     else
         car_idle += tick_time;
-    car_yaw = (float)remainder(car_yaw + x, 2 * PI);
-    car_pitch += y;
+    car_turn_x += x;
+    car_turn_y += y;
+    float part = car_aim > 0.0f ? 1.0f : 1.0f - (float)exp(-tick_time / SPREAD);
+    car_yaw = (float)remainder(car_yaw + car_turn_x * part, 2 * PI);
+    car_pitch += car_turn_y * part;
+    car_turn_x -= car_turn_x * part;
+    car_turn_y -= car_turn_y * part;
     if (car_idle > RETURN_AFTER)
     {
         float ease = Min(1.0f, (car_idle - RETURN_AFTER) / RETURN_EASE);
