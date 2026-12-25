@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include "headlights.h"
 
 struct SDL_Window;
 namespace metal {
@@ -37,6 +38,8 @@ struct State {
     float zmin, zmax;
     const Water *water;  // drawn as moving water, with the sky over it; or null
     void *sky;
+    const mafia::Spots *spots;  // lights it by the pixel; or null
+    const float *normals;       // with spots: three floats for each of the vertices
 };
 enum Primitive { Points, Lines, LineStrip, Triangles, TriangleStrip };
 

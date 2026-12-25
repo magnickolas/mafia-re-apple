@@ -149,6 +149,47 @@ fragment float4 shade(Raster v [[stage_in]], constant Uniforms &u [[buffer(0)]],
     return fogged(u, combined(u, v.diffuse, v.coords, t0, t1, s0, s1, 0), v.position.w, v.fog);
 }
 
+// The same with the player's headlights by the pixel (g_steadyHeadlights). headlights.h mirrors Spot.
+struct Spot {
+    packed_float3 pos; float near;       // relative to the eye
+    packed_float3 dir; float far;
+    packed_float3 color; float fade;
+    float outer, inner, cone, on;
+};
+struct SpotRaster {
+    float4 position [[position, invariant]];
+    float4 diffuse;
+    float4 coords;
+    float fog;
+    float3 fromEye, normal;              // in the model's space
+};
+vertex SpotRaster transformSpots(uint index [[vertex_id]], device const uint *data [[buffer(0)]],
+                                 constant Uniforms &u [[buffer(1)]], device const packed_float3 *normals [[buffer(2)]]) {
+    Raster v = transformed(index, data, u);
+    device const uint *p = data + (index - u.first) * u.stride;
+    return {v.position, v.diffuse, v.coords, v.fog, as_type<float3>(uint3(p[0], p[1], p[2])) - u.eye.xyz,
+            float3(normals[index - u.first])};
+}
+fragment float4 shadeSpots(SpotRaster v [[stage_in]], constant Uniforms &u [[buffer(0)]],
+                           constant Spot *spots [[buffer(1)]],
+                           texture2d<float> t0 [[texture(0)]], texture2d<float> t1 [[texture(1)]],
+                           sampler s0 [[sampler(0)]], sampler s1 [[sampler(1)]]) {
+    // LightVertex's sum (T_l.cpp)
+    float3 normal = normalize(v.normal), light = 0;
+    for (uint i = 0; i < 4 && spots[i].on != 0; ++i) {
+        constant Spot &s = spots[i];
+        float3 to = float3(s.pos) - v.fromEye;
+        float distance = length(to);
+        to /= max(distance, 0.0001f);
+        float cosine = dot(float3(s.dir), to);
+        float part = saturate(dot(normal, to)) * saturate(min(1.0f, (s.far - distance) * s.fade));
+        part *= cosine >= s.inner ? 1 : saturate((cosine - s.outer) * s.cone);
+        light += float3(s.color) * part;
+    }
+    float4 diffuse = float4(saturate(v.diffuse.rgb + light), v.diffuse.a);
+    return fogged(u, combined(u, diffuse, v.coords, t0, t1, s0, s1, 0), v.position.w, v.fog);
+}
+
 struct Blit { float4 position [[position]]; float2 uv; };
 vertex Blit fullscreen(uint i [[vertex_id]]) {
     float2 p = float2((i << 1) & 2, i & 2);

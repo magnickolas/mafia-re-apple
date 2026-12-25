@@ -2,6 +2,9 @@
 
 #include "I3D/I3d_common.h"
 #include "I3D/frames/I3d_frame.h"
+#ifdef __APPLE__
+#include "headlights.h"
+#endif
 
 // A light's type (PS2 type; the values are Insanity3D's I3DLIGHT_*, whose order the PC's lighting code agrees with)
 enum I3D_LIGHTTYPE {
@@ -78,6 +81,11 @@ public:
             return 0.0f;
         return cosine >= inner_cos ? 1.0f : (cosine - outer_cos) * cone_scale;
     }
+    // A headlight, or another spot that lights the lightmapped objects as it moves
+    bool IsMovingSpot() const { return ltype == I3DLIGHT_SPOT && mode & I3DLIGHTMODE_DYNAMIC_LM; }
+    // The spot in an object's space as LightingProcess has it, inv being the object's inverse matrix and color the
+    // object's; false where it doesn't reach the object
+    bool GetSpot(mafia::Spot &out, const I3D_bsphere &object, const S_matrix &inv, const S_vector &object_color);
 #endif
 
     C_list<I3D_sector *> sectors;       // 0x140, the sectors it lights (Insanity3D's light_sectors)

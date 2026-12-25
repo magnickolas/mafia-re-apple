@@ -3,6 +3,9 @@
 #include "I3D/I3d_common.h"
 #include "I3D/visuals/I3d_visual.h"
 #include "I3D/mesh/I3d_mesh.h"
+#ifdef __APPLE__
+#include <vector>
+#endif
 
 // lod::Create's flags (PC only, the names are guesses). The low bits are the vertices' layout, which SetUV takes too.
 #define LODC_FORMAT 0x7
@@ -40,6 +43,9 @@ public:
     bool dirty;                         // 0x2c, to update (I3D_object::UpdateVertices)
     bool alpha_dirty;                   // 0x2d, the alpha changed (SetTransparency; the name is a guess)
     uchar alpha;                        // 0x2e, of the colors LightingProcess wrote, 0xff
+#ifdef __APPLE__
+    std::vector<S_vector> normals;      // the vertices', for g_steadyHeadlights
+#endif
 };
 
 // SYNTHETIC: LS3DF 0x10036cb0
@@ -86,6 +92,9 @@ public:
 protected:
     // Like SetTransparency, for fade (PC only, the name is a guess)
     void m_SetLastLodDistTransparency(float f);
+#ifdef __APPLE__
+    bool SetSpots(I3D_sector *sector, I3D_mesh_level *level);
+#endif
 
 public:
     // Insanity3D's name; the game's by reference (see I3D_frame::SetRot)

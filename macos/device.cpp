@@ -320,6 +320,7 @@ struct IDirect3DDevice8::Context {
         s.sky = sky;
     }
 
+    mafia::Spots spots;
     float layer = 0;  // the last draw's
     HRESULT draw(D3DPRIMITIVETYPE type, UINT prims, const void *verts, unsigned strideBytes,
                  const uint16_t *idx, size_t limit) {
@@ -398,6 +399,15 @@ struct IDirect3DDevice8::Context {
         s.wireframe = r[D3DRS_FILLMODE] == D3DFILL_WIREFRAME;
         if (r[D3DRS_WATER] && !u.screen && type == D3DPT_TRIANGLELIST &&
             level(world, static_cast<const BYTE *>(verts), strideBytes, idx, count)) addWater(s);
+        else if (r[D3DRS_SPOTS] && !u.screen) {
+            spots = mafia::spots;
+            for (auto &spot : spots.spots) {
+                if (!spot.on) break;
+                for (int j=0; j<3; ++j) spot.pos[j] -= u.eye[j];
+            }
+            s.spots = &spots;
+            s.normals = mafia::spotNormals + 3*first;
+        }
         metal::draw(s, metal::Primitive(type-1), static_cast<const BYTE *>(verts) + first*strideBytes,
                     end-first, idx, count);
         return S_OK;

@@ -11,6 +11,7 @@ struct Options {
     bool movingEyes = true;  // the original close-up models, not the patch's
     bool scratches = true;  // car scratches drawn, as before the patch
     bool mods = true;       // the game folder's Mods folder is used
+    bool steadyHeadlights = true;   // lit by the pixel, not by the vertex
     bool softHeadlights = false;  // without the streaks of the original's light
     bool farView = false;         // the city drawn up to 600 m away
     bool water = false;           // open water ripples and takes the sky's colour

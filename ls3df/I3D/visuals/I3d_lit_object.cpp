@@ -2068,8 +2068,20 @@ void I3D_lit_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
             SetVertexFormat(l->vb.buffer->vertex_format);
             m_pD3DDevice8->SetStreamSource(0, vb, l->vb.buffer->stride);
             m_pD3DDevice8->SetIndices(l->m_IB.ib, l->vb.base);
+#ifdef __APPLE__
+            const bool spots = g_steadyHeadlights && !(vis_flags & VISF_AVERAGE_LIGHT) &&
+                (int)l->normals.size() == num_verts && SetSpots(help->sector, mesh->levels[lod_index]);
+            if (spots) {
+                mafia::spotNormals = &l->normals[0].x;
+                m_pD3DDevice8->SetRenderState(D3DRS_SPOTS, TRUE);
+            }
+#endif
             m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, l->m_IB.base + help->first,
                 fg->num_faces);
+#ifdef __APPLE__
+            if (spots)
+                m_pD3DDevice8->SetRenderState(D3DRS_SPOTS, FALSE);
+#endif
             if (reset & RESET_TEXCOORDINDEX)
                 m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
         } else {
@@ -2273,6 +2285,13 @@ bool litLod::Create(I3D_mesh_level *level, I3D_mesh_object *mesh, uint flags)
             *(S_vector *)&v->x = verts[m_pVI[i].vertex].pos;
             v++;
         }
+#ifdef __APPLE__
+        if (g_steadyHeadlights) {
+            normals.resize(m_numLVertices);
+            for (int i = 0; i < m_numLVertices; i++)
+                normals[i] = verts[m_pVI[i].vertex].normal;
+        }
+#endif
     } else {
         if (!dirty || !m_PosVB.buffer) {
             if (!cVBMan.m_Alloc(D3DFVF_XYZ, D3DUSAGE_SOFTWAREPROCESSING, sizeof(S_vector), m_numLVertices, m_PosVB,

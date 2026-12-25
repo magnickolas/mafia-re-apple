@@ -47,6 +47,8 @@ constexpr DWORD TEXCOORD_PROJECTED = 2;
 constexpr D3DRENDERSTATETYPE D3DRS_OBJECT_PART = D3DRENDERSTATETYPE(255);
 // Another: what is drawn has the texture of water, which moves if it lies flat (--water)
 constexpr D3DRENDERSTATETYPE D3DRS_WATER = D3DRENDERSTATETYPE(254);
+// Another: mafia::spots light what is drawn (g_steadyHeadlights)
+constexpr D3DRENDERSTATETYPE D3DRS_SPOTS = D3DRENDERSTATETYPE(253);
 
 struct IDirect3DTexture8 : D3DResource {
     std::vector<IDirect3DSurface8 *> levels;

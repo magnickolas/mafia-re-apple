@@ -421,6 +421,32 @@ red_ok:
 }
 #pragma warning(pop)
 
+#ifdef __APPLE__
+bool g_steadyHeadlights = true;
+mafia::Spots mafia::spots;
+const float *mafia::spotNormals;
+
+bool I3D_light::GetSpot(mafia::Spot &out, const I3D_bsphere &object, const S_matrix &inv, const S_vector &object_color)
+{
+    if (!IsOn() || IsAbsMrgZero(power))
+        return false;
+    const float reach = object.radius + bsphere.radius;
+    if (reach * reach <= (object.pos - bsphere.pos).Magnitude2())
+        return false;
+    const S_vector pos = w_pos * inv;
+    S_vector dir = -w_dir.RotateByMatrix(inv);
+    dir.Normalize();
+    const float scale = inv.GetUScale();
+    const float near1 = scale * range_n, far1 = scale * range_f;
+    // As the vertices' colors, which are of 128 too
+    const float full = 128.0f / 255.0f;
+    out = {{pos.x, pos.y, pos.z}, near1, {dir.x, dir.y, dir.z}, far1,
+        {full * object_color.x * color.x, full * object_color.y * color.y, full * object_color.z * color.z},
+        far1 > near1 ? 1.0f / (far1 - near1) : 0.0f, outer_cos, inner_cos, cone_scale, 1.0f};
+    return true;
+}
+#endif
+
 // Lights a mesh level's vertices for an object: picks up to 8 of the current sector's lights of the mode (with their
 // position and direction in the object's space, m being the object's inverse world matrix), and writes each vertex's
 // color, or the average of them all for VISF_AVERAGE_LIGHT, unless the lights are the ones rec was lit by. Returns
@@ -469,6 +495,12 @@ bool LightingProcess(void *dst, uint dst_stride, I3D_mesh_level *level, const vo
         pTempLight = *lp;
         if (!(pTempLight->mode & mode) || !pTempLight->IsOn())
             continue;
+#ifdef __APPLE__
+        // By the pixel instead: the objects' and lit objects' m_RenderFGroup
+        if (g_steadyHeadlights && pTempLight->IsMovingSpot() && !(obj->vis_flags & VISF_AVERAGE_LIGHT) &&
+                (mode == I3DLIGHTMODE_DYNAMIC_LM || obj->GetVisualType() == I3D_VISUAL_OBJECT))
+            continue;
+#endif
         if (IsAbsMrgZero(pTempLight->power))
             continue;
         switch (pTempLight->ltype) {

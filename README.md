@@ -34,6 +34,7 @@ For the decompilation itself and the byte-exact Windows build, see the
 - **Options**, each of which can be turned off:
   - moving eyes in close-ups, as [Mafia FusionFix](https://github.com/ThirteenAG/WidescreenFixesPack) restores them;
   - visible car scratches;
+  - headlights that stay in front of the car;
   - smooth headlights, without the streaks of the original's;
   - a farther view of the city;
   - a frame limit other than the original 60;
@@ -128,6 +129,7 @@ Command–Return toggles fullscreen.
 | `--no-sound` | Run without audio. |
 | `--static-eyes` | Keep the patched models' fixed eyes. |
 | `--no-scratches` | Keep car scratches invisible, as the original. |
+| `--no-steady-headlights` | Light the road with your headlights as the original: a glow comes and goes beside and behind the car. |
 | `--no-mods` | Ignore the game folder's `Mods` folder. |
 | `--soft-headlights` | Smooth the streaks in the headlights' light. |
 | `--far-view` | Show the city up to 600 m away, whatever the draw distance. Needs a faster processor. |
@@ -175,7 +177,7 @@ The options live in the iOS Settings app, under **Apps → Mafia**, and take eff
 | Resolution | Screen (default), Half screen, 1080p TV, 720p TV |
 | Antialiasing | Off, 2×, 4× (default) |
 | Frame limit | 30, 40, 60 (original, default), 120, Off |
-| Movies, Moving eyes, Car scratches, Mods, Room reverb, Vibration | on by default |
+| Movies, Moving eyes, Car scratches, Steady headlights, Mods, Room reverb, Vibration | on by default |
 | Soft headlights, Far view, Water effects, Immortal Tommy, Paulie and Sam | off by default |
 | Game on AirPlay display | on: the external display becomes the game's screen; off: it mirrors the device |
 | MIDI mouse adapter | on by default |

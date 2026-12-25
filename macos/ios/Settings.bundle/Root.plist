@@ -66,6 +66,12 @@
 		</dict>
 		<dict>
 			<key>Type</key><string>PSToggleSwitchSpecifier</string>
+			<key>Title</key><string>Steady headlights</string>
+			<key>Key</key><string>steady_headlights</string>
+			<key>DefaultValue</key><true/>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSToggleSwitchSpecifier</string>
 			<key>Title</key><string>Far view</string>
 			<key>Key</key><string>far_view</string>
 			<key>DefaultValue</key><false/>

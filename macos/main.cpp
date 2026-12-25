@@ -29,6 +29,7 @@ namespace mafia { Options options; unsigned frame; }
 extern bool g_immortalHeroes;  // game/actors/C_human.cpp
 extern bool g_restoreEyes;     // rw_data/rw_data.cpp
 extern bool g_softHeadlights;  // game/vehicles/C_Vehicle.cpp
+extern bool g_steadyHeadlights;  // ls3df/I3D/render/T_l.cpp
 extern bool g_farView;         // game/mission/Mission.cpp
 extern bool g_waterEffects;    // macos/water.cpp
 extern bool g_modernCameraFoot, g_modernCameraCar;  // game/camera/g_camera.cpp
@@ -113,6 +114,7 @@ int main(int argc, char **argv) {
     g_restoreScratches = device.scratches;
     mods = device.mods;
     g_softHeadlights = device.softHeadlights;
+    g_steadyHeadlights = device.steadyHeadlights;
     g_farView = device.farView;
     g_waterEffects = device.water;
     g_modernCameraFoot = device.modernCameraFoot;
@@ -138,6 +140,7 @@ int main(int argc, char **argv) {
         else if (flag == "--no-scratches") g_restoreScratches = false;
         else if (flag == "--no-mods") mods = false;
         else if (flag == "--soft-headlights") g_softHeadlights = true;
+        else if (flag == "--no-steady-headlights") g_steadyHeadlights = false;
         else if (flag == "--far-view") g_farView = true;
         else if (flag == "--water") g_waterEffects = true;
         else if (flag == "--modern-camera-foot") g_modernCameraFoot = true;
@@ -172,7 +175,7 @@ int main(int argc, char **argv) {
         else if (i+1 < argc && flag == "--step-ms" && positive(argv[++i], opts.step)) {}
         else {
             const std::string usage = std::string("Usage: Mafia ") + "[--assets DIR] [--profile DIR] [--no-movies] [--tutorial] [--no-sound] [--no-reverb] [--no-vibration] [--headless]"
-                " [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed] [--fps N|off] [--immortal] [--static-eyes] [--no-scratches] [--no-mods] [--soft-headlights] [--far-view] [--water] [--modern-camera-foot] [--modern-camera-car] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]";
+                " [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed] [--fps N|off] [--immortal] [--static-eyes] [--no-scratches] [--no-mods] [--no-steady-headlights] [--soft-headlights] [--far-view] [--water] [--modern-camera-foot] [--modern-camera-car] [--msaa 1|2|4] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]";
             if (flag == "--help") { printf("%s\n", usage.c_str()); return 0; }
             return fail("Unknown option " + std::string(flag) + "\n\n" + usage);
         }

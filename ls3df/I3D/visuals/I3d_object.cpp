@@ -648,6 +648,13 @@ void I3D_object::m_AddFGroups()
         l->lights_changed = (uint)-1;
         l->light_key = (uint)-1;
         created = true;
+#ifdef __APPLE__
+        if (g_steadyHeadlights) {
+            l->normals.resize(num_verts);
+            for (int i = 0; i < num_verts; i++)
+                l->normals[i] = verts[i].normal;
+        }
+#endif
         if (vis_flags & VISF_TEXTURE_LOD)
             vis_flags |= VISF_LOD_CHANGED;
     }
@@ -853,6 +860,43 @@ void I3D_object::m_AddFGroups()
     }
 }
 
+#ifdef __APPLE__
+// The headlights that reach the object, for the shader (g_steadyHeadlights); false where none does
+bool I3D_object::SetSpots(I3D_sector *sector, I3D_mesh_level *level)
+{
+    // The sector's, found once a frame: it can have many lights that aren't
+    static std::vector<I3D_light *> moving;
+    static I3D_sector *last;
+    static uint number;
+    if (!sector)
+        return false;
+    if (last != sector || number != RenderNumber) {
+        moving.clear();
+        for (uint i = 0; i < sector->lights.size(); i++) {
+            if (sector->lights[i]->IsMovingSpot() && sector->lights[i]->IsOn())
+                moving.push_back(sector->lights[i]);
+        }
+        last = sector;
+        number = RenderNumber;
+    }
+    if (moving.empty())
+        return false;
+    // The object's color, as LightingProcess has it
+    I3D_material *mat = level->fgroups->GetMaterial();
+    S_vector color(lightness, lightness, lightness);
+    if (mat && (!(level->GetFlags() & MESHF_TEXTURE) || level->GetFlags() & MESHF_KEEP_DIFFUSE))
+        color = S_vector(color.x * mat->diffuse.x, color.y * mat->diffuse.y, color.z * mat->diffuse.z);
+    int n = 0;
+    for (I3D_light *light : moving) {
+        if (n < mafia::Spots::most && light->GetSpot(mafia::spots.spots[n], GetWBoundVolume().bsphere, GetInvMatrix(), color))
+            n++;
+    }
+    if (n < mafia::Spots::most)
+        mafia::spots.spots[n].on = 0.0f;
+    return n > 0;
+}
+#endif
+
 // Renders a face group m_AddFGroups queued: the material's states, its texture and environment map (in one pass, or in
 // two where the hardware can't blend them, without HWCAPS_SINGLEPASS), and a fog pass that renders the fog color over
 // the face group with the vertices' fog in their alpha (SwapBytes) The cull mode goes through render.h's
@@ -982,7 +1026,21 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
         SetVertexFormat(l->vb.buffer->vertex_format);
         m_pD3DDevice8->SetStreamSource(0, vb, l->vb.buffer->stride);
         m_pD3DDevice8->SetIndices(fg->ib.ib, l->vb.base);
+#ifdef __APPLE__
+        I3D_object *lit = vis_flags & VISF_PROXY ? (I3D_object *)m_UserData : this;
+        const bool spots = g_steadyHeadlights && !(lit->vis_flags & VISF_AVERAGE_LIGHT) &&
+            (int)l->normals.size() == num_verts &&
+            lit->SetSpots(h->sector, lit->mesh->levels[l == lit->lods[0] ? 0 : lit->cur_lod]);
+        if (spots) {
+            mafia::spotNormals = &l->normals[0].x;
+            m_pD3DDevice8->SetRenderState(D3DRS_SPOTS, TRUE);
+        }
+#endif
         m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fg->ib.base, fg->num_faces);
+#ifdef __APPLE__
+        if (spots)
+            m_pD3DDevice8->SetRenderState(D3DRS_SPOTS, FALSE);
+#endif
     } else {
         setNewColorOp1(D3DTOP_DISABLE);
         int base = l->vb.base;
