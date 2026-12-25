@@ -37,6 +37,18 @@ inline bool S_plane::Intersection(const S_vector &pos, const S_vector &dir, S_ve
     return true;
 }
 
+#ifdef __APPLE__
+// The pieces come to lie on each other at the same height: with z writes, rounding decides which of them hides the
+// others, in flickering patches. Without, all of them show through each other, and shadows and projected lights fall on
+// what is below only, not a second time on the pieces.
+static void LetOverlap(I3D_visual *vis)
+{
+    vis->vis_flags |= VISF_NO_ZWRITE;
+    vis->SetShadowMode(SHADOW_MODE_0);
+    vis->SetProjectorMode(SHADOW_MODE_0);
+}
+#endif
+
 // Makes a pane whose pieces are all out a single object again: one object per parent frame of the pieces, at the
 // middle of their positions, whose mesh has the pieces' triangles in the object's space. The pieces are released.
 // FUNCTION: GAME 0x5605c0
@@ -154,6 +166,9 @@ bool PrepareGlassSingleObject(S_DICE &dice)
         ((I3D_object *)obj)->SetMesh(mesh, false);
         mesh->Release();
         ((I3D_object *)obj)->UpdateVertices(0);
+#ifdef __APPLE__
+        LetOverlap((I3D_visual *)obj);
+#endif
         obj->Update();
         dice.frames.insert(dice.frames.end(), obj);
     }
@@ -440,6 +455,9 @@ void C_Break_plain_glass::BreakGlass(I3D_frame *frm, const S_vector *dir, const 
             dice.objs[i].ground_normal = normal;
             dice.objs[i].ground = ground;
             C_actor::DebustizeFrame(vis);
+#ifdef __APPLE__
+            LetOverlap(vis);
+#endif
             vis->SetOn(true);
             act_mission->GetScene()->SetFrameSector(vis);
             vis->Update();

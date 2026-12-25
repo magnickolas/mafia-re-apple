@@ -12,6 +12,10 @@
 #include "IGraph/IGraph.h"
 #include "ISound/ISound.h"
 #include <mmsystem.h>
+#ifdef __APPLE__
+#include <algorithm>
+#include <vector>
+#endif
 
 // Set at the start, so the first Render recomputes all the geometry (the driver's SetState sets it again). The file's
 // .data starts with it and two floats nothing references (PS2 has neither).
@@ -865,6 +869,64 @@ void I3D_driver::BuildAllVBuffers(I3D_scene *scene)
     AddFGHlpStruct.Clear();
 }
 
+#ifdef __APPLE__
+// The maps have see-through pictures lying flat on a floor at the same height, partly on each other: with z writes,
+// rounding decides where the second one drawn shows, in flickering patches. These get VISF_NO_ZWRITE, and the shadows and
+// projected lights fall on the floor only, not a second time on them.
+static void FindFlatOverlaps()
+{
+    static std::vector<I3D_visual *> flat;
+    ADD_FG_HELP_STRUCT &h = AddFGHlpStruct;
+    flat.clear();
+    for (int i = h.num_opaque; i < h.fgroups.size(); i++) {
+        I3D_visual *vis = h.fgroups[h.sort[i]].vis;
+        if (!(vis->vis_flags & VISF_OBJECT))
+            continue;
+        const I3D_bbox &box = vis->GetWBoundVolume().bbox;
+        if (box.max.y - box.min.y < .005f && (flat.empty() || flat.back() != vis))
+            flat.push_back(vis);
+    }
+    for (size_t i = 1; i < flat.size(); i++) {
+        const I3D_bbox &a = flat[i]->GetWBoundVolume().bbox;
+        for (size_t j = 0; j < i; j++) {
+            const I3D_bbox &b = flat[j]->GetWBoundVolume().bbox;
+            if (flat[i] == flat[j] || flat[i]->vis_flags & flat[j]->vis_flags & VISF_NO_ZWRITE ||
+                fabsf(a.min.y - b.min.y) > .002f || Min(a.max.x, b.max.x) - Max(a.min.x, b.min.x) < .01f ||
+                Min(a.max.z, b.max.z) - Max(a.min.z, b.min.z) < .01f)
+                continue;
+            for (I3D_visual *vis : {flat[i], flat[j]}) {
+                vis->vis_flags |= VISF_NO_ZWRITE;
+                vis->SetShadowMode(SHADOW_MODE_0);
+                vis->SetProjectorMode(SHADOW_MODE_0);
+            }
+        }
+    }
+}
+
+// Overlapping visuals that don't write z (VISF_NO_ZWRITE) blend in the order they are drawn, and the smallest move of
+// the camera can swap two at nearly the same distance: those next to each other in the sorted order get one that stays,
+// their addresses'. Their place among the other transparent face groups doesn't change.
+static void KeepOverlapOrder()
+{
+    static std::vector<int> run;
+    ADD_FG_HELP_STRUCT &h = AddFGHlpStruct;
+    int size = h.fgroups.size();
+    for (int i = h.num_opaque; i < size; i++) {
+        run.clear();
+        while (i < size && h.fgroups[h.sort[i]].vis->vis_flags & VISF_NO_ZWRITE)
+            run.push_back(h.sort[i++]);
+        if (run.size() < 2)
+            continue;
+        std::sort(run.begin(), run.end(), [&h](int a, int b) {
+            I3D_visual *va = h.fgroups[a].vis, *vb = h.fgroups[b].vis;
+            return va != vb ? va < vb : a < b;
+        });
+        for (int j = 0; j < (int)run.size(); j++)
+            h.sort[i - (int)run.size() + j] = run[j];
+    }
+}
+#endif
+
 // Draws the queued face groups in their sorted order: the opaque ones first, then the weather, then the transparent
 // ones from the last back, then the weather again, each in its sector's fog (PS2 name; inlined everywhere)
 inline void I3D_driver::m_DrawAllSortedFG()
@@ -909,6 +971,10 @@ inline void I3D_driver::m_DrawAllSortedFG()
     if (GlobalDrawWeather && !renderCB)
         pCurrentScene->m_RenderWeatherSystem();
     if (AddFGHlpStruct.num_transparent) {
+#ifdef __APPLE__
+        FindFlatOverlaps();
+        KeepOverlapOrder();
+#endif
         for (int j = AddFGHlpStruct.fgroups.size() - 1; j >= AddFGHlpStruct.num_opaque; j--) {
             RENDER_FG_HELP_STRUCT *rfg = &AddFGHlpStruct.fgroups[AddFGHlpStruct.sort[j]];
             I3D_light *fog = rfg->sector->fog_light;
