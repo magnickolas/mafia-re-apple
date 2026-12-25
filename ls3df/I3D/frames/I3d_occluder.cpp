@@ -13,6 +13,9 @@
 
 // <new> declares operator delete throw(), so VC6 sets no EH state before the tree's destructor in Build
 #include <new>
+#ifdef __APPLE__
+#include <vector>
+#endif
 
 // An edge of a face, for XSBTree (PS2 type, 8 bytes; the member names are guesses)
 struct TRISIDE2 {
@@ -484,6 +487,37 @@ static void CullOcclsEachOther(I3D_sector *sct)
     }
 }
 
+#ifdef __APPLE__
+// Some buildings have windows with holes and, right behind them, a plain inner surface to stop the view. An occluder
+// drawn a little too large around such a building hides the inner surface while the walls stick out and stay: the
+// windows then show the sky and the houses behind. So what lies within a rendered part of the same model that can be
+// seen through is rendered with it.
+static bool IsSeenThroughSibling(I3D_frame *frm)
+{
+    if (frm->GetType() != FRAME_VISUAL || ((I3D_visual *)frm)->GetVisualType() != I3D_VISUAL_OBJECT ||
+            !frm->m_pParent || frm->m_pParent->GetType() != FRAME_MODEL)
+        return false;
+    const I3D_bbox &in = frm->GetHRBoundVolumeW().bbox;
+    for (I3D_frame *f = frm->m_pParent->m_pChild; f; f = f->m_pNext) {
+        if (f == frm || f->m_RenderNumber != RenderNumber || f->GetType() != FRAME_VISUAL ||
+                ((I3D_visual *)f)->GetVisualType() != I3D_VISUAL_OBJECT)
+            continue;
+        const I3D_bbox &out = f->GetHRBoundVolumeW().bbox;
+        if (in.min.x < out.min.x || in.min.y < out.min.y || in.min.z < out.min.z || in.max.x > out.max.x ||
+                in.max.y > out.max.y || in.max.z > out.max.z)
+            continue;
+        I3D_mesh_object *mesh = ((I3D_object *)f)->GetMesh();
+        if (!mesh || !mesh->levels[0])
+            continue;
+        for (I3D_face_group *fg = mesh->levels[0]->fgroups; fg; fg = fg->next) {
+            if (fg->material && fg->material->flags & (MATF_CKEY_ALPHA | MATF_TXT_ALPHA))
+                return true;
+        }
+    }
+    return false;
+}
+#endif
+
 // The visuals to render along the sector's chain that an occluder of pPOISector hides aren't rendered: their render
 // number goes back. A sphere is visible past an occluder when it reaches in front of a face plane (if it reaches past
 // depth_plane) or of a side plane. The tests are written out, as PS2's (no Dot), and the render number to go back to
@@ -496,6 +530,10 @@ static void POIS_EnumProc(I3D_sector *sct)
 {
     if (!pPOISector->occluders)
         return;
+#ifdef __APPLE__
+    static std::vector<I3D_frame *> hidden;
+    hidden.clear();
+#endif
     for (I3D_frame *f = sct; f; f = f->m_pNextVisual) {
         int rn = RenderNumber - 1;
         if (f->m_RenderNumber != RenderNumber)
@@ -535,8 +573,23 @@ static void POIS_EnumProc(I3D_sector *sct)
             }
         }
         if (!vis)
+#ifdef __APPLE__
+        {
+            hidden.push_back(f);
+#endif
             f->m_RenderNumber = rn;
+#ifdef __APPLE__
+        }
+#endif
     }
+#ifdef __APPLE__
+    for (I3D_frame *f : hidden) {
+        if (!IsSeenThroughSibling(f))
+            continue;
+        // It is still linked in the sector's chain, so its number is all it takes to render it
+        f->m_RenderNumber = RenderNumber;
+    }
+#endif
 }
 
 // The occluders made of a hull the sector's flag turns off, then the rest hide the sector's visuals
