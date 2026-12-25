@@ -15,7 +15,7 @@ import subprocess
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("exe", type=Path)
 parser.add_argument("app", type=Path)
-parser.add_argument("--version", default="0.2.15")
+parser.add_argument("--version", default="0.2.16")
 parser.add_argument("--icon", type=Path, help="1024x1024 PNG for the app icon")
 parser.add_argument("--licenses", type=Path, help="licence texts of the bundled libraries, from deps.sh")
 args = parser.parse_args()
