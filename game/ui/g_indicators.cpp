@@ -3954,6 +3954,11 @@ void G_IndicatorsClass::DrawAll()
         verts[3].color = fade_color;
         verts[3].u = 1.0f;
         verts[3].v = 1.0f;
+#ifdef __APPLE__
+        // The first pixels' centres are at 0: from there, the quad covers half of them, and multisampling lets the scene
+        // shine through along the left and upper edges
+        verts[0].x = verts[0].y = verts[2].x = verts[1].y = -1.0f;
+#endif
         igraph->SetTexture(fade_texture);
         igraph->DrawPrimitiveList(PT_TRIANGLESTRIP, 2, verts, LS3D_STREAM_TLVERTEX);
     }
