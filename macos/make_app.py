@@ -154,6 +154,16 @@ if args.licenses:
         "FFmpeg and OpenAL Soft are separate libraries in Contents/Frameworks, so they can be replaced with\n"
         "other builds of the same versions. macos/ios/deps.sh (SDK=macosx) in the source repository builds them.\n")
 
+# FFmpeg records its configure line, which names the builder's folders: write over them, keeping the length
+private = [os.fsencode(path) for path in (Path(__file__).resolve().parents[1], Path.home())]
+for binary in [exe, *frameworks.iterdir()]:
+    data = binary.read_bytes()
+    clean = data
+    for path in private:
+        clean = clean.replace(path, b"/" + b"_" * (len(path) - 1))
+    if clean != data:
+        binary.write_bytes(clean)
+
 # install_name_tool invalidates signatures. Apple Silicon needs at least an ad-hoc one.
 for lib in frameworks.iterdir():
     run("codesign", "--force", "--sign", "-", str(lib))

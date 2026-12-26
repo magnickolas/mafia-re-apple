@@ -98,6 +98,8 @@ target_sources(ls3df PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/water.cpp")
 target_sources(game PRIVATE collision.cpp cars.cpp diagnostics.cpp pad_controls.cpp vibration.cpp)
 
 if(IOS)
+    # Its libraries are static: a search path would only publish the builder's folders
+    set_target_properties(Mafia PROPERTIES SKIP_BUILD_RPATH ON)
     # An unsigned .ipa without game data: cmake --build build/ios --target ipa
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
     add_custom_target(ipa
