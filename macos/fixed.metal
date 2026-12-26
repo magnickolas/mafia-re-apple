@@ -170,6 +170,12 @@ vertex SpotRaster transformSpots(uint index [[vertex_id]], device const uint *da
     return {v.position, v.diffuse, v.coords, v.fog, as_type<float3>(uint3(p[0], p[1], p[2])) - u.eye.xyz,
             float3(normals[index - u.first])};
 }
+// How much of the spot's light gets this far and this far aside, to being the direction towards it
+float reaching(constant Spot &s, float3 to, float distance) {
+    float cosine = dot(float3(s.dir), to);
+    return saturate(min(1.0f, (s.far - distance) * s.fade)) *
+           (cosine >= s.inner ? 1 : saturate((cosine - s.outer) * s.cone));
+}
 // LightVertex's sum (T_l.cpp)
 float3 spotlight(constant Spot *spots, float3 normal, float3 fromEye) {
     float3 light = 0;
@@ -178,10 +184,7 @@ float3 spotlight(constant Spot *spots, float3 normal, float3 fromEye) {
         float3 to = float3(s.pos) - fromEye;
         float distance = length(to);
         to /= max(distance, 0.0001f);
-        float cosine = dot(float3(s.dir), to);
-        float part = saturate(dot(normal, to)) * saturate(min(1.0f, (s.far - distance) * s.fade));
-        part *= cosine >= s.inner ? 1 : saturate((cosine - s.outer) * s.cone);
-        light += float3(s.color) * part;
+        light += float3(s.color) * (saturate(dot(normal, to)) * reaching(s, to, distance));
     }
     return light;
 }

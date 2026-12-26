@@ -2,6 +2,20 @@
 // instead of every vertex, with the map's own sky in it, stronger the lower the surface is looked along, and the sun's
 // or the moon's highlight.
 
+// The headlights' shine on the lacquer: a small bright spot for each lamp in a faint wide one
+float3 glints(constant Spot *spots, float3 normal, float3 fromEye) {
+    float3 light = 0, toEye = -normalize(fromEye);
+    for (uint i = 0; i < 4 && spots[i].on != 0; ++i) {
+        constant Spot &s = spots[i];
+        float3 to = float3(s.pos) - fromEye;
+        float distance = length(to);
+        to /= max(distance, 0.0001f);
+        float facing = saturate(dot(normal, normalize(toEye + to)));
+        float shine = 0.8 * pow(facing, 400) + 0.12 * pow(facing, 40);
+        light += float3(s.color) * (shine * smoothstep(0.0, 0.2, dot(normal, to)) * reaching(s, to, distance));
+    }
+    return light;
+}
 fragment float4 shadeCar(SpotRaster v [[stage_in]], constant Uniforms &u [[buffer(0)]],
                          constant Spot *spots [[buffer(1)]], constant Water &w [[buffer(2)]],
                          texture2d<float> t0 [[texture(0)]], texture2d<float> t1 [[texture(1)]],
@@ -9,7 +23,8 @@ fragment float4 shadeCar(SpotRaster v [[stage_in]], constant Uniforms &u [[buffe
                          sampler s0 [[sampler(0)]], sampler s1 [[sampler(1)]]) {
     constexpr sampler clamped(filter::linear, mip_filter::linear, address::clamp_to_edge);
     float3x3 axes(w.axes[0].xyz, w.axes[1].xyz, w.axes[2].xyz);
-    float3 light = v.diffuse.rgb + spotlight(spots, normalize(v.normal), v.fromEye);
+    float3 own = normalize(v.normal);     // in the model's space, as the spots are
+    float3 light = v.diffuse.rgb + spotlight(spots, own, v.fromEye);
     float4 c = combined(u, float4(saturate(light), v.diffuse.a), v.coords, t0, t1, s0, s1, 0, false);
 
     float3 normal = normalize(axes * v.normal), toEye = -normalize(axes * v.fromEye);
@@ -43,6 +58,6 @@ fragment float4 shadeCar(SpotRaster v [[stage_in]], constant Uniforms &u [[buffe
     float lit = smoothstep(0.0, 0.2, dot(normal, w.sun.xyz));
     open += w.sunColor.rgb * clear * lit * (0.8 * pow(facing, 300) + 0.16 * pow(facing, 35));
 
-    c.rgb = mix(plain, open, w.sunColor.w);
+    c.rgb = mix(plain, open, w.sunColor.w) + glints(spots, own, v.fromEye);
     return fogged(u, saturate(c), v.position.w, v.fog);
 }
