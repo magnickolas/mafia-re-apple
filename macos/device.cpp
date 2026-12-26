@@ -2,6 +2,7 @@
 #include "host.h"
 #include "display.h"
 #include "water.h"
+#include "cars.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -399,8 +400,14 @@ struct IDirect3DDevice8::Context {
         s.wireframe = r[D3DRS_FILLMODE] == D3DFILL_WIREFRAME;
         if (r[D3DRS_WATER] && !u.screen && type == D3DPT_TRIANGLELIST &&
             level(world, static_cast<const BYTE *>(verts), strideBytes, idx, count)) addWater(s);
-        else if (r[D3DRS_SPOTS] && !u.screen) {
-            spots = mafia::spots;
+        else if ((r[D3DRS_SPOTS] || r[D3DRS_CAR]) && !u.screen) {
+            if (r[D3DRS_CAR]) {
+                addWater(s);
+                water.sunColor[3] = mafia::carSky;
+                s.car = true;
+            }
+            if (r[D3DRS_SPOTS]) spots = mafia::spots;
+            else spots.spots[0].on = 0;
             for (auto &spot : spots.spots) {
                 if (!spot.on) break;
                 for (int j=0; j<3; ++j) spot.pos[j] -= u.eye[j];

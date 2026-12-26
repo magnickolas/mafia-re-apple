@@ -49,6 +49,8 @@ constexpr D3DRENDERSTATETYPE D3DRS_OBJECT_PART = D3DRENDERSTATETYPE(255);
 constexpr D3DRENDERSTATETYPE D3DRS_WATER = D3DRENDERSTATETYPE(254);
 // Another: mafia::spots light what is drawn (g_steadyHeadlights)
 constexpr D3DRENDERSTATETYPE D3DRS_SPOTS = D3DRENDERSTATETYPE(253);
+// Another: what is drawn is a vehicle's paint or chrome, with mafia::spotNormals (--car-reflections)
+constexpr D3DRENDERSTATETYPE D3DRS_CAR = D3DRENDERSTATETYPE(252);
 
 struct IDirect3DTexture8 : D3DResource {
     std::vector<IDirect3DSurface8 *> levels;

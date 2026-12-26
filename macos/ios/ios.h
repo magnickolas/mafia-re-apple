@@ -16,6 +16,7 @@ struct Options {
     bool farTraffic = false;      // cars up to 450 m away, and more of them
     bool farView = false;         // the city drawn up to 600 m away
     bool water = false;           // open water ripples and takes the sky's colour
+    bool carReflections = false;  // cars' paint and chrome reflect the map's sky
     bool modernCameraFoot = false;  // looking around moves the camera round the player
     bool modernCameraCar = false;   // and round the car
     bool vibration = true;  // the game's force feedback on the phone or a controller

@@ -45,6 +45,15 @@ public:
     uchar alpha;                        // 0x2e, of the colors LightingProcess wrote, 0xff
 #ifdef __APPLE__
     std::vector<S_vector> normals;      // the vertices', for g_steadyHeadlights
+
+    // A vehicle's lights change over a moment instead of at once where it gets from one sector into another, as into a
+    // tunnel (g_carReflections). Called before and after LightingProcess, with the level's num colored vertices.
+    void BeforeLight(I3D_frame *frame, I3D_sector *sector, uint stride, int num);
+    void AfterLight(uint stride);
+    I3D_sector *lit_in = NULL;          // the sector it was lit in last, only to compare
+    int lit_time = 0;                   // the driver's time then
+    int change_time = 0;                // and when the change began
+    std::vector<uint> old_colors, new_colors;   // empty while nothing changes
 #endif
 };
 

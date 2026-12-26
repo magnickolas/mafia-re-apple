@@ -1,6 +1,6 @@
 #pragma once
 // --water: what the water's surfaces are, and the sky and the sun over them (water.cpp). device.cpp hands them to the
-// shaders in water.metal.
+// shaders in water.metal, and for --car-reflections to the one in cars.metal.
 #include <cstddef>
 #include <cstdint>
 
@@ -25,6 +25,6 @@ extern WaterSky waterSky;
 constexpr int waterPeriod = 1000;   // seconds, after which the ripples repeat (water.metal)
 
 bool isWater(const ITexture *);     // by the texture's name, which a mod's replacement keeps
-void updateWater(I3D_scene *);      // before the frame's first water
+void updateWater(I3D_scene *);      // before the frame's first water or vehicle; again does nothing
 uint32_t texel(const IDirect3DSurface8 &, size_t index);  // as ARGB (device.cpp)
 }

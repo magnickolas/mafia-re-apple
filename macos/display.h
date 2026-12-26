@@ -20,11 +20,11 @@ struct Uniforms {
     float fogStart, fogEnd, density, depthOffset;
 };
 static_assert(sizeof(Uniforms) == 224);
-struct Water {  // water.metal's
+struct Water {  // water.metal's and cars.metal's
     float axes[3][4];
     float eye[4];
     float sun[4];
-    float sunColor[4];
+    float sunColor[4];  // w: how open the sky over a car is
 };
 
 struct State {
@@ -39,6 +39,7 @@ struct State {
     const Water *water;  // drawn as moving water, with the sky over it; or null
     void *sky;
     const mafia::Spots *spots;  // lights it by the pixel; or null
+    bool car;                   // drawn as a vehicle's paint, with water and spots for it
     const float *normals;       // with spots: three floats for each of the vertices
 };
 enum Primitive { Points, Lines, LineStrip, Triangles, TriangleStrip };

@@ -943,13 +943,7 @@ static int PartOf(int n)
 // A face group of water, which --water moves
 static void RenderWater(RENDER_FG_HELP_STRUCT *rfg)
 {
-    static uint number;
-    static I3D_scene *scene;
-    if (number != RenderNumber || scene != pCurrentScene) {
-        mafia::updateWater(pCurrentScene);
-        number = RenderNumber;
-        scene = pCurrentScene;
-    }
+    mafia::updateWater(pCurrentScene);
     m_pD3DDevice8->SetRenderState(D3DRS_WATER, TRUE);
     rfg->vis->m_RenderFGroup(rfg);
     m_pD3DDevice8->SetRenderState(D3DRS_WATER, FALSE);

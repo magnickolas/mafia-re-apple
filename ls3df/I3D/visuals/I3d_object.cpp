@@ -7,6 +7,10 @@
 #include "I3D/render/render.h"
 #include "I3D/render/VBManager.h"
 #include "IGraph/IGraph.h"
+#ifdef __APPLE__
+#include "cars.h"
+#include "water.h"
+#endif
 
 // FUNCTION: LS3DF 0x100367b0
 // FUNCTION: LS3DF11 0x10035510
@@ -169,6 +173,56 @@ lod::lod()
     env_u_ofs = 0.0f;
     env_v_ofs = 0.0f;
 }
+
+#ifdef __APPLE__
+extern int driverTickTime;
+
+void lod::BeforeLight(I3D_frame *frame, I3D_sector *sector, uint stride, int num)
+{
+    if (!g_carReflections)
+        return;
+    const bool entered = lit_in && lit_in != sector && (uint)(driverTickTime - lit_time) < 500 && mafia::isCar(frame);
+    lit_in = sector;
+    lit_time = driverTickTime;
+    if (!entered && new_colors.empty())
+        return;
+    uchar *color = vb.buffer->m_Lock(vb.base, BUFFER_LOCK_FLAGS) + offsetof(LVERTEX, color);
+    if (entered) {
+        old_colors.resize(num);
+        for (int i = 0; i < num; i++)
+            old_colors[i] = *(uint *)(color + i * stride);
+        change_time = driverTickTime;
+    }
+    // LightingProcess can leave the colors as they are: they have to be the ones it wrote
+    if (new_colors.empty())
+        new_colors = old_colors;
+    for (size_t i = 0; i < new_colors.size(); i++)
+        *(uint *)(color + i * stride) = new_colors[i];
+    vb.buffer->m_Unlock();
+}
+
+void lod::AfterLight(uint stride)
+{
+    if (new_colors.empty())
+        return;
+    const float t = (driverTickTime - change_time) / 1200.0f;
+    if (t >= 1.0f || t < 0.0f) {
+        old_colors.clear();
+        new_colors.clear();
+        return;
+    }
+    const int part = int(t * t * (3.0f - 2.0f * t) * 256.0f);
+    uchar *color = vb.buffer->m_Lock(vb.base, BUFFER_LOCK_FLAGS) + offsetof(LVERTEX, color);
+    for (size_t i = 0; i < new_colors.size(); i++) {
+        uchar *c = color + i * stride;
+        memcpy(&new_colors[i], c, sizeof(uint));
+        const uchar *from = (const uchar *)&old_colors[i];
+        for (int k = 0; k < 3; k++)     // not the alpha
+            c[k] = uchar(from[k] + (c[k] - from[k]) * part / 256);
+    }
+    vb.buffer->m_Unlock();
+}
+#endif
 
 // FUNCTION: LS3DF 0x10036ce0
 // FUNCTION: LS3DF11 0x10035a40
@@ -649,7 +703,7 @@ void I3D_object::m_AddFGroups()
         l->light_key = (uint)-1;
         created = true;
 #ifdef __APPLE__
-        if (g_steadyHeadlights) {
+        if (g_steadyHeadlights || g_carReflections) {
             l->normals.resize(num_verts);
             for (int i = 0; i < num_verts; i++)
                 l->normals[i] = verts[i].normal;
@@ -734,6 +788,9 @@ void I3D_object::m_AddFGroups()
         l->UpdateUV(level->GetFlags() & MESHF_ENVMAP ? LODC_TEX2 : LODC_TEX1, level->num_vertices, &verts->tex,
             sizeof(I3D_vertex), mesh->u_ofs, mesh->v_ofs);
 
+#ifdef __APPLE__
+    l->BeforeLight(this, AddFGHlpStruct.sector, level->GetFlags() & MESHF_ENVMAP ? sizeof(LVERTEX2) : sizeof(LVERTEX), num_verts);
+#endif
     if (moved || l->lights_changed != AddFGHlpStruct.sector->lights_changed) {
         l->lights_changed = AddFGHlpStruct.sector->lights_changed;
         LightingSetSector(AddFGHlpStruct.sector);
@@ -770,6 +827,9 @@ void I3D_object::m_AddFGroups()
                 TransparencyProcess((uchar *)&((TLVERTEX *)lv)->color, sizeof(TLVERTEX), level, this, l);
         }
     }
+#ifdef __APPLE__
+    l->AfterLight(level->GetFlags() & MESHF_ENVMAP ? sizeof(LVERTEX2) : sizeof(LVERTEX));
+#endif
 
     // The reflections follow the camera; the projections are computed once, when the lod is created
     if (level->GetFlags() & MESHF_ENVMAP && ((level->GetFlags() & MESHF_ENVMAP_MODE) < ENVMODE_PROJECT_Y || created)) {
@@ -861,6 +921,15 @@ void I3D_object::m_AddFGroups()
 }
 
 #ifdef __APPLE__
+// Whether it's a vehicle's paint or chrome, which --car-reflections draws: the 4ds files give them all this picture
+static bool IsCarPaint(const RENDER_FG_HELP_STRUCT *h)
+{
+    return h->texture && h->env_texture && h->env_texture->m_pName &&
+        (h->fg->material->flags & (MATF_ENVMAP_BLEND | MATF_ENVMAP_MODE)) ==
+            (MATF_ENVBLEND_FACTOR | ENVMODE_REFLECT_Y << MATF_ENVMAP_MODE_SHIFT) &&
+        !strncasecmp(h->env_texture->m_pName, "ENV2", 4);
+}
+
 // The headlights that reach the object, for the shader (g_steadyHeadlights); false where none does
 bool I3D_object::SetSpots(I3D_sector *sector, I3D_mesh_level *level)
 {
@@ -1035,11 +1104,20 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
             mafia::spotNormals = &l->normals[0].x;
             m_pD3DDevice8->SetRenderState(D3DRS_SPOTS, TRUE);
         }
+        const bool car = g_carReflections && (int)l->normals.size() == num_verts && IsCarPaint(h);
+        if (car) {
+            mafia::updateWater(pCurrentScene);
+            mafia::carSky = mafia::openSky(this);
+            mafia::spotNormals = &l->normals[0].x;
+            m_pD3DDevice8->SetRenderState(D3DRS_CAR, TRUE);
+        }
 #endif
         m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fg->ib.base, fg->num_faces);
 #ifdef __APPLE__
         if (spots)
             m_pD3DDevice8->SetRenderState(D3DRS_SPOTS, FALSE);
+        if (car)
+            m_pD3DDevice8->SetRenderState(D3DRS_CAR, FALSE);
 #endif
     } else {
         setNewColorOp1(D3DTOP_DISABLE);

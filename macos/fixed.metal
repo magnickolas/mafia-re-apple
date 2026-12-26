@@ -105,9 +105,9 @@ constant uint k13 [[function_constant(13)]];
 constant uint k14 [[function_constant(14)]];
 constant uint k15 [[function_constant(15)]];
 constant uint k16 [[function_constant(16)]];
-// The texture stages and the alpha test; blur is added to the textures' level of detail
+// The texture stages, or only the first, and the alpha test; blur is added to the textures' level of detail
 float4 combined(constant Uniforms &u, float4 diffuse, float4 coords, texture2d<float> t0, texture2d<float> t1,
-                sampler s0, sampler s1, float blur) {
+                sampler s0, sampler s1, float blur, bool both = true) {
     Stage first = u.stage[0], second = u.stage[1];
     uint alphaTest = u.alphaTest;
     if (fixedState) {
@@ -121,7 +121,7 @@ float4 combined(constant Uniforms &u, float4 diffuse, float4 coords, texture2d<f
         float2 uv = first.uv ? coords.zw : coords.xy;
         if (first.uv == 2) uv = 0.5 + float2(0.5, -0.5) * coords.xy / max(coords.z, 0.00001f);
         c = stage(first, c, diffuse, t0.sample(s0, uv, bias(first.bias + blur)), factor);
-        if (second.color > 1) {
+        if (both && second.color > 1) {
             uv = second.uv ? coords.zw : coords.xy;
             c = stage(second, c, diffuse, t1.sample(s1, uv, bias(second.bias + blur)), factor);
         }
@@ -170,15 +170,12 @@ vertex SpotRaster transformSpots(uint index [[vertex_id]], device const uint *da
     return {v.position, v.diffuse, v.coords, v.fog, as_type<float3>(uint3(p[0], p[1], p[2])) - u.eye.xyz,
             float3(normals[index - u.first])};
 }
-fragment float4 shadeSpots(SpotRaster v [[stage_in]], constant Uniforms &u [[buffer(0)]],
-                           constant Spot *spots [[buffer(1)]],
-                           texture2d<float> t0 [[texture(0)]], texture2d<float> t1 [[texture(1)]],
-                           sampler s0 [[sampler(0)]], sampler s1 [[sampler(1)]]) {
-    // LightVertex's sum (T_l.cpp)
-    float3 normal = normalize(v.normal), light = 0;
+// LightVertex's sum (T_l.cpp)
+float3 spotlight(constant Spot *spots, float3 normal, float3 fromEye) {
+    float3 light = 0;
     for (uint i = 0; i < 4 && spots[i].on != 0; ++i) {
         constant Spot &s = spots[i];
-        float3 to = float3(s.pos) - v.fromEye;
+        float3 to = float3(s.pos) - fromEye;
         float distance = length(to);
         to /= max(distance, 0.0001f);
         float cosine = dot(float3(s.dir), to);
@@ -186,6 +183,13 @@ fragment float4 shadeSpots(SpotRaster v [[stage_in]], constant Uniforms &u [[buf
         part *= cosine >= s.inner ? 1 : saturate((cosine - s.outer) * s.cone);
         light += float3(s.color) * part;
     }
+    return light;
+}
+fragment float4 shadeSpots(SpotRaster v [[stage_in]], constant Uniforms &u [[buffer(0)]],
+                           constant Spot *spots [[buffer(1)]],
+                           texture2d<float> t0 [[texture(0)]], texture2d<float> t1 [[texture(1)]],
+                           sampler s0 [[sampler(0)]], sampler s1 [[sampler(1)]]) {
+    float3 light = spotlight(spots, normalize(v.normal), v.fromEye);
     float4 diffuse = float4(saturate(v.diffuse.rgb + light), v.diffuse.a);
     return fogged(u, combined(u, diffuse, v.coords, t0, t1, s0, s1, 0), v.position.w, v.fog);
 }

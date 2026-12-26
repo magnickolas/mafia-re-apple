@@ -90,6 +90,12 @@
 		</dict>
 		<dict>
 			<key>Type</key><string>PSToggleSwitchSpecifier</string>
+			<key>Title</key><string>Car reflections</string>
+			<key>Key</key><string>car_reflections</string>
+			<key>DefaultValue</key><false/>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSToggleSwitchSpecifier</string>
 			<key>Title</key><string>Modern camera on foot</string>
 			<key>Key</key><string>modern_camera_foot</string>
 			<key>DefaultValue</key><false/>

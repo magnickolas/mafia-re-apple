@@ -47,7 +47,10 @@ std::vector<uint8_t> overlayPixels;
 std::unordered_map<unsigned, id<MTLRenderPipelineState>> pipelines;
 // The same, compiled for one combination of texture stages, alpha test and fog; the last is the Kind
 using Settings = std::array<uint32_t, 18>;
-enum Kind : uint32_t { Plain, Moving, Spotlit };  // the shaders: the usual ones, water's, those with Spots
+// The shaders: the usual ones, water's, those with Spots, and vehicles', which have the last's vertices
+enum Kind : uint32_t { Plain, Moving, Spotlit, Painted };
+NSString *const vertexShaders[] = {@"transform", @"transformWater", @"transformSpots", @"transformSpots"};
+NSString *const pixelShaders[] = {@"shade", @"shadeWater", @"shadeSpots", @"shadeCar"};
 struct Variant {
     id<MTLRenderPipelineState> state;
     std::atomic<bool> ready;
@@ -168,13 +171,13 @@ id<MTLFunction> shade(const Settings *settings, Kind kind) {
     const Settings any{};
     [values setConstantValues:(settings ? *settings : any).data() + 1 type:MTLDataTypeUInt withRange:NSMakeRange(1, 16)];
     NSError *error = nil;
-    id<MTLFunction> f = [shaders newFunctionWithName:kind == Moving ? @"shadeWater" : kind == Spotlit ? @"shadeSpots" : @"shade" constantValues:values error:&error];
+    id<MTLFunction> f = [shaders newFunctionWithName:pixelShaders[kind] constantValues:values error:&error];
     if (!f) throw std::runtime_error(error.localizedDescription.UTF8String);
     return f;
 }
 MTLRenderPipelineDescriptor *describe(unsigned src, unsigned dst, bool display, const Settings *settings, Kind kind = Plain) {
     auto p = [MTLRenderPipelineDescriptor new];
-    p.vertexFunction = [shaders newFunctionWithName:display ? @"fullscreen" : kind == Moving ? @"transformWater" : kind == Spotlit ? @"transformSpots" : @"transform"];
+    p.vertexFunction = [shaders newFunctionWithName:display ? @"fullscreen" : vertexShaders[kind]];
     p.fragmentFunction = display ? [shaders newFunctionWithName:@"display"] : shade(settings, kind);
     p.colorAttachments[0].pixelFormat = format;
     if (!display) {
@@ -208,7 +211,7 @@ id<MTLRenderPipelineState> pipeline(const State &s) {
     }
     key[15] = s.uniforms.alphaTest;
     key[16] = s.uniforms.fog;
-    const Kind kind = s.water ? Moving : s.spots ? Spotlit : Plain;
+    const Kind kind = s.car ? Painted : s.water ? Moving : s.spots ? Spotlit : Plain;
     key[17] = kind;
     auto &v = variants[key];
     if (!v) {
@@ -456,11 +459,15 @@ void draw(const State &s, Primitive primitive, const void *vertices, unsigned ve
             [encoder setFragmentTexture:t ?: white atIndex:i];
             [encoder setFragmentSamplerState:sampler(s.samplers[i]) atIndex:i];
         }
-        if (s.water) {
+        if (s.car) {
+            [encoder setFragmentBytes:s.water length:sizeof(*s.water) atIndex:2];
+            [encoder setFragmentTexture:(__bridge id<MTLTexture>)s.sky atIndex:2];
+        } else if (s.water) {
             [encoder setVertexBytes:s.water length:sizeof(*s.water) atIndex:2];
             [encoder setFragmentBytes:s.water length:sizeof(*s.water) atIndex:1];
             [encoder setFragmentTexture:(__bridge id<MTLTexture>)s.sky atIndex:2];
-        } else if (s.spots) {
+        }
+        if (s.spots) {
             auto normals = frame().copy(s.normals, vertexCount * 3 * sizeof(float), off);
             [encoder setVertexBuffer:normals offset:off atIndex:2];
             [encoder setFragmentBytes:s.spots length:sizeof(*s.spots) atIndex:1];

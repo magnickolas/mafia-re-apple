@@ -1,5 +1,6 @@
 #include "water.h"
 #include "I3D/I3D.h"
+#include "I3D/I3d_internal.h"
 #include "IGraph/IGraph.h"
 #include <algorithm>
 #include <cctype>
@@ -129,6 +130,11 @@ void paint(const Sky &sky, const S_vector &ambient, const S_vector &fallback) {
 }
 
 void updateWater(I3D_scene *scene) {
+    static uint number;
+    static I3D_scene *last;
+    if (number == RenderNumber && last == scene) return;
+    number = RenderNumber;
+    last = scene;
     waterSky.seconds = driverTickTime % (waterPeriod * 1000) / 1000.f;
     static Sky sky;
     sky.parts.clear();
