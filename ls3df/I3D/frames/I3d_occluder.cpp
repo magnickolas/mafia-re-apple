@@ -14,6 +14,7 @@
 // <new> declares operator delete throw(), so VC6 sets no EH state before the tree's destructor in Build
 #include <new>
 #ifdef __APPLE__
+#include <float.h>
 #include <vector>
 #endif
 
@@ -518,6 +519,77 @@ static bool IsSeenThroughSibling(I3D_frame *frm)
 }
 #endif
 
+#ifdef __APPLE__
+// The active occluders of a sector, their planes copied next to each other and laid out to test four at once. In the
+// city every visual in view is tested against every occluder, and following their lists took a fifth of the frame's
+// work.
+class ActiveOccluders
+{
+    typedef float float4 __attribute__((ext_vector_type(4)));
+    struct Planes { float4 x, y, z, d; };
+    struct Entry { S_plane depth; uint sides, faces, end; };    // sides to faces and faces to end, in planes
+    std::vector<Planes> planes;
+    std::vector<Entry> entries;
+
+    void Add(const S_plane *p, int num)
+    {
+        for (int i = 0; i < num; i += 4) {
+            Planes q = {0.0f, 0.0f, 0.0f, FLT_MAX};     // the places left over: nothing is in front of them
+            for (int k = 0; k < 4 && i + k < num; k++) {
+                q.x[k] = p[i + k].normal.x;
+                q.y[k] = p[i + k].normal.y;
+                q.z[k] = p[i + k].normal.z;
+                q.d[k] = p[i + k].d;
+            }
+            planes.push_back(q);
+        }
+    }
+    bool InFront(uint from, uint to, const S_vector &pos, float r) const
+    {
+        for (; from < to; from++) {
+            const Planes &q = planes[from];
+            if (__builtin_reduce_or(q.d + q.x * pos.x + q.y * pos.y + q.z * pos.z < r))
+                return true;
+        }
+        return false;
+    }
+
+public:
+    void Gather(I3D_occluder *o)
+    {
+        planes.clear();
+        entries.clear();
+        for (; o; o = o->next_in_sector) {
+            if ((o->occl_flags & OCCLF_ACTIVE) != OCCLF_ACTIVE)
+                continue;
+            Entry e;
+            e.depth = o->depth_plane;
+            e.sides = planes.size();
+            Add(o->side_planes, o->num_side_planes);
+            e.faces = planes.size();
+            Add(o->face_planes, o->num_face_planes);
+            e.end = planes.size();
+            entries.push_back(e);
+        }
+    }
+    bool Empty() const { return entries.empty(); }
+    // The same test as in POIS_EnumProc's original, with the side planes first: they are what most reach past
+    bool Hide(const S_vector &pos, float r) const
+    {
+        for (const Entry &e : entries) {
+            if (InFront(e.sides, e.faces, pos, r))
+                continue;
+            const S_plane &dp = e.depth;
+            if (!(dp.d + dp.normal.x * pos.x + dp.normal.y * pos.y + dp.normal.z * pos.z > r) &&
+                    InFront(e.faces, e.end, pos, r))
+                continue;
+            return true;
+        }
+        return false;
+    }
+};
+#endif
+
 // The visuals to render along the sector's chain that an occluder of pPOISector hides aren't rendered: their render
 // number goes back. A sphere is visible past an occluder when it reaches in front of a face plane (if it reaches past
 // depth_plane) or of a side plane. The tests are written out, as PS2's (no Dot), and the render number to go back to
@@ -533,11 +605,19 @@ static void POIS_EnumProc(I3D_sector *sct)
 #ifdef __APPLE__
     static std::vector<I3D_frame *> hidden;
     hidden.clear();
+    static ActiveOccluders active;
+    active.Gather(pPOISector->occluders);
+    if (active.Empty())
+        return;
 #endif
     for (I3D_frame *f = sct; f; f = f->m_pNextVisual) {
         int rn = RenderNumber - 1;
         if (f->m_RenderNumber != RenderNumber)
             continue;
+#ifdef __APPLE__
+        const I3D_bsphere &sphere = f->GetHRBoundVolumeW().bsphere;
+        bool vis = !active.Hide(sphere.pos, sphere.radius);
+#else
         bool vis = true;
         for (I3D_occluder *o = pPOISector->occluders; o; o = o->next_in_sector) {
             if (!vis)
@@ -572,6 +652,7 @@ static void POIS_EnumProc(I3D_sector *sct)
                 }
             }
         }
+#endif
         if (!vis)
 #ifdef __APPLE__
         {
