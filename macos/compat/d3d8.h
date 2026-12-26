@@ -99,6 +99,8 @@ struct IDirect3DDevice8 : D3DResource {
     HRESULT EndScene();
     HRESULT Clear(DWORD, const D3DRECT *, DWORD, D3DCOLOR, float, DWORD);
     HRESULT Present(const RECT *, const RECT *, HWND, const void *);
+    // Not Direct3D's: lays --sun-rays over what is drawn so far, seen with the current view and projection
+    void SunRays(const float sun[3], const float light[3], const float color[3], float strength);
     HRESULT CopyRects(IDirect3DSurface8 *, const RECT *, UINT, IDirect3DSurface8 *, const POINT *);
     HRESULT UpdateTexture(IDirect3DTexture8 *, IDirect3DTexture8 *);
     HRESULT GetRenderTarget(IDirect3DSurface8 **);

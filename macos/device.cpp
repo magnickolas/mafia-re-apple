@@ -553,6 +553,27 @@ HRESULT IDirect3DDevice8::ApplyStateBlock(DWORD) {
     return S_OK;
 }
 HRESULT IDirect3DDevice8::DeleteStateBlock(DWORD) { return S_OK; }
+void IDirect3DDevice8::SunRays(const float sun[3], const float light[3], const float color[3], float strength) {
+    const auto &view = ctx->view.m, &projection = ctx->projection.m;
+    const auto &v = ctx->viewport;
+    metal::Sun s = {{float(v.X), float(v.Y), float(v.Width), float(v.Height)},
+                    {projection[0][0], projection[1][1]}, {-projection[3][2], projection[2][2] - 1}};
+    auto seen = [&](const float from[3], float to[4]) {
+        float length = 0;
+        for (int j=0; j<3; ++j) {
+            for (int i=0; i<3; ++i) to[j] += from[i] * view[i][j];
+            length += to[j] * to[j];
+        }
+        if (length > 0)
+            for (int j=0; j<3; ++j) to[j] /= std::sqrt(length);
+        return length > 0;
+    };
+    if (!seen(sun, s.sun)) return;
+    s.light[3] = seen(light, s.light);
+    std::copy_n(color, 3, s.color);
+    s.sun[3] = strength;
+    metal::sunRays(s);
+}
 HRESULT IDirect3DDevice8::BeginScene() { return S_OK; }
 HRESULT IDirect3DDevice8::EndScene() { return S_OK; }
 HRESULT IDirect3DDevice8::Clear(DWORD, const D3DRECT *, DWORD flags, D3DCOLOR color, float z, DWORD) {

@@ -83,6 +83,7 @@ public:
     }
     // A headlight, or another spot that lights the lightmapped objects as it moves
     bool IsMovingSpot() const { return ltype == I3DLIGHT_SPOT && mode & I3DLIGHTMODE_DYNAMIC_LM; }
+    bool CastsShadows() const { return mode & I3DLIGHTMODE_DYNAMIC_SHADOW; }
     // The spot in an object's space as LightingProcess has it, inv being the object's inverse matrix and color the
     // object's; false where it doesn't reach the object
     bool GetSpot(mafia::Spot &out, const I3D_bsphere &object, const S_matrix &inv, const S_vector &object_color);

@@ -136,6 +136,7 @@ Command–Return toggles fullscreen.
 | `--far-traffic` | Cars appear as far away as you can see, up to 450 m, instead of about 150, and there are more of them to fill the distance. Goes well with `--far-view`. Needs a faster processor. |
 | `--water` | Rivers, the harbour and other open water ripple, take the sky's colour at low angles and glint under the sun or the moon. |
 | `--car-reflections` | Cars' paint and chrome reflect the map's own sky, more at low angles, and shine under the sun and in your headlights. Under a roof they reflect the original's picture instead. Driving into or out of a tunnel changes a car's light gradually. |
+| `--sun-rays` | By day, beams of sunlight past roofs and through leaves when the sun is in view, and small shadows from people, posts, trees and walls. Only what is in the picture casts them. Dark clouds, night and rooms have neither. |
 | `--modern-camera-foot` | On foot, the mouse moves the camera around Tommy while no crosshair is shown. |
 | `--modern-camera-car` | In a car, the mouse moves the camera around the car. |
 | `--no-reverb` | Play without room reverb. |
@@ -180,7 +181,7 @@ The options live in the iOS Settings app, under **Apps → Mafia**, and take eff
 | Antialiasing | Off, 2×, 4× (default) |
 | Frame limit | 30, 40, 60 (original, default), 120, Off |
 | Movies, Moving eyes, Car scratches, Steady headlights, Mods, Room reverb, Vibration | on by default |
-| Soft headlights, Far view, Far traffic, Water effects, Car reflections, Immortal Tommy, Paulie and Sam | off by default |
+| Soft headlights, Far view, Far traffic, Water effects, Car reflections, Sun rays, Immortal Tommy, Paulie and Sam | off by default |
 | Game on AirPlay display | on: the external display becomes the game's screen; off: it mirrors the device |
 | MIDI mouse adapter | on by default |
 | Touch controls | Automatic (default: hidden while a controller, keyboard, mouse or MIDI mouse is in use), On, Off |

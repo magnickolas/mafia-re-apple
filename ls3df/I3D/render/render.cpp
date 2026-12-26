@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <vector>
 #include "water.h"
+#include "sun.h"
 #endif
 
 // Set at the start, so the first Render recomputes all the geometry (the driver's SetState sets it again). The file's
@@ -661,6 +662,10 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
     m_DrawAllSortedFG();
     GlobalDrawWeather = false;
 
+#ifdef __APPLE__
+    if (!renderCB)
+        mafia::sunRays(scene);
+#endif
     if (!renderCB) {
         setNewAlphaOp(D3DTOP_MODULATE);
         setNewColorOp(D3DTOP_MODULATE);

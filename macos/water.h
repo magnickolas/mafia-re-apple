@@ -19,6 +19,7 @@ struct WaterSky {
     unsigned version = 0;           // counts the changes of pixels
     float sun[3];                   // towards the sun, the moon or what else lights the scene
     float sunColor[3];
+    float light[3];                 // towards the light that casts the shadows, which can be another way than the sun
     float seconds;                  // of the game's time, which stands still while it is paused
 };
 extern WaterSky waterSky;

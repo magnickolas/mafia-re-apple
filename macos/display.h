@@ -27,6 +27,14 @@ struct Water {  // water.metal's and cars.metal's
     float sunColor[4];  // w: how open the sky over a car is
 };
 
+struct Sun {  // sun.metal's
+    float viewport[4];
+    float scale[2], depth[2];
+    float sun[4];
+    float light[4];
+    float color[4];
+};
+
 struct State {
     Uniforms uniforms;
     void *textures[2];
@@ -52,6 +60,7 @@ int height();
 void clear(bool color, uint32_t argb, bool depth, float z);
 void draw(const State &, Primitive, const void *vertices, unsigned vertexCount,
           const uint16_t *indices, unsigned count);
+void sunRays(const Sun &);
 void *texture(int width, int height, int levels);
 void upload(void *, int level, int width, int height, const void *bgra);
 void release(void *);

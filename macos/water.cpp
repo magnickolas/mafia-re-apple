@@ -166,17 +166,27 @@ void updateWater(I3D_scene *scene) {
     // The strongest light from above is the sun or the moon. The sun in the picture, where there is one, says better
     // where it is.
     S_vector direction(0.0f, 1.0f, 0.0f), color(0.0f, 0.0f, 0.0f);
-    float strongest = 0;
+    float strongest = 0, casting = 0;
+    S_vector light(0.0f, 1.0f, 0.0f);
     for (int i = 0; i < scene->primary_sector->lights.size(); ++i) {
         I3D_light *l = scene->primary_sector->lights[i];
         if (l->ltype != I3DLIGHT_DIRECTIONAL || !l->IsOn()) continue;
         const S_vector down = l->GetWorldDir(), c = l->GetColor();
         const float strength = c.x + c.y + c.z;
-        if (down.y > -.1f || strength <= strongest) continue;
+        if (down.y > -.1f) continue;
+        const float casts = l->CastsShadows() ? strength : strength * .001f;
+        if (casts > casting) {
+            casting = casts;
+            light = -down;
+        }
+        if (strength <= strongest) continue;
         strongest = strength;
         direction = -down;
         color = c;
     }
+    if (casting) light.Normalize();
+    else light = S_vector(0.0f, 0.0f, 0.0f);
+    memcpy(waterSky.light, &light, sizeof(waterSky.light));
     if (sky.sun) {
         direction = sky.sun->GetWBoundVolume().bsphere.pos;
         const S_vector warm(1.0f, .9f, .72f);

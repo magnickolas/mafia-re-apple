@@ -29,6 +29,8 @@ id<MTLDevice> gpu;
 id<MTLCommandQueue> queue;
 id<MTLLibrary> shaders;
 id<MTLTexture> color, depth, white, msColor, msDepth;
+id<MTLTexture> sunShade, sunBeam;  // --sun-rays' own pictures, made with its first use
+id<MTLRenderPipelineState> sunPasses[3];
 int samples;
 SDL_MetalView view;
 CAMetalLayer *layer;
@@ -264,7 +266,8 @@ int width() { return int(color.width); }
 int height() { return int(color.height); }
 static void makeTargets(int w, int h) {
     color = makeTexture(w, h, 1, format, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
-    depth = makeTexture(w, h, 1, MTLPixelFormatDepth32Float, MTLTextureUsageRenderTarget);
+    depth = makeTexture(w, h, 1, MTLPixelFormatDepth32Float, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
+    sunShade = sunBeam = nil;
     if (samples > 1) {
         msColor = makeTexture(w, h, 1, format, MTLTextureUsageRenderTarget, samples);
         msDepth = makeTexture(w, h, 1, MTLPixelFormatDepth32Float, MTLTextureUsageRenderTarget, samples);
@@ -349,7 +352,8 @@ void stop() {
         variants.clear();
         samplers.clear();
         depthStates.clear();
-        white = color = depth = msColor = msDepth = nil;
+        white = color = depth = msColor = msDepth = sunShade = sunBeam = nil;
+        for (auto &p : sunPasses) p = nil;
         blit = nil;
 #if TARGET_OS_IPHONE
         overlayPipeline = nil;
@@ -481,6 +485,66 @@ void draw(const State &s, Primitive primitive, const void *vertices, unsigned ve
         } else {
             [encoder drawPrimitives:types[primitive] vertexStart:0 vertexCount:count];
         }
+    }
+}
+void sunRays(const Sun &s) {
+    @autoreleasepool {
+        if (!sunShade) {
+            const auto use = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+            sunShade = makeTexture(width(), height(), 1, MTLPixelFormatRG16Float, use);
+            sunBeam = makeTexture((width() + 3) / 4, (height() + 3) / 4, 1, format, use);
+        }
+        if (!sunPasses[0]) {
+            NSString *const names[] = {@"sunShadows", @"sunBeams", @"sunLight"};
+            for (int i = 0; i < 3; ++i) {
+                auto p = [MTLRenderPipelineDescriptor new];
+                p.vertexFunction = [shaders newFunctionWithName:@"fullscreen"];
+                p.fragmentFunction = [shaders newFunctionWithName:names[i]];
+                auto a = p.colorAttachments[0];
+                a.pixelFormat = i ? format : MTLPixelFormatRG16Float;
+                if (i == 2) {
+                    p.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
+                    p.rasterSampleCount = samples;
+                    a.blendingEnabled = YES;
+                    a.sourceRGBBlendFactor = MTLBlendFactorOne;
+                    a.destinationRGBBlendFactor = MTLBlendFactorSourceAlpha;
+                    a.sourceAlphaBlendFactor = MTLBlendFactorZero;
+                    a.destinationAlphaBlendFactor = MTLBlendFactorOne;
+                }
+                NSError *error = nil;
+                sunPasses[i] = [gpu newRenderPipelineStateWithDescriptor:p error:&error];
+                if (!sunPasses[i]) throw std::runtime_error(error.localizedDescription.UTF8String);
+            }
+        }
+        begin();
+        endPass();  // resolves the picture and its depth
+        id<MTLTexture> targets[] = {sunShade, sunBeam};
+        for (int i = 0; i < 2; ++i) {
+            auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
+            pass.colorAttachments[0].texture = targets[i];
+            pass.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+            pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+            auto e = [commands renderCommandEncoderWithDescriptor:pass];
+            [e setRenderPipelineState:sunPasses[i]];
+            [e setFragmentBytes:&s length:sizeof(s) atIndex:0];
+            const float size[] = {float(targets[i].width), float(targets[i].height)};
+            [e setFragmentBytes:size length:sizeof(size) atIndex:1];
+            [e setFragmentTexture:depth atIndex:0];
+            [e setFragmentTexture:color atIndex:1];
+            [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+            [e endEncoding];
+        }
+        // The last goes on in the frame's own pass, which the HUD is drawn in too. The frame's depth can't be read
+        // there: the distances come with the shadows.
+        clear(false, 0, false, 1);
+        [encoder setRenderPipelineState:sunPasses[2]];
+        [encoder setCullMode:MTLCullModeNone];
+        [encoder setTriangleFillMode:MTLTriangleFillModeFill];
+        [encoder setViewport:MTLViewport{0, 0, double(width()), double(height()), 0, 1}];
+        [encoder setFragmentBytes:&s length:sizeof(s) atIndex:0];
+        [encoder setFragmentTexture:sunShade atIndex:0];
+        [encoder setFragmentTexture:sunBeam atIndex:1];
+        [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
     }
 }
 // A submitted frame can spend multiple refresh periods waiting for display.
