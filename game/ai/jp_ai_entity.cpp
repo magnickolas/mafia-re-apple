@@ -5967,7 +5967,17 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 {
                     p->chase_timer += time;
                     if (p->mode == POLICEACTION_MODE_FINE && p->chase_timer > 15000)
+#ifdef __APPLE__
+                    {
+                        // The order to arrest reaches this officer too and replaces the job, which frees p. Reading
+                        // on from the freed memory may find it already cleared, and the target NULL
                         AIManager.police.PlukovnikuRadsiHoZatknemNebudemSeSrat(p->target);
+                        if (action_manager.GetJob() != action)
+                            return ACTIONRES_BUSY;
+                    }
+#else
+                        AIManager.police.PlukovnikuRadsiHoZatknemNebudemSeSrat(p->target);
+#endif
                     if (p->call_time < act_mission->GetGame()->GetGameTime())
                     {
                         if (rnd(2) == 1)
