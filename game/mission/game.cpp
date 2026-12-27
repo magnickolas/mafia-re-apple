@@ -114,6 +114,10 @@ static void AddCheatCarDetector();
 // NewExplosion's, defined after it
 static void _explosion(C_actor *act, float dist2, C_actor *exploder, S_vector &pos, float range, float power);
 
+#ifdef __APPLE__
+int g_shadowCount = -1;     // the cars, and as many people, with a shadow; -1: the menu's setting
+#endif
+
 // The shadows' tick (PS2 name; PS2's is empty): at each period it sorts the next of the two lists by the distance from a
 // point ahead of the camera, and puts the shadows' models on the nearest ones, as many as the video options allow
 inline void C_game::TickShadows(uint time)
@@ -160,6 +164,8 @@ inline void C_game::TickShadows(uint time)
     if (count == 15 && (humans ? g_farPeople : g_farTraffic))
         count = 40;
 #endif
+    if (g_shadowCount >= 0)
+        count = g_shadowCount;
 #endif
     for (i = list->size(); i--;)
     {
@@ -2755,7 +2761,11 @@ bool C_game::CheatKey(char key)
                 {
                     float near_range, far_range;
                     cam->GetRange(near_range, far_range);
+#ifdef __APPLE__
+                    cam->SetRange(near_range, g_farViewRange);
+#else
                     cam->SetRange(near_range, 600.0f);
+#endif
                     cam->Update();
                 }
             }

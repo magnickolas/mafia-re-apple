@@ -1741,6 +1741,7 @@ void C_mission::FinishTimeTransparentObjects()
 
 #ifdef __APPLE__
 bool g_farView = false;
+float g_farViewRange = 600.0f;
 #endif
 
 // With the city's blocks open the camera sees the options' part of its range, and the level of detail can go below 1
@@ -1757,13 +1758,13 @@ void C_mission::UpdateSettings()
         else
             cam->SetRange(.05f, options.far_range);
 #ifdef __APPLE__
-        // The far blocks need the camera to see them: CUMDAL's 600 m, also after the options change
+        // The far blocks need the camera to see them: CUMDAL's 600 m or the option's, also after the options change
         if (base_cache.IsOpen() && (game->GetCheats() & GAMEF_FAR_BLOCKS))
         {
             float near_range, far_range;
             cam->GetRange(near_range, far_range);
-            if (far_range < FAR_VIEW_RANGE)
-                cam->SetRange(near_range, FAR_VIEW_RANGE);
+            if (far_range < g_farViewRange)
+                cam->SetRange(near_range, g_farViewRange);
         }
 #endif
         cam->Update();

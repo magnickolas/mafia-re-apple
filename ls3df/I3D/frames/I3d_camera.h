@@ -5,7 +5,7 @@
 
 #ifdef __APPLE__
 extern bool g_farView;                  // game/mission/Mission.cpp
-#define FAR_VIEW_RANGE 600.0f           // what the camera sees in the city with it
+extern float g_farViewRange;            // what the camera sees in the city with it
 #endif
 
 // A camera (PS2 I3D_camera, 0x4f4 bytes on PC; I3d_camera.cpp). Besides the view it projects the scene's backdrop (with
@@ -66,7 +66,7 @@ public:
 #ifdef __APPLE__
     // Where the drawing ends. The plane turns with the camera and cuts buildings in the fog, which show against the sky:
     // with --far-view it is behind the farthest of the city's blocks, and only the fog ends at fcp.
-    float GetDrawFCP() const { return g_farView && fcp == FAR_VIEW_RANGE ? fcp * 2.0f : fcp; }
+    float GetDrawFCP() const { return g_farView && fcp == g_farViewRange ? fcp * 2.0f : fcp; }
 #endif
     float near_fov_a;                   // 0x14c, the near projection's
     float near_ncp, near_fcp;           // 0x150

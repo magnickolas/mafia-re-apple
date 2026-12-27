@@ -116,6 +116,20 @@ Failing all of those, they ask once with a folder picker and remember the answer
 
 Command–Return toggles fullscreen.
 
+The options below can also be kept in `options.txt`, in the same folder as the saves. The game makes it at its first
+start, with every line commented out; **Mafia → Open Options File** opens it. It takes the same names without the dashes,
+one on a line, and `off` to turn something off:
+
+```
+far-view 800
+sun-rays
+fps 120
+movies off
+```
+
+Changes take effect at the next start. The command line wins over the file: `--no-NAME`, such as `--no-water`, turns off
+for one run what the file turns on. Lines the game can't use are noted in `log.txt`.
+
 | Option | Effect |
 | --- | --- |
 | `--assets DIR` | The game folder. |
@@ -123,7 +137,7 @@ Command–Return toggles fullscreen.
 | `--resolution WxH` | Window or screen size, 640×480 to 4096×4096. Without it, fullscreen uses the screen's own resolution (halved past 4096, as on a 5K display). |
 | `--fullscreen`, `--windowed` | The app starts fullscreen, the command-line program windowed. |
 | `--msaa 1\|2\|4` | Multisampling; 4 is the default, 1 turns it off. |
-| `--fps N\|off` | Frame limit, 20–480 or off. The default is the original's 60. |
+| `--fps N\|off` | Frame limit, 20 or more, or off. The default is the original's 60. |
 | `--no-movies` | Skip the startup movies. |
 | `--tutorial` | Start straight in the training mission. |
 | `--no-sound` | Run without audio. |
@@ -132,9 +146,10 @@ Command–Return toggles fullscreen.
 | `--no-steady-headlights` | Light the road with your headlights as the original: a glow comes and goes beside and behind the car. |
 | `--no-mods` | Ignore the game folder's `Mods` folder. |
 | `--soft-headlights` | Smooth the streaks in the headlights' light. |
-| `--far-view` | Show the city up to 600 m away, whatever the draw distance. Needs a faster processor. |
-| `--far-traffic` | Cars appear as far away as you can see, up to 450 m, instead of about 150, and there are more of them to fill the distance. Goes well with `--far-view`. Needs a faster processor. |
-| `--far-people` | Pedestrians appear up to 200 m away, instead of 50 to 90, and there are more of them, so that the streets nearby stay as busy. Goes well with `--far-traffic`. Needs a faster processor. |
+| `--far-view [METRES]` | Show the city up to 600 m away, or as far as given (300 or more), whatever the draw distance. Needs a faster processor. |
+| `--far-traffic [METRES]` | Cars appear as far away as you can see, up to 450 m or the distance given (200 or more), instead of about 150, and there are more of them to fill the distance. Goes well with `--far-view`. Needs a faster processor. |
+| `--far-people [METRES]` | Pedestrians appear up to 200 m away, or as far as given (100 or more), instead of 50 to 90, and there are more of them, so that the streets nearby stay as busy. Goes well with `--far-traffic`. Needs a faster processor. |
+| `--shadows N` | How many of the nearest cars, and as many people, have a shadow, whatever the menu's setting. The menu's highest is 15, or 40 with `--far-traffic` for cars and `--far-people` for people. |
 | `--water` | Rivers, the harbour and other open water ripple, take the sky's colour at low angles and glint under the sun or the moon. |
 | `--car-reflections` | Cars' paint and chrome reflect the map's own sky, more at low angles, and shine under the sun and in your headlights. Under a roof they reflect the original's picture instead. Driving into or out of a tunnel changes a car's light gradually. |
 | `--sun-rays` | By day, beams of sunlight past roofs and through leaves when the sun is in view, and shadows from buildings, trees and posts. Those of people and cars are as light, and only a trace in the shade, rooms and tunnels. Dark clouds, night and rooms have neither. |
@@ -175,6 +190,10 @@ The result is `build/ios/Mafia.ipa`: about 4 MB, unsigned, with no game data. It
 ### Settings
 
 The options live in the iOS Settings app, under **Apps → Mafia**, and take effect the next time the game starts.
+
+For finer tuning there is also `options.txt` in the **Saves** folder, the same file as [the Mac's](#run). It is made at the
+first start with every line commented out. Its lines win over the Settings app. Far traffic and
+pedestrians don't raise the number of shadows here: `shadows 40` does.
 
 | Setting | Choices |
 | --- | --- |

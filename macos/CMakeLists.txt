@@ -55,7 +55,7 @@ else()
     endif()
 endif()
 find_package(SDL3 CONFIG REQUIRED)
-add_executable(Mafia main.cpp host.cpp sound.cpp)
+add_executable(Mafia main.cpp options.cpp host.cpp sound.cpp)
 target_link_libraries(Mafia PRIVATE game ls3df rw_data SDL3::SDL3)
 # OpenAL Soft, not Apple's deprecated OpenAL framework: the EAX reverb comes from its EFX extension. Homebrew keeps
 # it out of the default prefix.
@@ -74,6 +74,11 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/shader.h"
     CONTENT "static const char shaderSource[] = R\"metal(${shader}${water_shader}${cars_shader}${sun_shader})metal\";\n")
 set_source_files_properties(metal.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 target_sources(Mafia PRIVATE metal.mm device.cpp)
+if(NOT IOS)
+    target_sources(Mafia PRIVATE options_menu.mm)
+    target_link_libraries(Mafia PRIVATE "-framework AppKit")
+    set_source_files_properties(options_menu.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+endif()
 target_link_libraries(Mafia PRIVATE "-framework Metal" "-framework QuartzCore"
     "-framework Foundation" "-framework CoreGraphics" "-framework ImageIO")
 find_package(PkgConfig REQUIRED)

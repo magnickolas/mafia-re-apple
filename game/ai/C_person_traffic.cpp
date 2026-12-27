@@ -604,9 +604,14 @@ bool C_traffic_generator::SaveGameLoad(void **buf)
 #ifdef __APPLE__
 bool g_farPeople = false;
 
-// The farthest the far pedestrians appear, and the most of a generator's
-#define FAR_PEOPLE_REACH 200.0f
-#define FAR_PEOPLE_MOST 60
+float g_farPeopleReach = 200.0f;        // the farthest they appear
+
+// The most of a generator's: 60 for 200 m, more with the area
+static int FarPeopleMost(float reach)
+{
+    const float most = 60.0f * (reach / 200.0f) * (reach / 200.0f);
+    return most < 60.0f ? 60 : most > 1000.0f ? 1000 : (int)most;
+}
 
 // As far as the camera sees, and more of them with the area, so that the streets nearby stay as busy as they were
 void C_traffic_generator::UpdateFarPeople()
@@ -617,8 +622,8 @@ void C_traffic_generator::UpdateFarPeople()
         return;
     float near_range, reach;
     act_mission->GetScene()->GetActiveCamera()->GetRange(near_range, reach);
-    if (reach > FAR_PEOPLE_REACH)
-        reach = FAR_PEOPLE_REACH;
+    if (reach > g_farPeopleReach)
+        reach = g_farPeopleReach;
     if (reach <= activate_max)
         return;
     far_scale = reach / activate_max;
@@ -699,11 +704,14 @@ void C_traffic_generator::GameInit()
         near_elements = num_elements;
         near_active = max_active < num_elements ? max_active : num_elements;
         int extra = 0;
-        if (g_farPeople && near_active && activate_max > 0.0f && activate_max < FAR_PEOPLE_REACH)
+        // No farther than the camera may see
+        const float seen = g_farView && g_farViewRange > 600.0f ? g_farViewRange : 600.0f;
+        const float farthest = g_farPeopleReach < seen ? g_farPeopleReach : seen;
+        if (g_farPeople && near_active && activate_max > 0.0f && activate_max < farthest)
         {
-            max_active = (int)(near_active * (FAR_PEOPLE_REACH / activate_max) * (FAR_PEOPLE_REACH / activate_max));
-            if (max_active > FAR_PEOPLE_MOST)
-                max_active = near_active > FAR_PEOPLE_MOST ? near_active : FAR_PEOPLE_MOST;
+            const float wanted = near_active * (farthest / activate_max) * (farthest / activate_max);
+            const int most = FarPeopleMost(farthest);
+            max_active = wanted < most ? (int)wanted : near_active > most ? near_active : most;
             if (max_active > num_elements)
                 extra = max_active - num_elements;
         }

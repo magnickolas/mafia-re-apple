@@ -82,6 +82,7 @@ enum E_shadow_type
 #ifdef __APPLE__
 // --far-view, or the iOS Settings app's Far view: every mission starts with GAMEF_FAR_BLOCKS on. Off by default
 extern bool g_farView;
+extern float g_farViewRange;            // its metres, which CUMDAL uses too
 #endif
 // The bit of C_game::cheats with which the player steals and hijacks any car, those the garage's profile can't steal
 // too (C_player's Can_UseCar and Do_AB_OwnerNULL; the name is ours): CORNUFSE toggles it

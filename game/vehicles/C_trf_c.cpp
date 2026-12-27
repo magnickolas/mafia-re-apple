@@ -92,9 +92,14 @@ C_traffic_car::C_traffic_car()
 #ifdef __APPLE__
 bool g_farTraffic = false;
 
-// The farthest the far traffic's cars appear, and the most of them (name_order allows 100)
-#define FAR_TRAFFIC_REACH 450.0f
-#define FAR_TRAFFIC_ELEMS 60
+float g_farTrafficReach = 450.0f;       // the farthest its cars appear
+
+// The most of them: 60 for 450 m, more with the area
+static int FarTrafficMost(float reach)
+{
+    const float most = 60.0f * (reach / 450.0f) * (reach / 450.0f);
+    return most < 60.0f ? 60 : most > 1000.0f ? 1000 : (int)most;
+}
 
 // The distances follow the camera's range, which the draw distance and the missions change: a car farther than it
 // would only cost time. The cars grow with the area, so that the streets nearby stay as busy as they were.
@@ -106,8 +111,8 @@ void C_traffic_car::UpdateFarTraffic()
         return;
     float near_range, far_range;
     act_mission->GetScene()->GetActiveCamera()->GetRange(near_range, far_range);
-    if (far_range > FAR_TRAFFIC_REACH)
-        far_range = FAR_TRAFFIC_REACH;
+    if (far_range > g_farTrafficReach)
+        far_range = g_farTrafficReach;
     if (reach_max > 0.0f && far_range > reach_max)
         far_scale = far_range / reach_max;
     wanted_elems = (int)(near_elems * far_scale * far_scale);
@@ -2893,11 +2898,15 @@ void C_traffic_car::GameInit()
         return;
 #ifdef __APPLE__
     near_elems = wanted_elems = num_elems;
-    if (g_farTraffic && reach_max > 0.0f && reach_max < FAR_TRAFFIC_REACH)
+    // No farther than the camera may see
+    const float seen = g_farView && g_farViewRange > 600.0f ? g_farViewRange : 600.0f;
+    const float farthest = g_farTrafficReach < seen ? g_farTrafficReach : seen;
+    if (g_farTraffic && reach_max > 0.0f && reach_max < farthest)
     {
-        int most = (int)(num_elems * (FAR_TRAFFIC_REACH / reach_max) * (FAR_TRAFFIC_REACH / reach_max));
-        if (most > FAR_TRAFFIC_ELEMS)
-            most = FAR_TRAFFIC_ELEMS;
+        const float wanted = num_elems * (farthest / reach_max) * (farthest / reach_max);
+        int most = FarTrafficMost(farthest);
+        if (wanted < most)
+            most = (int)wanted;
         if (num_elems < most)
             num_elems = most;
     }
@@ -2946,8 +2955,12 @@ void C_traffic_car::GameInit()
         for (int c = 0; c < num_elems; c++)
         {
             int at = p + c;
+#ifdef __APPLE__
+            at %= TRAFFIC_NAME_ORDER_SIZE;      // the far traffic can have more cars than the order
+#else
             if (at > TRAFFIC_NAME_ORDER_SIZE - 1)
                 at -= TRAFFIC_NAME_ORDER_SIZE;
+#endif
             acc[name_order[at]] += 1.0f;
         }
         for (int n = 0; n < num_names; n++)
