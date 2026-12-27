@@ -107,12 +107,7 @@ bool record_playing;
 // own for each call and pushes the whole dword. The name is ours.
 inline uint I3DBoolAsInt(const bool &b)
 {
-#ifdef __APPLE__
     return b;
-#else
-    bool t = b;
-    return *(uint *)&t;
-#endif
 }
 
 // The cutscene and the menus' cars come without a type of their own: an actor of type ACTOR_CAR whose vehicle calls
@@ -676,9 +671,7 @@ bool C_car::SetOwner(C_actor *act, int seat, float mass)
                 ff_manager.Stop(ff_road);
                 ff_manager.Stop(ff_impact);
                 ff_manager.Stop(ff_engine);
-#ifdef __APPLE__
                 ff_velocity = S_vector(0.0f, 0.0f, 0.0f); // getting into the next car isn't a crash
-#endif
             }
             driven_by_player = false;
             has_driver = false;
@@ -1128,11 +1121,9 @@ void C_car::GameInit()
     scene->SetFrameSectorPos(model_frame, model_frame->GetWorldPos() + S_vector(0.0f, 1.0f, 0.0f));
     car_energy = car_energy_params.z;
     prev_pos = pos;
-#ifdef __APPLE__
     // Nothing else sets it before PlayStep's first speed, which then came from whatever the memory held; a NaN stays in
     // the front wheels' roll_angle, which hides them for the rest of a cutscene
     record_pos = pos;
-#endif
     must_steal = false;
     police_car = false;
     mafia_driven = false;
@@ -1378,14 +1369,12 @@ void C_car::Update(uint time)
     }
     if (dist < 22500.0f)
         detail_flags |= VEHDETAIL_LIGHTS;
-#ifdef __APPLE__
     // The beams come with the lamps, faded by the distance, not at once at 100 m
     if (dist < VEHICLE_LIGHTS_RANGE * VEHICLE_LIGHTS_RANGE)
         detail_flags |= VEHDETAIL_PROJECTORS;
     // The far traffic isn't dark at night
     if (g_farTraffic && traffic_car)
         detail_flags |= VEHDETAIL_LIGHTS;
-#endif
     if (rendered && dist < 400.0f)
         detail_flags |= VEHDETAIL_WHEEL_RAYS;
     if (collision_timer < 1000 || give_way)
@@ -1475,12 +1464,8 @@ void C_car::Update(uint time)
     give_way = false;
     // section 3: the force feedback (PC only)
     if (ff_steering != -1 && v_seats.size() && v_seats[0].owner && driven_by_player) {
-#ifdef __APPLE__
         // Also while the stick is at rest: vibration isn't the steering stick's own force
         if (analog_steer || ff_manager.IsCarEffects()) {
-#else
-        if (analog_steer) {
-#endif
             ff_road_time += time;
             ff_engine_time += time;
             ff_steering_time += time;

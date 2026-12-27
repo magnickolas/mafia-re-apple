@@ -1,9 +1,7 @@
 // The whole DLL is a single translation unit (PS2: __sinit_rw_data.cpp), its functions in the binary's order.
 // The binary was compiled with /Gz, so every free function is __stdcall.
 #include "rw_data_inter.h"
-#ifdef __APPLE__
 #include "files.h"
-#endif
 
 // VC6 lays out the uninitialized globals by the hash bucket of their names (tools/bsshash.py):
 // v_file_h 144, C_l_d 231, C_m_p 259, v_handle 373, unreferenced_buffer 727. dta_first_force is zero-initialized,
@@ -227,7 +225,6 @@ int EXPORT dtaOpen(const char *file_name, bool force_dta)
 {
     C_m_p.Lock();
     int handle;
-#ifdef __APPLE__
     // The Mods folder's files come before everything
     const std::string mod = mafia::mod_file(file_name);
     if (!mod.empty() && (handle = OpenFromFileSystem(mod.c_str())) != DTA_INVALID_HANDLE)
@@ -240,7 +237,6 @@ int EXPORT dtaOpen(const char *file_name, bool force_dta)
         C_m_p.Unlock();
         return DTA_INVALID_HANDLE;
     }
-#endif
     if (force_dta || dta_first_force)
     {
         handle = OpenFromDTA(file_name);
@@ -264,7 +260,6 @@ int EXPORT dtaOpen(const char *file_name, bool force_dta)
     return handle;
 }
 
-#ifdef __APPLE__
 // The port's moving eyes, on unless --static-eyes (or the iOS Settings app's toggle) turns them off. As Mafia
 // FusionFix's RestoreEyeAnimations: a8.dta, the patch's archive, has these 29 models with their moving eye meshes
 // collapsed to single triangles and eyes painted on the face; their originals in a2.dta keep them. a8.dta's copy is
@@ -310,7 +305,6 @@ static bool PatchedEyes(int h, uint hash, const char *name_upper, int str_index)
     }
     return false;
 }
-#endif
 
 // FUNCTION: RWDATA 0x10001b90
 int OpenFromDTA(const char *file_name)
@@ -335,10 +329,8 @@ int OpenFromDTA(const char *file_name)
     for (int h = 0; h < handle_count; h++)
     {
         uint entry_count = v_handle[h].file_table.size();
-#ifdef __APPLE__
         if (PatchedEyes(h, hash, file_name_upper, len > DTA_TABLE_NAME_LENGTH ? len - DTA_TABLE_NAME_LENGTH : 0))
             continue;
-#endif
 
         // A local for the result and a block for the search, as in the PS2 build: with GetFirstIndex assigned to j
         // itself, or `if (first == -1) continue;`, VC6 allocates the registers differently

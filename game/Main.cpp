@@ -34,11 +34,7 @@
 #include "mission/m_cache.h"
 
 #include <settings_registry.h>
-#ifdef __APPLE__
 #include "host.h"
-#else
-#include <process.h>
-#endif
 #include <stdio.h>
 #include <vector>
 
@@ -518,15 +514,10 @@ void InternMissionInit()
 // Loads the FPU's control word (PC only, the name is ours)
 static inline void SetFPUControl(ushort control)
 {
-#ifndef __APPLE__
-    __asm fldcw control
-#else
     // ARM64 evaluates float operations at single precision without an x87 control word.
     (void)control;
-#endif
 }
 
-#ifdef __APPLE__
 static I3DENUMRET __stdcall cbCameraShape(I3D_frame *frame, ptr_uint aspect)
 {
     ((I3D_camera *)frame)->SetAspectRatio(*(float *)aspect);
@@ -556,7 +547,6 @@ void FitPicture()
     if (scene->GetActiveCamera())
         scene->GetActiveCamera()->SetAspectRatio(aspect);
 }
-#endif
 
 // The game's loop (PS2's), which main runs after loading each mission, while the game is initialized: the windows'
 // messages and the input, the joysticks and the controls, the cheats' keys (a key a cheat took leaves the controls
@@ -573,21 +563,14 @@ void GameLoopSingle()
     igraph->NullTimer();
     while (act_mission->GetGame()->IsInitialized())
     {
-#ifdef __APPLE__
         uint time = igraph->GetTimer(16, 83);
-#endif
         igraph->ProcessWinMessages();
-#ifdef __APPLE__
         if (mafia::quitRequested)
             break;
         FitPicture();
-#endif
         igraph->UpdateMouseData();
         igraph->UpdateKeyboardData();
         uchar key = igraph->ReadKey();
-#ifndef __APPLE__
-        uint time = igraph->GetTimer(16, 83);
-#endif
         for (int i = joy.size(); i--;)
             joy[i]->Update(JOY_UPDATE_RESET);
         controls.Update(false);
@@ -608,13 +591,11 @@ void GameLoopSingle()
             cutscene.ScaleTime(time);
         act_mission->Tick(time);
         cutscene.Tick(time);
-#ifdef __APPLE__
         {
             C_human *player = act_mission->GetGame()->GetPlayer();
             mafia::cutscenePlaying = cutscene.IsPlaying() || _is_intro_ || (player && player->GetType() == ACTOR_PLAYER &&
                 ((C_player *)player)->PortControlsLocked());
         }
-#endif
         if (base_cache.IsOpen())
             base_cache.Tick(time);
         if (key == DIK_ESCAPE)
@@ -660,10 +641,8 @@ void GameLoopSingle()
         act_mission->GetScene()->Render();
         if (act_mission->PresentFrame())
         {
-#ifdef __APPLE__
             if (mafia::options.trace)
                 mafia::traceGameplay(time);
-#endif
             igraph->Present();
         }
         if (silver_screen.IsActive())
@@ -677,7 +656,6 @@ void GameLoopSingle()
     }
 }
 
-#ifdef __APPLE__
 // The options written at once: the original keeps them for its own exit, which iOS and a forced quit never reach
 bool g_optionsOpen = false; // a menu of options is up, whose changes aren't written yet
 void SaveOptions()
@@ -693,7 +671,6 @@ void SaveOptions()
     if (!profileIgnoreSave)
         mafiaLoadSave.ProfileSave(); // the volumes, the gamma and the controls
 }
-#endif
 
 // IGraph's error handler (PC only, the name is ours). Out of video memory, the game saves the settings without true
 // color textures for the next start, says so and quits.
@@ -728,23 +705,8 @@ bool RacingInMainMenu()
 // Every exit after the CD check leaves through the end, as PS2's main jumps to its own: with a return inside the loop,
 // VC6 saves ebp, esi and edi at the start, where the original saves them after the CD check.
 // FUNCTION: GAME 0x5bebe0
-#ifdef __APPLE__
 int MafiaMain(HINSTANCE hInstance)
-#else
-int main(HINSTANCE hInstance)
-#endif
 {
-#ifndef __APPLE__
-    SECURITY_ATTRIBUTES mutex_attributes;
-    mutex_attributes.nLength = sizeof(mutex_attributes);
-    mutex_attributes.lpSecurityDescriptor = NULL;
-    mutex_attributes.bInheritHandle = FALSE;
-    // STRING: GAME 0x637b48
-    CreateMutex(&mutex_attributes, FALSE, "Mafia Launcher Super Mutex Shit");
-    if (GetLastError() == ERROR_ALREADY_EXISTS)
-        return 0;
-    // STRING: GAME 0x637b38
-#endif
     if (!TEV("Main program", ENGINE_VERSION / 10))
         return 0;
     if (!WaitForCD())
@@ -752,15 +714,9 @@ int main(HINSTANCE hInstance)
     if (!LoadSettings(setting))
     {
         // STRING: GAME 0x637b2c
-#ifndef __APPLE__
-        _spawnl(_P_NOWAIT, "setup.exe", "setup.exe", NULL);
-#endif
         goto end;
     }
 
-#ifndef __APPLE__
-    SetCursor(NULL);
-#endif
     bool fatal;
     // An int: the original widens the result once (and eax, 0xff). Assigned apart: the setup.exe branch's goto passes
     // the declaration.
@@ -782,9 +738,7 @@ int main(HINSTANCE hInstance)
     act_mission->GetOptions().SetShadows(setting.shadows);
     act_mission->GetOptions().SetParticles(setting.particles);
     _is_intro_ = false;
-#ifdef __APPLE__
     if (!mafia::options.tutorial)
-#endif
         act_mission->GetGame()->Init();
 
     int choice;
@@ -796,10 +750,8 @@ int main(HINSTANCE hInstance)
         bool reload = false;
         while (choice != MAINMENU_QUIT && choice != MAINMENU_PROFILE_CHANGE)
         {
-#ifdef __APPLE__
             if (mafia::quitRequested)
                 break;
-#endif
             // The original stores both through a zero register of their own, an inlined memset's; two assignments use
             // the function's (ebx)
             memset(NewMissionActors, 0, sizeof(NewMissionActors));
@@ -814,12 +766,10 @@ int main(HINSTANCE hInstance)
                 act_mission->GetGame()->Init();
             }
             reload = true;
-#ifdef __APPLE__
             if (mafia::options.tutorial) {
                 mafia::options.tutorial = false;
                 choice = MAINMENU_TUTORIAL;
             } else
-#endif
             choice = GM_Menu::ExecuteMenu(new GM_MainMenu, true, true);
 
             switch (choice)
@@ -862,10 +812,8 @@ int main(HINSTANCE hInstance)
                 _is_intro_ = true;
                 GameLoopSingle();
                 _is_intro_ = false;
-#ifdef __APPLE__
                 if (mafia::quitRequested)
                     break;
-#endif
                 act_mission->Close();
                 // STRING: GAME 0x637ae4
                 if (act_mission->Open("mise01", false, (uint)-1, true))
@@ -1025,10 +973,8 @@ int main(HINSTANCE hInstance)
                 _is_intro_ = true;
                 GameLoopSingle();
                 _is_intro_ = false;
-#ifdef __APPLE__
                 if (mafia::quitRequested)
                     break;
-#endif
                 act_mission->Close();
                 break;
             case MAINMENU_CREDITS:
@@ -1075,11 +1021,9 @@ static bool InitSystem(void *hinstance, bool &fatal)
     // Every archive but b8.dta has to be there
     for (i = NUM_ARCHIVES; i--;)
     {
-#ifdef __APPLE__
         // The digital release supplies loose audio in place of these discs.
         if (i == ARCHIVE_A0 || i == ARCHIVE_AB)
             continue;
-#endif
         if (!RW_data[i] && i != ARCHIVE_B8)
         {
             // STRING: GAME 0x637c3c
@@ -1240,11 +1184,7 @@ static bool InitSystem(void *hinstance, bool &fatal)
     driver->SetState(RS_LOADMIPMAP, true);
     driver->SetState(RS_FOG, true);
     driver->SetState(RS_ZBIAS_PROJECTOR, 8);
-#ifdef __APPLE__
     driver->SetState(RS_ZBIAS_SHADOW, 16);
-#else
-    driver->SetState(RS_ZBIAS_SHADOW, 8);
-#endif
     driver->SetState(RS_USESHADOWS, true);
     driver->SetState(RS_DEBUGDRAWSHADOWS, false);
     driver->SetState(RS_DEBUGDRAWSHADOWMESH, false);
@@ -1324,11 +1264,7 @@ static bool InitSystem(void *hinstance, bool &fatal)
     PlayLogo("logo3", 800.0f, 600.0f);
     // STRING: GAME 0x637bb0
     PlayLogo("logo2", 704.0f, 400.0f);
-#ifdef __APPLE__
     fatal = mafia::quitRequested || !mafiaLoadSave.Init();
-#else
-    fatal = !mafiaLoadSave.Init();
-#endif
     if (fatal)
         return true;
     return true;

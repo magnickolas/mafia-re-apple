@@ -4,10 +4,8 @@
 // G_GarageClass, in G_LoadSaveClass here), the replay, the credits and the free ride's setup.
 
 #include "ui/g_loadsave.h"
-#ifdef __APPLE__
 #include "host.h"
 #include "files.h"
-#endif
 #include "ui/g_indicators.h"
 #include "ui/g_m_func.h"
 #include "ui/g_m_start.h"
@@ -87,11 +85,7 @@ struct G_CreditsStruct
     uint type;                          // CREDIT_*
     float y;                            // 0x4, the line's place in the credits, which ParseCredits sets
     // 0x8, in the file the text database's id, which ParseCredits replaces with its text (NULL for none)
-#ifdef __APPLE__
     uint title_id;
-#else
-    const char *title;
-#endif
     char text[0x40];                    // 0xc
     char text2[0x40];                   // 0x4c
 };
@@ -130,7 +124,6 @@ bool G_LoadSaveClass::Init()
     ProfileEnumFiles();
     igraph->NullTimer();
     int choice = 0;
-#ifdef __APPLE__
     if (mafia::options.tutorial)
     {
         if (profiles.empty())
@@ -139,17 +132,12 @@ bool G_LoadSaveClass::Init()
             ProfileSelect(0);
     }
     else
-#endif
     {
         act_mission->Open("00menu", false, (uint)-1, false);
         choice = GM_Menu::ExecuteMenu(new GM_ProfileSelect, false, true);
     }
     ProfileEnumRelease();
-#ifdef __APPLE__
     if (mafia::quitRequested || choice == PROFILESELECT_QUIT)
-#else
-    if (choice == PROFILESELECT_QUIT)
-#endif
     {
         profileIgnoreSave = true;
         return false;
@@ -181,11 +169,7 @@ bool G_LoadSaveClass::ProfileChange()
     ProfileEnumFiles();
     int choice = GM_Menu::ExecuteMenu(new GM_ProfileSelect, false, true);
     ProfileEnumRelease();
-#ifdef __APPLE__
     if (mafia::quitRequested || choice == PROFILESELECT_QUIT)
-#else
-    if (choice == PROFILESELECT_QUIT)
-#endif
     {
         profileIgnoreSave = true;
         return false;
@@ -2638,11 +2622,7 @@ bool G_Stream::OpenRead(char *name)
     key1 = STREAM_KEY1;
     key2 = STREAM_KEY2;
     // STRING: GAME 0x6396e4
-#ifdef __APPLE__
     file = fopen(mafia::read_path(name).c_str(), "rb");
-#else
-    file = fopen(name, "rb");
-#endif
     if (!file)
         return false;
     fread(head, 1, sizeof(head), file);
@@ -2659,11 +2639,7 @@ bool G_Stream::OpenWrite(char *name)
     head[0] = magic;
     head[2] = 1;
     // STRING: GAME 0x636180
-#ifdef __APPLE__
     file = fopen(mafia::write_path(name).c_str(), "wb");
-#else
-    file = fopen(name, "wb");
-#endif
     if (!file)
         return false;
     fwrite(head, 1, sizeof(head), file);
@@ -3811,11 +3787,7 @@ void RenderOneCredit(G_CreditsStruct *credit, float time)
     float y = credit->y - time;
     if (y < -100.0f || y > 600.0f)
         return;
-#ifdef __APPLE__
     const char *title = textDatabase.GetTextOrNULL(credit->title_id);
-#else
-    const char *title = credit->title;
-#endif
     switch (credit->type)
     {
     case CREDIT_HEADING:
@@ -3862,9 +3834,6 @@ void ParseCredits()
     float y = 600.0f;
     for (uint i = 0; i < g_numOfCredits; i++)
     {
-#ifndef __APPLE__
-        g_credits[i].title = textDatabase.GetTextOrNULL((uint)g_credits[i].title);
-#endif
         g_credits[i].y = y;
         switch (g_credits[i].type)
         {
@@ -3914,19 +3883,16 @@ void G_LoadSaveClass::ExecuteCredits()
         dtaClose(file);
         return;
     }
-#ifdef __APPLE__
     static_assert(sizeof(G_CreditsStruct) == 0x8c);
     if (size % sizeof(G_CreditsStruct))
     {
         dtaClose(file);
         return;
     }
-#endif
     mafiaIndicators.LoadFont(true, 0);
     g_numOfCredits = size / sizeof(G_CreditsStruct);
     g_credits = new G_CreditsStruct[g_numOfCredits];
     dtaSeek(file, 0, SEEK_SET);
-#ifdef __APPLE__
     if (dtaRead(file, g_credits, size) != (uint)size)
     {
         dtaClose(file);
@@ -3936,9 +3902,6 @@ void G_LoadSaveClass::ExecuteCredits()
         mafiaIndicators.LoadFont(false, 0);
         return;
     }
-#else
-    dtaRead(file, g_credits, size);
-#endif
     dtaClose(file);
     ParseCredits();
     float time = 0.0f;
@@ -3947,10 +3910,8 @@ void G_LoadSaveClass::ExecuteCredits()
         do
         {
             igraph->ProcessWinMessages();
-#ifdef __APPLE__
             if (mafia::quitRequested)
                 break;
-#endif
             igraph->UpdateMouseData();
             igraph->UpdateKeyboardData();
             if (igraph->ReadKey())

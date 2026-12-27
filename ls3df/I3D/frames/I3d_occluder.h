@@ -29,9 +29,7 @@ class I3D_occluder : public I3D_frame {
     friend void UOL_EnumProc(I3D_frame *frm);
     friend void OCCL_PrepareSector2(I3D_sector *sct);
     friend void CTP_EnumProcFirst(I3D_frame *root);
-#ifdef __APPLE__
     friend class ActiveOccluders;
-#endif
     I3D_occluder();
     ~I3D_occluder();
 

@@ -2,9 +2,7 @@
 
 #include "I3D/I3d_common.h"
 #include "I3D/frames/I3d_frame.h"
-#ifdef __APPLE__
 #include "headlights.h"
-#endif
 
 // A light's type (PS2 type; the values are Insanity3D's I3DLIGHT_*, whose order the PC's lighting code agrees with)
 enum I3D_LIGHTTYPE {
@@ -72,7 +70,6 @@ public:
     virtual void __stdcall SetMode(uint mode);
     virtual void __stdcall SetRange(float near1, float far1);
     virtual void __stdcall SetCone(float inner, float outer);
-#ifdef __APPLE__
     const S_vector &GetDiffuse() const { return diffuse; }
     const S_vector &GetColor() const { return color; }
     float SpotFactor(float cosine) const
@@ -87,7 +84,6 @@ public:
     // The spot in an object's space as LightingProcess has it, inv being the object's inverse matrix and color the
     // object's; false where it doesn't reach the object
     bool GetSpot(mafia::Spot &out, const I3D_bsphere &object, const S_matrix &inv, const S_vector &object_color);
-#endif
 
     C_list<I3D_sector *> sectors;       // 0x140, the sectors it lights (Insanity3D's light_sectors)
 private:

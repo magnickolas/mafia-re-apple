@@ -93,63 +93,7 @@ void UpdateAllTerminatedBuffs()
 // FUNCTION: LS3DF11 0x10079500
 void TraceDSErrors(HRESULT hr)
 {
-#ifdef __APPLE__
     dbgPrintf("Audio error %d", hr);
-#else
-    switch (hr) {
-    case DSERR_ACCESSDENIED:
-        dbgPrintf("TraceDSErrors() - DSERR_ACCESSDENIED");
-        break;
-    case DSERR_ALLOCATED:
-        dbgPrintf("TraceDSErrors() - DSERR_ALLOCATED");
-        break;
-    case DSERR_ALREADYINITIALIZED:
-        dbgPrintf("TraceDSErrors() - DSERR_ALREADYINITIALIZED");
-        break;
-    case DSERR_BADFORMAT:
-        dbgPrintf("TraceDSErrors() - DSERR_BADFORMAT");
-        break;
-    case DSERR_BUFFERLOST:
-        dbgPrintf("TraceDSErrors() - DSERR_BUFFERLOST");
-        break;
-    case DSERR_CONTROLUNAVAIL:
-        dbgPrintf("TraceDSErrors() - DSERR_CONTROLUNAVAIL");
-        break;
-    case DSERR_GENERIC:
-        dbgPrintf("TraceDSErrors() - DSERR_GENERIC");
-        break;
-    case DSERR_INVALIDCALL:
-        dbgPrintf("TraceDSErrors() - DSERR_INVALIDCALL");
-        break;
-    case DSERR_INVALIDPARAM:
-        dbgPrintf("TraceDSErrors() - DSERR_INVALIDPARAM");
-        break;
-    case DSERR_NOAGGREGATION:
-        dbgPrintf("TraceDSErrors() - DSERR_NOAGGREGATION");
-        break;
-    case DSERR_NODRIVER:
-        dbgPrintf("TraceDSErrors() - DSERR_NODRIVER");
-        break;
-    case DSERR_NOINTERFACE:
-        dbgPrintf("TraceDSErrors() - DSERR_NOINTERFACE");
-        break;
-    case DSERR_OTHERAPPHASPRIO:
-        dbgPrintf("TraceDSErrors() - DSERR_OTHERAPPHASPRIO");
-        break;
-    case DSERR_OUTOFMEMORY:
-        dbgPrintf("TraceDSErrors() - DSERR_OUTOFMEMORY");
-        break;
-    case DSERR_PRIOLEVELNEEDED:         // the message has its own spelling
-        dbgPrintf("TraceDSErrors() - DSERR_PRIORLEVELNEEDED");
-        break;
-    case DSERR_UNINITIALIZED:
-        dbgPrintf("TraceDSErrors() - DSERR_UNINITIALIZED");
-        break;
-    case DSERR_UNSUPPORTED:
-        dbgPrintf("TraceDSErrors() - DSERR_UNSUPPORTED");
-        break;
-    }
-#endif
 }
 
 // FUNCTION: LS3DF 0x1007c8e0

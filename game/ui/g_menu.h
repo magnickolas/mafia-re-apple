@@ -146,11 +146,7 @@ template <class T> class G_Factory : public G_FactoryItem
 public:
     G_Factory()
     {
-#ifdef __APPLE__
         type = T::ComponentType;
-#else
-        type = ((T *)NULL)->T::GetType();
-#endif
         G_FactoryItem::Make = Make;
         G_FactoryItem::MakeDup = MakeDup;
         globalFactory.Register(this);
@@ -179,9 +175,7 @@ class GM_Menu
 public:
     GM_Menu();
     // Not virtual on the PC: Destroy and the loading screen's owner (0x6068aa) call it directly
-#ifdef __APPLE__
     virtual
-#endif
     ~GM_Menu();
 
     // The menu's name

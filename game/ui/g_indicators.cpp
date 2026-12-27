@@ -21,7 +21,6 @@
 #include "IGraph/IGraph.h"
 #include "I3D/I3D.h"
 #include "rw_data.h"
-#ifdef __APPLE__
 #include "files.h"
 
 // The Countryside Map mod's picture, the city and the country north of it, in place of the city's map when it is in the
@@ -43,10 +42,6 @@ static bool InCountry()
 // The part of the map's height DrawAll shows, and half of it
 #define MAP_SHOWN map_height
 #define MAP_SHOWN_HALF half_height
-#else
-#define MAP_SHOWN .55f
-#define MAP_SHOWN_HALF .275f
-#endif
 
 // The needles' angles were written in degrees, with pi as 3.1415 (the name is ours)
 #define DEGREES(a) ((a) * 3.1415f / 180.0f)
@@ -1493,15 +1488,9 @@ void G_IndicatorsClass::RefullingIndicatorSetValue(float value)
 void G_IndicatorsClass::WideScreenSetRatio(float ratio)
 {
     float x = levyOkraj.x;
-#ifdef __APPLE__
     float width = screen_size.x;
     float height = screen_size.y;
     ratio = min(height, ratio * width);
-#else
-    float width = screen_scale.x * 801.0f;
-    float height = screen_scale.y * 601.0f;
-    ratio *= width;
-#endif
     float top = (height - ratio) * .5f;
     float bottom = ratio + top;
     _VtxWideScreen[0].x = x - 2.0f;
@@ -1917,18 +1906,11 @@ static inline bool CameraHidesCrosshair(const G_Camera &camera)
 // FUNCTION: GAME 0x5fb060
 void G_IndicatorsClass::DrawAll()
 {
-#ifdef __APPLE__
     const S_vector2 centered((screen_size.x - 800 * screen_scale.x) * .5f, 0.0f);
     const S_vector2 rightAligned(2 * centered.x, 0.0f);
     // Three life digits per character, two three-digit ammo counts and a slash.
     TLVERTEX verts[4 * (3 * (1 + MAX_WINGMEN) + 7)];
     const uint verticesPerTriangle = 2;  // four vertices per indexed quad
-#else
-    const S_vector2 &centered = levyOkraj;
-    const S_vector2 &rightAligned = levyOkraj;
-    TLVERTEX verts[80];
-    const uint verticesPerTriangle = 3;
-#endif
     igraph->SetState(DXS_ALPHA, ALPHASTATE_BLEND);
     driver->SetState(RS_USEZB, 0);
     // SetOverlayTexture's picture over the HUD's screen, a few pixels past its edges: drawn as it is with the fade over
@@ -2328,9 +2310,7 @@ void G_IndicatorsClass::DrawAll()
             {
                 // A bar under it, its frame and then its part for progress from 3% to 98%
                 float x = screen_scale.x * 336.0f;
-#ifdef __APPLE__
                 x += centered.x;
-#endif
                 float y = screen_scale.y * 92.0f;
                 float w = screen_scale.x * 128.0f;
                 float h = screen_scale.y * 16.0f;
@@ -3011,13 +2991,11 @@ void G_IndicatorsClass::DrawAll()
             float y = screen_scale.y * 190.0f;
             float h = screen_scale.y * 22.0f;
             y += mission_help.size() * h * .5f;
-#ifdef __APPLE__
             // Tall blocks of help text can otherwise start behind the radar.
             if (show_flags & INDF_RADAR) {
                 float belowRadar = screen_scale.y * (29 + 144 + 6);
                 y = min(screen_size.y - h, max(y, belowRadar + (mission_help.size() - 1) * h));
             }
-#endif
             for (G_MISubtitleStruct *s = VectorEnd(mission_help); s > VectorData(mission_help);)
             {
                 s--;
@@ -3401,7 +3379,6 @@ void G_IndicatorsClass::DrawAll()
                 pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
             }
             // The world's x and z on the map texture, 0 to 1
-#ifdef __APPLE__
             const bool country = CountryMap();
             const S_vector map_scale(.00022986f, 0.0f, country ? -.00050728f / 3.0f : -.00050728f);
             const S_vector map_offset = country ? S_vector(.733788f, 0.0f, .68426f) : S_vector(.7346424f, 0.0f, .470246f);
@@ -3409,10 +3386,6 @@ void G_IndicatorsClass::DrawAll()
             const float map_height = country ? .55f / 3.0f : .55f, half_height = map_height * .5f;
             pos *= map_scale;
             pos += map_offset;
-#else
-            pos *= S_vector(.00022986f, 0.0f, -.00050728f);
-            pos += S_vector(.7346424f, 0.0f, .470246f);
-#endif
             dir.y = 0.0f;
             dir.Normalize();
             S_vector2 map_pos;
@@ -3443,13 +3416,8 @@ void G_IndicatorsClass::DrawAll()
             if (show_flags & INDF_COMPASS && compass_destination)
             {
                 dest_pos = compass_destination->GetWorldPos();
-#ifdef __APPLE__
                 dest_pos *= map_scale;
                 dest_pos += map_offset;
-#else
-                dest_pos *= S_vector(.00022986f, 0.0f, -.00050728f);
-                dest_pos += S_vector(.7346424f, 0.0f, .470246f);
-#endif
                 dest = S_vector2(dest_pos.x, dest_pos.z);
             }
             // The window of the map shown, .4 by .55 of it, centered on the player as far as the map goes
@@ -3463,13 +3431,8 @@ void G_IndicatorsClass::DrawAll()
             if (corner.y + MAP_SHOWN > 1.0f)
                 corner.y = 1.0f - MAP_SHOWN;
             // Drawn over the HUD's screen from .1 to .9 of its width and from .13 to .87 of its height
-#ifdef __APPLE__
             S_vector2 size = S_vector2(800.0f, 600.0f) * screen_scale;
             S_vector2 mapOrigin = (screen_size - size) * .5f;
-#else
-            S_vector2 size = pravyOkraj - levyOkraj;
-            const S_vector2 &mapOrigin = levyOkraj;
-#endif
             S_vector2 tl = mapOrigin + S_vector2(size.x * .1f, size.y * .13f);
             S_vector2 br = mapOrigin + S_vector2(size.x * .9f, size.y * .87f);
             verts[0].x = tl.x;
@@ -3928,9 +3891,7 @@ void G_IndicatorsClass::DrawAll()
     if (show_flags & ~INDF_MENU && texture_logo)
     {
         S_vector2 pos = S_vector2(687.0f, 20.0f) * screen_scale;
-#ifdef __APPLE__
         pos += rightAligned;
-#endif
         S_vector2 size = S_vector2(93.0f, 128.0f) * screen_scale;
         verts[0].x = pos.x;
         verts[0].y = pos.y;
@@ -3995,11 +3956,9 @@ void G_IndicatorsClass::DrawAll()
         verts[3].color = fade_color;
         verts[3].u = 1.0f;
         verts[3].v = 1.0f;
-#ifdef __APPLE__
         // The first pixels' centres are at 0: from there, the quad covers half of them, and multisampling lets the scene
         // shine through along the left and upper edges
         verts[0].x = verts[0].y = verts[2].x = verts[1].y = -1.0f;
-#endif
         igraph->SetTexture(fade_texture);
         igraph->DrawPrimitiveList(PT_TRIANGLESTRIP, 2, verts, LS3D_STREAM_TLVERTEX);
     }
@@ -4051,50 +4010,12 @@ void G_IndicatorsClass::ResolutionChanged()
 {
     S_vector2 screen((float)igraph->Scrn_sx(), (float)igraph->Scrn_sy());
     parheliaIndex = PARHELIA_NONE;
-#ifdef __APPLE__
     // One window even on ultrawide displays. Keep the 800x600 artwork
     // proportional and anchor the instruments to the physical corners.
     float scale = min(screen.x / 800.0f, screen.y / 600.0f);
     levyOkraj = S_vector2(0, 0);
     pravyOkraj = hud_size = screen_size = screen;
     hud_scale = screen_scale = S_vector2(scale, scale);
-#else
-    if (screen.x > screen.y * 2.0f)
-        parheliaIndex = PARHELIA_DUAL;
-    if (screen.x > screen.y * 3.0f)
-        parheliaIndex = PARHELIA_TRIPLE;
-    switch (parheliaIndex)
-    {
-    case PARHELIA_DUAL:
-        levyOkraj = S_vector2(0.0f, 0.0f);
-        pravyOkraj = S_vector2((float)igraph->Scrn_sx(), (float)igraph->Scrn_sy());
-        break;
-    case PARHELIA_TRIPLE:
-        levyOkraj = S_vector2((float)(igraph->Scrn_sx() / 3), 0.0f);
-        pravyOkraj = S_vector2((float)(igraph->Scrn_sx() * 2 / 3), (float)igraph->Scrn_sy());
-        break;
-    default:
-        levyOkraj = S_vector2(0.0f, 0.0f);
-        pravyOkraj = S_vector2((float)igraph->Scrn_sx(), (float)igraph->Scrn_sy());
-    }
-    hud_size = screen_size = S_vector2((float)igraph->Scrn_sx(), (float)igraph->Scrn_sy());
-    switch (parheliaIndex)
-    {
-    case PARHELIA_DUAL:
-        screen_scale = S_vector2((float)igraph->Scrn_sx() / 1600.0f, (float)igraph->Scrn_sy() / 600.0f);
-        hud_scale = S_vector2((float)igraph->Scrn_sx() / 1600.0f, (float)igraph->Scrn_sy() / 600.0f);
-        hud_size.x *= .5f;
-        break;
-    case PARHELIA_TRIPLE:
-        screen_scale = S_vector2((float)igraph->Scrn_sx() / 2400.0f, (float)igraph->Scrn_sy() / 600.0f);
-        hud_scale = S_vector2((float)igraph->Scrn_sx() / 2400.0f, (float)igraph->Scrn_sy() / 600.0f);
-        hud_size.x /= 3.0f;
-        break;
-    default:
-        screen_scale = S_vector2((float)igraph->Scrn_sx() / 800.0f, (float)igraph->Scrn_sy() / 600.0f);
-        hud_scale = S_vector2((float)igraph->Scrn_sx() / 800.0f, (float)igraph->Scrn_sy() / 600.0f);
-    }
-#endif
     tachometr_pos = pravyOkraj - hud_scale * 189.0f;
     revs_pos = pravyOkraj - S_vector2(259.0f, 84.0f) * hud_scale;
     revs_pos.x += hud_scale.x * 11.0f;
@@ -4283,12 +4204,10 @@ void G_IndicatorsClass::Tick(uint time)
 {
     play_time += time;
     float dt = time * .001f;
-#ifdef __APPLE__
     if (!map_enabled && InCountry() && CountryMap())
         MapEnable(true);
     if (map_enabled && !texture_map && CountryMap())
         igraph->CreateITexture("fullmap.bmp", NULL, 0, &texture_map);
-#endif
     if (map_enabled && !texture_map)
         // STRING: GAME 0x639310
         igraph->CreateITexture("0mapar.bmp", NULL, 0, &texture_map);

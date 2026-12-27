@@ -308,19 +308,11 @@ void I3D_interpolator::Update()
                 continue;
             const ushort *times = keys[i].note;
             int n = keys[i].num_note;
-#ifdef __APPLE__
             const uint *offsets = (const uint *)KeyValues(times, n);
-#else
-            const char *const *notes = (const char *const *)KeyValues(times, n);
-#endif
             bool wrap = ipol_set->anims[i].delta >= 0 ? t < t_last : t >= t_last;
             for (int j = 0; j < n; j++, times++) {
                 if (wrap ? *times > t_last || *times <= t : *times > t_last && *times <= t) {
-#ifdef __APPLE__
                     ptr_uint note = (ptr_uint)(offsets + n) + offsets[j];
-#else
-                    uint note = (uint)notes[j];
-#endif
                     uint time = *times * ANIM_TIME_UNIT;
                     frame->m_pCallback(frame, CBM_ANIMNOTE_STRING, note, time);
                 }

@@ -1503,12 +1503,10 @@ void C_entity::AI(uint time)
         }
         else
             actionsTick(time);
-#ifdef __APPLE__
         // The script took the entity back (ENEMY_FORCESCRIPT in its ENEMY_TO_AI event): another run away job would stay
         // under the script's own and hold the script up. The hotel's manager stood at his office's door for it.
         if (ai_state != ENTITY_STATE_PANIC)
             break;
-#endif
         job = action_manager.GetBaseJob();
         switch (ai_substate)
         {
@@ -5967,7 +5965,6 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                 {
                     p->chase_timer += time;
                     if (p->mode == POLICEACTION_MODE_FINE && p->chase_timer > 15000)
-#ifdef __APPLE__
                     {
                         // The order to arrest reaches this officer too and replaces the job, which frees p. Reading
                         // on from the freed memory may find it already cleared, and the target NULL
@@ -5975,9 +5972,6 @@ uint C_entity::actionTick(ai_action *action, uint time, uint kind, uint *flags)
                         if (action_manager.GetJob() != action)
                             return ACTIONRES_BUSY;
                     }
-#else
-                        AIManager.police.PlukovnikuRadsiHoZatknemNebudemSeSrat(p->target);
-#endif
                     if (p->call_time < act_mission->GetGame()->GetGameTime())
                     {
                         if (rnd(2) == 1)
@@ -9998,11 +9992,9 @@ void C_entity::Process(uint time)
     case CMD_ENTITY_TALK:
     {
         S_entity_talk_params *p = (S_entity_talk_params *)instructions[cur_command].params;
-#ifdef __APPLE__
         // As C_program's HUMAN_TALK: not before the sounds are back after a load
         if (act_mission->IsMuted() && !run_through)
             break;
-#endif
         if (p->reg == -1)
         {
             command_state = DabingGetFreeChanel();
@@ -11936,7 +11928,6 @@ void C_entity::ForceAI(uint state, uint substate, uint flags, float param)
         if (ai_state != ENTITY_STATE_1)
             SetEvent(EVENT_ENEMY_TO_AI);
     }
-#ifdef __APPLE__
     // A scripted move runs in the substate 1, where a panic went untold: the hotel's manager froze on his way for each
     // shot he heard. Tell the scripts that want their human back from a panic; one busy with an event is told after it.
     if (state != ENTITY_STATE_PANIC)
@@ -11945,7 +11936,6 @@ void C_entity::ForceAI(uint state, uint substate, uint flags, float param)
         panic_untold = ai_substate == 1 && faction == ENTITY_FACTION_DEFAULT && !(ai_flags & ENTITYF_NORETURNFROMPANIC);
     if (panic_untold && SetEvent(EVENT_ENEMY_TO_AI))
         panic_untold = false;
-#endif
     if (ai_state != state && group_id) {
         if (state == ENTITY_STATE_FIGHT) {
             ai_group *group = AIManager.GetGroups().GetGroup(group_id);

@@ -644,9 +644,7 @@ void I3D_singlemesh::m_AddFGroups()
         return;
     POS_NORM *sv = (POS_NORM *)buffer->m_Lock(l->vb_skin.base, BUFFER_LOCK_FLAGS);
 
-#ifdef __APPLE__
     l->BeforeLight(this, AddFGHlpStruct.sector, level->GetFlags() & MESHF_ENVMAP ? sizeof(LVERTEX2) : sizeof(LVERTEX), num_verts);
-#endif
     if (moved || l->lights_changed != AddFGHlpStruct.sector->lights_changed) {
         l->lights_changed = AddFGHlpStruct.sector->lights_changed;
         LightingSetSector(AddFGHlpStruct.sector);
@@ -683,9 +681,7 @@ void I3D_singlemesh::m_AddFGroups()
                 TransparencyProcess((uchar *)&((TLVERTEX *)lv)->color, sizeof(TLVERTEX), level, this, l);
         }
     }
-#ifdef __APPLE__
     l->AfterLight(level->GetFlags() & MESHF_ENVMAP ? sizeof(LVERTEX2) : sizeof(LVERTEX));
-#endif
 
     if (renderCameraChanged || m_RenderNumber != RenderNumberMinus1 || moved) {
         if (level->mesh_flags & MESHF_ENVMAP) {

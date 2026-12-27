@@ -58,9 +58,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#ifdef __APPLE__
 #include <TargetConditionals.h>
-#endif
 
 #include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
@@ -114,9 +112,7 @@ static void AddCheatCarDetector();
 // NewExplosion's, defined after it
 static void _explosion(C_actor *act, float dist2, C_actor *exploder, S_vector &pos, float range, float power);
 
-#ifdef __APPLE__
 int g_shadowCount = -1;     // the cars, and as many people, with a shadow; -1: the menu's setting
-#endif
 
 // The shadows' tick (PS2 name; PS2's is empty): at each period it sorts the next of the two lists by the distance from a
 // point ahead of the camera, and puts the shadows' models on the nearest ones, as many as the video options allow
@@ -157,7 +153,6 @@ inline void C_game::TickShadows(uint time)
     }
     qsort(&(*list)[0], list->size(), sizeof(S_shadow_item),
         (int (__cdecl *)(const void *, const void *))CompareShadows);
-#ifdef __APPLE__
     int count = act_mission->GetOptions().GetShadowCount();
 #if !TARGET_OS_IPHONE
     // The highest setting's 15 are too few for the streets --far-traffic and --far-people fill
@@ -166,10 +161,8 @@ inline void C_game::TickShadows(uint time)
 #endif
     if (g_shadowCount >= 0)
         count = g_shadowCount;
-#endif
     for (i = list->size(); i--;)
     {
-#ifdef __APPLE__
         // The original compares with the menu's choice, 0 to 5, where the options keep the count meant for it, up to 15;
         // and its shadows come and go at once. One with a frame to replace still does.
         S_shadow_item &it = (*list)[i];
@@ -186,18 +179,13 @@ inline void C_game::TickShadows(uint time)
             }
         }
         if (wanted)
-#else
-        if (i < act_mission->GetOptions().GetShadows())
-#endif
         {
             if (!(*list)[i].on)
             {
                 SetupShadow(&(*list)[i]);
-#ifdef __APPLE__
                 // A car's shadow as far as its lights, not the original's 100 m
                 if (list == &car_shadow_items)
                     (*list)[i].model->SetVisibleRange(VEHICLE_LIGHTS_RANGE);
-#endif
                 (*list)[i].model->LinkTo((*list)[i].frame, 0);
                 (*list)[i].frame->Update();
                 (*list)[i].on = true;
@@ -339,11 +327,7 @@ bool C_game::Init()
     }
     C_public_physics::spawned_things.clear();
     strcpy(cheat_keys, "");
-#ifdef __APPLE__
     cheats = g_farView ? GAMEF_FAR_BLOCKS : 0;
-#else
-    cheats = 0;
-#endif
     game_done = false;
     mission_end = 0;
     growing_projectors = 0;
@@ -674,11 +658,7 @@ bool C_game::Init()
     LoadScreamAreas();
     scream_areas_time = -1;
     camera_scream_areas = 1;
-#ifdef __APPLE__
     shadow_timer.Reset(100); // the two lists by turns
-#else
-    shadow_timer.Reset(823);
-#endif
     human_shadows_next = true;
     TickShadows(shadow_timer.period + 1);
     _show_progress_(.7f);
@@ -2761,21 +2741,13 @@ bool C_game::CheatKey(char key)
                 {
                     float near_range, far_range;
                     cam->GetRange(near_range, far_range);
-#ifdef __APPLE__
                     cam->SetRange(near_range, g_farViewRange);
-#else
-                    cam->SetRange(near_range, 600.0f);
-#endif
                     cam->Update();
                 }
             }
             else
-#ifdef __APPLE__
                 // The original only stores the distance, and the camera keeps its 600 m
                 act_mission->UpdateSettings();
-#else
-                act_mission->GetOptions().SetDrawDistance(act_mission->GetOptions().GetDrawDistance());
-#endif
             base_cache.SetCamPos(S_vector(0.0f, -1000.0f, 0.0f));
             base_cache.SetTimer(10000);
             base_cache.Tick(1);
@@ -3809,11 +3781,9 @@ bool C_game::SetFrameForShadow(I3D_frame *frm, E_shadow_type type1, E_shadow_typ
                 (*list)[i].model->Close();
                 (*list)[i].frame->Update();
                 SetupShadow(&(*list)[i]);
-#ifdef __APPLE__
                 // A car's shadow as far as its lights, not the original's 100 m
                 if (list == &car_shadow_items)
                     (*list)[i].model->SetVisibleRange(VEHICLE_LIGHTS_RANGE);
-#endif
                 (*list)[i].model->LinkTo((*list)[i].frame, 0);
                 (*list)[i].frame->Update();
             }

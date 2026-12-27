@@ -6,9 +6,6 @@
 // (0x10078170, 1.1 0x10074fe0), as in IGraph.cpp (see tools/autopch.py).
 // 1.1 locks every surface with D3DLOCK_NOSYSLOCK too, and its Create has no ITC_ANYSIZE.
 #include "IGraph/IGraph.h"
-#ifndef __APPLE__
-#include "S3TC/s3_intrf.h"
-#endif
 #include "rw_data.h"
 #include "I3D/I3d_driver.h"
 #include "I3D/frames/I3d_camera.h"
@@ -1697,49 +1694,11 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
         uchar *dst = (uchar *)lr.pBits;
         int skip = lr.Pitch - sx * 2;
         if (!(m_Flags & ITC_DITHER)) {
-#ifdef __APPLE__
             for (uint y = 0; y < sy; ++y) {
                 auto row = (ushort *)(dst + y * lr.Pitch);
                 for (uint x = 0; x < sx; ++x, src += 4)
                     row[x] = ((src[0] & 0xf0) << 8) | ((src[1] & 0xf0) << 4) | (src[2] & 0xf0) | (src[3] >> 4);
             }
-#else
-            __asm {
-                mov esi, src
-                mov edi, dst
-                mov ebx, sx
-                mov ecx, sy
-            row_4444:
-                push ecx
-                mov ecx, ebx
-            pixel_4444:
-                movzx dx, byte ptr [esi]
-                and dl, 0xf0
-                shl dx, 8
-                inc esi
-                movzx ax, byte ptr [esi]
-                and al, 0xf0
-                shl ax, 4
-                add dx, ax
-                inc esi
-                movzx ax, byte ptr [esi]
-                and al, 0xf0
-                add dx, ax
-                inc esi
-                movzx eax, byte ptr [esi]
-                shr al, 4
-                add dl, al
-                mov word ptr [edi], dx
-                inc esi
-                add edi, 2
-                dec ecx
-                jnz pixel_4444
-                add edi, skip
-                pop ecx
-                dec ecx
-                jnz row_4444
-            }
-#endif
         } else {
             int step = lr.Pitch >> 1;
             for (int y = 0; y < (int)sy; y++) {
@@ -1785,46 +1744,11 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
         uchar *dst = (uchar *)lr.pBits;
         int skip = lr.Pitch - sx * 2;
         if (!(m_Flags & ITC_DITHER)) {
-#ifdef __APPLE__
             for (uint y = 0; y < sy; ++y) {
                 auto row = (ushort *)(dst + y * lr.Pitch);
                 for (uint x = 0; x < sx; ++x, src += 4)
                     row[x] = ((src[1] & 0xf8) << 8) | ((src[2] & 0xfc) << 3) | (src[3] >> 3);
             }
-#else
-            __asm {
-                mov esi, src
-                mov edi, dst
-                mov ebx, sx
-                mov ecx, sy
-            row_565:
-                push ecx
-                mov ecx, ebx
-            pixel_565:
-                inc esi
-                movzx dx, byte ptr [esi]
-                and dl, 0xf8
-                shl dx, 8
-                inc esi
-                movzx ax, byte ptr [esi]
-                and al, 0xfc
-                shl ax, 3
-                add dx, ax
-                inc esi
-                movzx eax, byte ptr [esi]
-                shr al, 3
-                add dl, al
-                mov word ptr [edi], dx
-                inc esi
-                add edi, 2
-                dec ecx
-                jnz pixel_565
-                add edi, skip
-                pop ecx
-                dec ecx
-                jnz row_565
-            }
-#endif
         } else {
             int step = lr.Pitch >> 1;
             for (int y = 0; y < (int)sy; y++) {
@@ -1865,50 +1789,11 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
         uchar *dst = (uchar *)lr.pBits;
         int skip = lr.Pitch - sx * 2;
         if (!(m_Flags & ITC_DITHER)) {
-#ifdef __APPLE__
             for (uint y = 0; y < sy; ++y) {
                 auto row = (ushort *)(dst + y * lr.Pitch);
                 for (uint x = 0; x < sx; ++x, src += 4)
                     row[x] = ((src[0] & 0x80) << 8) | ((src[1] & 0xf8) << 7) | ((src[2] & 0xf8) << 2) | (src[3] >> 3);
             }
-#else
-            __asm {
-                mov esi, src
-                mov edi, dst
-                mov ebx, sx
-                mov ecx, sy
-            row_1555:
-                push ecx
-                mov ecx, ebx
-            pixel_1555:
-                movzx dx, byte ptr [esi]
-                and dl, 0x80
-                shl dx, 8
-                inc esi
-                movzx ax, byte ptr [esi]
-                and al, 0xf8
-                shl ax, 7
-                add dx, ax
-                inc esi
-                movzx ax, byte ptr [esi]
-                and al, 0xf8
-                shl ax, 2
-                add dx, ax
-                inc esi
-                movzx eax, byte ptr [esi]
-                shr al, 3
-                add dl, al
-                mov word ptr [edi], dx
-                inc esi
-                add edi, 2
-                dec ecx
-                jnz pixel_1555
-                add edi, skip
-                pop ecx
-                dec ecx
-                jnz row_1555
-            }
-#endif
         } else {
             int step = lr.Pitch >> 1;
             for (int y = 0; y < (int)sy; y++) {
@@ -1953,46 +1838,11 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
     case D3DFMT_A8R8G8B8: {
         uchar *dst = (uchar *)lr.pBits;
         int skip = lr.Pitch - sx * 4;
-#ifdef __APPLE__
         for (uint y = 0; y < sy; ++y) {
             auto row = (uint *)(dst + y * lr.Pitch);
             for (uint x = 0; x < sx; ++x, src += 4)
                 row[x] = (uint(src[0]) << 24) | (src[1] << 16) | (src[2] << 8) | src[3];
         }
-#else
-        __asm {
-            mov esi, src
-            mov edi, dst
-            mov ebx, sx
-            mov ecx, sy
-        row_8888:
-            push ecx
-            mov ecx, ebx
-        pixel_8888:
-            movzx edx, byte ptr [esi]
-            shl edx, 24
-            inc esi
-            movzx eax, byte ptr [esi]
-            shl eax, 16
-            add edx, eax
-            inc esi
-            movzx eax, byte ptr [esi]
-            shl eax, 8
-            add edx, eax
-            inc esi
-            movzx eax, byte ptr [esi]
-            add edx, eax
-            mov dword ptr [edi], edx
-            inc esi
-            add edi, 4
-            dec ecx
-            jnz pixel_8888
-            add edi, skip
-            pop ecx
-            dec ecx
-            jnz row_8888
-        }
-#endif
         break;
     }
     case D3DFMT_L8: {
@@ -2021,63 +1871,8 @@ bool ITexture::m_Convert(uchar *src, IDirect3DSurface8 *surface, uint sx, uint s
 // FUNCTION: LS3DF11 0x100771f0
 bool CompressTexture(const char *name, int type, IDirect3DSurface8 *src, IDirect3DSurface8 *dst)
 {
-#ifdef __APPLE__
     // The Metal device advertises uncompressed texture formats only.
     return false;
-#else
-    // S3TCencode's channel weights (R, G, B): linear luminance
-    float weights[3] = {0.3086f, 0.6094f, 0.0820f};
-    D3DSURFACE_DESC desc;
-    if (FAILED(src->GetDesc(&desc)))
-        return false;
-    D3DLOCKED_RECT src_lr;
-    if (FAILED(src->LockRect(&src_lr, NULL, D3DLOCK_READONLY | LOCK_FLAGS)))
-        return false;
-    D3DLOCKED_RECT dst_lr;
-    if (FAILED(dst->LockRect(&dst_lr, NULL, LOCK_FLAGS)))
-        return false;
-    DDSURFACEDESC src_desc, dst_desc;
-    src_desc.dwSize = sizeof(src_desc);
-    src_desc.dwFlags = DDSD_HEIGHT | DDSD_WIDTH | DDSD_PITCH | DDSD_LPSURFACE | DDSD_PIXELFORMAT;
-    src_desc.lPitch = src_lr.Pitch;
-    src_desc.dwWidth = desc.Width;
-    src_desc.dwHeight = desc.Height;
-    src_desc.lpSurface = src_lr.pBits;
-    src_desc.ddpfPixelFormat.dwSize = sizeof(src_desc.ddpfPixelFormat);
-    DWORD encode = S3TC_ENCODE_RGB_FULL;
-    switch (type) {
-    case PRESAVED_DXT1_ALPHA:
-        encode = S3TC_ENCODE_RGB_ALPHA_COMPARE;
-    case PRESAVED_DXT1:
-        // A1R5G5B5
-        src_desc.ddpfPixelFormat.dwRBitMask = 0x7c00;
-        src_desc.ddpfPixelFormat.dwGBitMask = 0x3e0;
-        src_desc.ddpfPixelFormat.dwBBitMask = 0x1f;
-        src_desc.ddpfPixelFormat.dwRGBAlphaBitMask = 0x8000;
-        src_desc.ddpfPixelFormat.dwFlags = DDPF_RGB | DDPF_ALPHAPIXELS;
-        src_desc.ddpfPixelFormat.dwRGBBitCount = 16;
-        break;
-    case PRESAVED_DXT3:
-        encode = S3TC_ENCODE_ALPHA_EXPLICIT;
-        // A4R4G4B4
-        src_desc.ddpfPixelFormat.dwRBitMask = 0xf00;
-        src_desc.ddpfPixelFormat.dwGBitMask = 0xf0;
-        src_desc.ddpfPixelFormat.dwBBitMask = 0xf;
-        src_desc.ddpfPixelFormat.dwRGBAlphaBitMask = 0xf000;
-        src_desc.ddpfPixelFormat.dwFlags = DDPF_RGB | DDPF_ALPHAPIXELS;
-        src_desc.ddpfPixelFormat.dwRGBBitCount = 16;
-        break;
-    }
-    dst_desc.dwSize = sizeof(dst_desc);
-    if (m_InitDesc.flags & IGRAPH_LOG)
-        pGlobalIGraph->SetAppNameDebug("Compressing texture %s [%ix%i]", name, desc.Width, desc.Height);
-    S3TCencode(&src_desc, NULL, &dst_desc, dst_lr.pBits, encode, weights);
-    if (m_InitDesc.flags & IGRAPH_LOG)
-        pGlobalIGraph->SetAppNameDebug("");
-    src->UnlockRect();
-    dst->UnlockRect();
-    return true;
-#endif
 }
 
 // The texture manager (PC only, the functions' names guessed). A managed texture's levels are in the file Create would have saved,

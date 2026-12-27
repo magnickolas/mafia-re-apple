@@ -7,10 +7,8 @@
 #include "I3D/render/render.h"
 #include "I3D/render/VBManager.h"
 #include "IGraph/IGraph.h"
-#ifdef __APPLE__
 #include "cars.h"
 #include "water.h"
-#endif
 
 // FUNCTION: LS3DF 0x100367b0
 // FUNCTION: LS3DF11 0x10035510
@@ -174,7 +172,6 @@ lod::lod()
     env_v_ofs = 0.0f;
 }
 
-#ifdef __APPLE__
 extern int driverTickTime;
 
 void lod::BeforeLight(I3D_frame *frame, I3D_sector *sector, uint stride, int num)
@@ -222,7 +219,6 @@ void lod::AfterLight(uint stride)
     }
     vb.buffer->m_Unlock();
 }
-#endif
 
 // FUNCTION: LS3DF 0x10036ce0
 // FUNCTION: LS3DF11 0x10035a40
@@ -702,13 +698,11 @@ void I3D_object::m_AddFGroups()
         l->lights_changed = (uint)-1;
         l->light_key = (uint)-1;
         created = true;
-#ifdef __APPLE__
         if (g_steadyHeadlights || g_carReflections) {
             l->normals.resize(num_verts);
             for (int i = 0; i < num_verts; i++)
                 l->normals[i] = verts[i].normal;
         }
-#endif
         if (vis_flags & VISF_TEXTURE_LOD)
             vis_flags |= VISF_LOD_CHANGED;
     }
@@ -788,9 +782,7 @@ void I3D_object::m_AddFGroups()
         l->UpdateUV(level->GetFlags() & MESHF_ENVMAP ? LODC_TEX2 : LODC_TEX1, level->num_vertices, &verts->tex,
             sizeof(I3D_vertex), mesh->u_ofs, mesh->v_ofs);
 
-#ifdef __APPLE__
     l->BeforeLight(this, AddFGHlpStruct.sector, level->GetFlags() & MESHF_ENVMAP ? sizeof(LVERTEX2) : sizeof(LVERTEX), num_verts);
-#endif
     if (moved || l->lights_changed != AddFGHlpStruct.sector->lights_changed) {
         l->lights_changed = AddFGHlpStruct.sector->lights_changed;
         LightingSetSector(AddFGHlpStruct.sector);
@@ -827,9 +819,7 @@ void I3D_object::m_AddFGroups()
                 TransparencyProcess((uchar *)&((TLVERTEX *)lv)->color, sizeof(TLVERTEX), level, this, l);
         }
     }
-#ifdef __APPLE__
     l->AfterLight(level->GetFlags() & MESHF_ENVMAP ? sizeof(LVERTEX2) : sizeof(LVERTEX));
-#endif
 
     // The reflections follow the camera; the projections are computed once, when the lod is created
     if (level->GetFlags() & MESHF_ENVMAP && ((level->GetFlags() & MESHF_ENVMAP_MODE) < ENVMODE_PROJECT_Y || created)) {
@@ -920,7 +910,6 @@ void I3D_object::m_AddFGroups()
     }
 }
 
-#ifdef __APPLE__
 // Whether it's a vehicle's paint or chrome, which --car-reflections draws: the 4ds files give them all this picture
 static bool IsCarPaint(const RENDER_FG_HELP_STRUCT *h)
 {
@@ -964,7 +953,6 @@ bool I3D_object::SetSpots(I3D_sector *sector, I3D_mesh_level *level)
         mafia::spots.spots[n].on = 0.0f;
     return n > 0;
 }
-#endif
 
 // Renders a face group m_AddFGroups queued: the material's states, its texture and environment map (in one pass, or in
 // two where the hardware can't blend them, without HWCAPS_SINGLEPASS), and a fog pass that renders the fog color over
@@ -1095,7 +1083,6 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
         SetVertexFormat(l->vb.buffer->vertex_format);
         m_pD3DDevice8->SetStreamSource(0, vb, l->vb.buffer->stride);
         m_pD3DDevice8->SetIndices(fg->ib.ib, l->vb.base);
-#ifdef __APPLE__
         I3D_object *lit = vis_flags & VISF_PROXY ? (I3D_object *)m_UserData : this;
         const bool spots = g_steadyHeadlights && !(lit->vis_flags & VISF_AVERAGE_LIGHT) &&
             (int)l->normals.size() == num_verts &&
@@ -1111,14 +1098,11 @@ void I3D_object::m_RenderFGroup(RENDER_FG_HELP_STRUCT *h)
             mafia::spotNormals = &l->normals[0].x;
             m_pD3DDevice8->SetRenderState(D3DRS_CAR, TRUE);
         }
-#endif
         m_pD3DDevice8->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, num_verts, fg->ib.base, fg->num_faces);
-#ifdef __APPLE__
         if (spots)
             m_pD3DDevice8->SetRenderState(D3DRS_SPOTS, FALSE);
         if (car)
             m_pD3DDevice8->SetRenderState(D3DRS_CAR, FALSE);
-#endif
     } else {
         setNewColorOp1(D3DTOP_DISABLE);
         int base = l->vb.base;

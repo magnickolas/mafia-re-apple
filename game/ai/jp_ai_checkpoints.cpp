@@ -2500,7 +2500,6 @@ void ai_path::Update(C_actor *act)
                 DYNCOLLF_UPPER, 0));
             gifCollision.DynSetNextCollOwner(NULL, 0);
         }
-#ifdef __APPLE__
         // Past its 20th stuck tick the path looks only 0.4 of the way to the way point for what is in the way
         // (TestDetailLines), which can end short of a shut door the walker already stands at: it was never opened, and
         // the walker stood there for good. Open one that is right ahead.
@@ -2527,7 +2526,6 @@ void ai_path::Update(C_actor *act)
                 }
             }
         }
-#endif
         if (entity->GetMoveColl())
         {
             if (entity->GetMoveColl()->flags & COLLHF_DYNAMIC)

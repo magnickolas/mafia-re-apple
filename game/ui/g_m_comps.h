@@ -48,11 +48,7 @@
 // members in the same order, 4 bytes lower (its vtable is at the end).
 // VTABLE: GAME 0x625ff8
 // Factory registration happens before any component instance exists.
-#ifdef __APPLE__
 #define GM_COMPONENT_TYPE(code) static constexpr uint ComponentType = code; virtual uint GetType() { return code; }
-#else
-#define GM_COMPONENT_TYPE(code) virtual uint GetType() { return code; }
-#endif
 
 class GM_Component
 {

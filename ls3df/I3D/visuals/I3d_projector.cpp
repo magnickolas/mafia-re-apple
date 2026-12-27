@@ -32,16 +32,12 @@ static uint projection_mode;
 // can't be seen. The port's car scratches (on unless --no-scratches, or the iOS Settings app's toggle) scale it for
 // PROJECTOR_MODE_BLEND, the mode of C_game::ScratchAdd's scratches, as Mafia FusionFix's RestoreCarScratches does;
 // the other modes keep the original's
-#ifdef __APPLE__
 bool g_restoreScratches = true;
-#endif
 
 static inline float BlendAlpha(float alpha, uint mode)
 {
-#ifdef __APPLE__
     if (g_restoreScratches && mode == PROJECTOR_MODE_BLEND)
         return (alpha < 0.0f ? 0.0f : alpha > 1.0f ? 1.0f : alpha) * 255.0f;
-#endif
     return alpha < 1.0f ? alpha : 255.0f;
 }
 
@@ -335,7 +331,6 @@ void I3D_projector::m_AddFGroups()
     }
     float r = FOVDistCorrection * visible_range;
     S_vector d = GetWorldPos() - pCurrentCamera->GetWorldPos();
-#ifdef __APPLE__
     if (fades) {
         r = visible_range;
         float f = (r - d.Magnitude()) / (r / 3.0f);
@@ -346,7 +341,6 @@ void I3D_projector::m_AddFGroups()
             receivers_update = -1;
         }
     }
-#endif
     if (d.Magnitude2() > r * r)
         return;
     if (proj_flags & PROJF_RECEIVERS_VALID) {
@@ -392,14 +386,10 @@ void I3D_projector::ProcessRecList()
     if (mode != PROJECTOR_MODE_ADD && mode != PROJECTOR_MODE_ADD_FADE && mode != PROJECTOR_MODE_ADD_FADE_MID)
         SetClipParams(GetInvMatrix(), GetGeoMatrix(), orthogonal, lift, lift, reverse_factor);
     else
-#ifdef __APPLE__
         // The lift moves only the clipping's new vertices, by a share of the beam's length: meshes that meet edge to
         // edge get overlapping copies, and a light added twice draws a bright line there. The depth bias is enough to
         // keep the light on the faces.
         SetClipParams(GetInvMatrix(), GetGeoMatrix(), orthogonal, 0.0f, 0.0f, reverse_factor);
-#else
-        SetClipParams(GetInvMatrix(), GetGeoMatrix(), orthogonal, lift, 0.0f, reverse_factor);
-#endif
     I3D_visual **rp = ShadowReceivers;
     int i;
     for (i = receiver_count; i--; rp++) {
@@ -789,14 +779,10 @@ void I3D_projector::ProcessProjector()
     receivers_update = m_UpdateCount;
     num_receivers = receiver_count;
     receivers_count = count;
-#ifdef __APPLE__
     const S_vector full = color;
     color *= range_fade;
     ProcessRecList();
     color = full;
-#else
-    ProcessRecList();
-#endif
     AddToRenderList();
 }
 
@@ -924,14 +910,12 @@ void I3D_projector::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
     pGlobalIGraph->SetWorldMatrix(GetMatrix());
     setNewZBias(RsZBiasProjector);
     m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-#ifdef __APPLE__
     // The vertices' coordinates are right only at the vertices, and bend the picture into bands between them, most where
     // the light starts. The added lights' vertices aren't lifted, so their positions give the coordinates everywhere.
     const bool per_pixel = !orthogonal &&
         (mode == PROJECTOR_MODE_ADD || mode == PROJECTOR_MODE_ADD_FADE || mode == PROJECTOR_MODE_ADD_FADE_MID);
     if (per_pixel)
         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, TEXCOORD_PROJECTED);
-#endif
     if (proj_flags & PROJF_RECEIVERS_VALID) {
         SetVertexFormat(VF_LVERTEX);
         if (help->texture) {
@@ -952,10 +936,8 @@ void I3D_projector::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
                 verts, LS3D_STREAM_LVERTEX);
     }
     m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
-#ifdef __APPLE__
     if (per_pixel)
         m_pD3DDevice8->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-#endif
 }
 
 // The projector's part of the 4ds file: the orthogonal flag, the mode and the material

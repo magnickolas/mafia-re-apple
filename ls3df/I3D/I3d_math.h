@@ -574,20 +574,7 @@ static S_vector ZeroSVector(0.0f, 0.0f, 0.0f);
 #pragma warning(disable: 4035)
 inline bool IsAbsMrgZero(float f)
 {
-#ifdef __APPLE__
     return fabsf(f) < MRG_ZERO;
-#else
-    __asm {
-        fld f
-        push eax
-        fabs
-        fstp dword ptr [esp]
-        pop edx
-        xor eax, eax
-        cmp edx, MRG_ZERO_BITMASK
-        setl al
-    }
-#endif
 }
 #pragma warning(pop)
 #endif

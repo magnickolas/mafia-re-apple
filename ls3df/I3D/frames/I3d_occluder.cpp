@@ -13,10 +13,8 @@
 
 // <new> declares operator delete throw(), so VC6 sets no EH state before the tree's destructor in Build
 #include <new>
-#ifdef __APPLE__
 #include <float.h>
 #include <vector>
-#endif
 
 // An edge of a face, for XSBTree (PS2 type, 8 bytes; the member names are guesses)
 struct TRISIDE2 {
@@ -488,7 +486,6 @@ static void CullOcclsEachOther(I3D_sector *sct)
     }
 }
 
-#ifdef __APPLE__
 // Some buildings have windows with holes and, right behind them, a plain inner surface to stop the view. An occluder
 // drawn a little too large around such a building hides the inner surface while the walls stick out and stay: the
 // windows then show the sky and the houses behind. So what lies within a rendered part of the same model that can be
@@ -517,9 +514,7 @@ static bool IsSeenThroughSibling(I3D_frame *frm)
     }
     return false;
 }
-#endif
 
-#ifdef __APPLE__
 // The active occluders of a sector, their planes copied next to each other and laid out to test four at once. In the
 // city every visual in view is tested against every occluder, and following their lists took a fifth of the frame's
 // work.
@@ -588,7 +583,6 @@ public:
         return false;
     }
 };
-#endif
 
 // The visuals to render along the sector's chain that an occluder of pPOISector hides aren't rendered: their render
 // number goes back. A sphere is visible past an occluder when it reaches in front of a face plane (if it reaches past
@@ -602,75 +596,30 @@ static void POIS_EnumProc(I3D_sector *sct)
 {
     if (!pPOISector->occluders)
         return;
-#ifdef __APPLE__
     static std::vector<I3D_frame *> hidden;
     hidden.clear();
     static ActiveOccluders active;
     active.Gather(pPOISector->occluders);
     if (active.Empty())
         return;
-#endif
     for (I3D_frame *f = sct; f; f = f->m_pNextVisual) {
         int rn = RenderNumber - 1;
         if (f->m_RenderNumber != RenderNumber)
             continue;
-#ifdef __APPLE__
         const I3D_bsphere &sphere = f->GetHRBoundVolumeW().bsphere;
         bool vis = !active.Hide(sphere.pos, sphere.radius);
-#else
-        bool vis = true;
-        for (I3D_occluder *o = pPOISector->occluders; o; o = o->next_in_sector) {
-            if (!vis)
-                break;
-            if ((o->occl_flags & OCCLF_ACTIVE) == OCCLF_ACTIVE) {
-                const I3D_bvolume &bv = f->GetHRBoundVolumeW();
-                S_vector pos = bv.bsphere.pos;
-                float r = bv.bsphere.radius;
-                const S_plane *p;
-                int i;
-                const S_plane &dp = o->depth_plane;
-                vis = false;
-                if (!(dp.d + dp.normal.x * pos.x + dp.normal.y * pos.y + dp.normal.z * pos.z > r)) {
-                    vis = false;
-                    p = o->face_planes;
-                    for (i = o->num_face_planes; i--; p++) {
-                        if (p->d + p->normal.x * pos.x + p->normal.y * pos.y + p->normal.z * pos.z < r) {
-                            vis = true;
-                            break;
-                        }
-                    }
-                }
-                if (!vis) {
-                    vis = false;
-                    p = o->side_planes;
-                    for (i = o->num_side_planes; i--; p++) {
-                        if (p->d + p->normal.x * pos.x + p->normal.y * pos.y + p->normal.z * pos.z < r) {
-                            vis = true;
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-#endif
         if (!vis)
-#ifdef __APPLE__
         {
             hidden.push_back(f);
-#endif
             f->m_RenderNumber = rn;
-#ifdef __APPLE__
         }
-#endif
     }
-#ifdef __APPLE__
     for (I3D_frame *f : hidden) {
         if (!IsSeenThroughSibling(f))
             continue;
         // It is still linked in the sector's chain, so its number is all it takes to render it
         f->m_RenderNumber = RenderNumber;
     }
-#endif
 }
 
 // The occluders made of a hull the sector's flag turns off, then the rest hide the sector's visuals

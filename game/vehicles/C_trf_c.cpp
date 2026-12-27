@@ -83,13 +83,10 @@ C_traffic_car::C_traffic_car()
     police_coefff = 1.0f;
     mafian_coefff = 1.0f;
     elems_coefff = 1.0f;
-#ifdef __APPLE__
     far_scale = 1.0f;
     near_elems = wanted_elems = 0;
-#endif
 }
 
-#ifdef __APPLE__
 bool g_farTraffic = false;
 
 float g_farTrafficReach = 450.0f;       // the farthest its cars appear
@@ -119,7 +116,6 @@ void C_traffic_car::UpdateFarTraffic()
     if (wanted_elems > num_elems)
         wanted_elems = num_elems;
 }
-#endif
 
 // FUNCTION: GAME 0x4aa830
 C_traffic_car::~C_traffic_car()
@@ -599,11 +595,7 @@ inline void C_traffic_car::SetupLanes(std::vector<S_car_node> *path, C_roads *rn
 bool C_traffic_car::ActivateElems(bool update, int index)
 {
     int k;
-#ifdef __APPLE__
     if (num_active >= wanted_elems)
-#else
-    if (num_active >= num_elems)
-#endif
         return true;
     int slot;
     for (slot = 0; slot < num_elems; slot++)
@@ -667,20 +659,12 @@ bool C_traffic_car::ActivateElems(bool update, int index)
             name_order_index++;
             if (name_order_index >= TRAFFIC_NAME_ORDER_SIZE)
                 name_order_index = 0;
-#ifdef __APPLE__
             if (elems[slot]->police && num_active + chlupac_count >= wanted_elems)
-#else
-            if (elems[slot]->police && num_active + chlupac_count >= num_elems)
-#endif
             {
                 elems[slot] = NULL;
                 return true;
             }
-#ifdef __APPLE__
             if (elems[slot]->mafia && num_active + mafian_count >= wanted_elems)
-#else
-            if (elems[slot]->mafia && num_active + mafian_count >= num_elems)
-#endif
             {
                 elems[slot] = NULL;
                 return true;
@@ -700,7 +684,6 @@ bool C_traffic_car::ActivateElems(bool update, int index)
         }
     }
     reach = rnd() * (reach_max - reach_min) + reach_min;
-#ifdef __APPLE__
     // From far away they take a while to come near, as after loading or a cut to another place: while the streets
     // nearby are less than half as busy as they should be, cars come at the data's distance
     if (far_scale > 1.0f)
@@ -713,7 +696,6 @@ bool C_traffic_car::ActivateElems(bool update, int index)
         if (near_active * 2 >= near_elems)
             reach *= far_scale;
     }
-#endif
     ushort node;
     ushort crossing;
     bool ok = true;
@@ -1198,11 +1180,7 @@ bool C_traffic_car::FindLastCrossing(ushort &crossing, int &dir)
     {
         float best = 3.14159f, second = 3.14159f;
         ushort cross[4];
-#ifdef __APPLE__
         S_vector to[ROAD_CROSSING_CONNS];
-#else
-        S_vector to[3];
-#endif
         int count = 0;
         if (roads->GetCrossings()[crossing].lanes[0].cross != NEARNODE_NONE)
         {
@@ -1288,11 +1266,7 @@ static int effects_level;
 inline bool C_traffic_car::CheckCameraDistance(int index, const S_vector &pos)
 {
     S_vector d(pos.x - cam_pos.x, pos.y - cam_pos.y, pos.z - cam_pos.z);
-#ifdef __APPLE__
     float max_dist = remove_dist * far_scale;
-#else
-    float max_dist = remove_dist;
-#endif
     float dist = d.Magnitude();
     if (index > -1)
         elems[index]->camera_dist = dist;
@@ -1791,9 +1765,7 @@ void C_traffic_car::AI(uint time)
     {
         cam_pos = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
         cam_dir = act_mission->GetScene()->GetActiveCamera()->GetWorldDir();
-#ifdef __APPLE__
         UpdateFarTraffic();
-#endif
         spawn_timer += time;
         if (spawn_timer >= 350)
         {
@@ -1804,7 +1776,6 @@ void C_traffic_car::AI(uint time)
                 range = 10000.0f;
             else if (effects_level == OPTION_HIGH)
                 range = 19600.0f;
-#ifdef __APPLE__
             if (v_elems.size() < wanted_elems)
             {
                 // More tries for more cars
@@ -1812,23 +1783,14 @@ void C_traffic_car::AI(uint time)
                     for (int tries = (int)ceilf(far_scale); tries--;)
                         ActivateElems(false, -1);
             }
-#else
-            if (v_elems.size() < num_elems)
-            {
-                if (!dame_slofika_vcil)
-                    ActivateElems(false, -1);
-            }
-#endif
             else if (v_elems_external.size())
             {
                 int found = -1;
                 int j = num_elems;
                 while (j--)
                 {
-#ifdef __APPLE__
                     if (!elems[j])  // the far traffic has free places
                         continue;
-#endif
                     if (elems[j]->active && elems[j]->frame)
                     {
                         if (elems[j]->orig_car)
@@ -2896,7 +2858,6 @@ void C_traffic_car::GameInit()
         num_elems = 1;
     if (!num_elems)
         return;
-#ifdef __APPLE__
     near_elems = wanted_elems = num_elems;
     // No farther than the camera may see
     const float seen = g_farView && g_farViewRange > 600.0f ? g_farViewRange : 600.0f;
@@ -2910,7 +2871,6 @@ void C_traffic_car::GameInit()
         if (num_elems < most)
             num_elems = most;
     }
-#endif
     pools = new S_ELEMENT *[num_names];
     if (!pools)
         return;
@@ -2955,12 +2915,7 @@ void C_traffic_car::GameInit()
         for (int c = 0; c < num_elems; c++)
         {
             int at = p + c;
-#ifdef __APPLE__
             at %= TRAFFIC_NAME_ORDER_SIZE;      // the far traffic can have more cars than the order
-#else
-            if (at > TRAFFIC_NAME_ORDER_SIZE - 1)
-                at -= TRAFFIC_NAME_ORDER_SIZE;
-#endif
             acc[name_order[at]] += 1.0f;
         }
         for (int n = 0; n < num_names; n++)

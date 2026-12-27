@@ -844,7 +844,6 @@ static void testSubtree(I3D_frame *frm)
     }
 }
 
-#ifdef __APPLE__
 // Set around a TestColGeo from Render: only what this frame drew is tested, not the whole scene, which can take
 // milliseconds. Enough for whether the camera sees something in view, as what hides that is in view too.
 bool testColDrawnOnly = false;
@@ -872,7 +871,6 @@ static void testDrawn(I3D_sector *sct)
         }
     }
 }
-#endif
 
 // The texel callback without one of the caller's: TEXEL_TRANSPARENT for a transparent texel (alpha below 0.1),
 // TEXEL_PARTIAL else. It takes the alpha as T&l.cpp's TexelCallback does (an additive material's from the color's
@@ -950,7 +948,6 @@ I3D_frame *I3D_scene::TestColGeo(const S_vector &from, const S_vector &dir, uint
     GetNormal = normal;
     lpNearestObj = NULL;
     vzdalenost2 = 1e16f;
-#ifdef __APPLE__
     if (testColDrawnOnly) {
         I3D_sector *sct = sectors;
         for (int i = num_sectors; i--; sct = sct->next_in_scene)
@@ -961,7 +958,6 @@ I3D_frame *I3D_scene::TestColGeo(const S_vector &from, const S_vector &dir, uint
         testDrawn(near_sector);
         return lpNearestObj;
     }
-#endif
     if (flags & COLF_NEAR_SECTOR)
         testSubtree(near_sector);
     testSubtree(primary_sector);

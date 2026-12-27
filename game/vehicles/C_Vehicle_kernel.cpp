@@ -276,11 +276,7 @@ void C_Vehicle::Tick(uint time)
                 if (power_forward_applied > idle_throttle)
                 {
                     if (auto_gearing && !(gear_flags & (GEARF_ENGAGING | GEARF_DISENGAGING)) &&
-#ifdef __APPLE__
                         gear > 1 && value < downshift_rotations[gear])
-#else
-                        value < downshift_rotations[gear] && gear > 1)
-#endif
                     {
                         j = gear;
                         do

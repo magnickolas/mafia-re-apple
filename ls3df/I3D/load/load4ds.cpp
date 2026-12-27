@@ -14,11 +14,9 @@
 
 #include <stdio.h>
 #include <string.h>
-#ifdef __APPLE__
 #include <math.h>
 #include <algorithm>
 #include <vector>
-#endif
 
 // The 4ds loader's state, which the frames' LoadImage functions read from and set: the error, the file and its name
 // GLOBAL: LS3DF 0x101c3be4
@@ -65,10 +63,8 @@ static I3D_VISUAL_TYPE VisualTypes[] = {
     I3D_VISUAL_MORPH, I3D_VISUAL_LENSF, I3D_VISUAL_PROJECTOR, I3D_VISUAL_MIRROR,
 };
 
-#ifdef __APPLE__
 // The frame LoadImage is loading
 static int LoadFrameIndex;
-#endif
 
 // Loads a .4ds file: its materials, then its frames, each linked to its parent (by its 1-based index) and loading its
 // own data (the frames' LoadImage functions), then the targets' frames. The frames stay in LoadFramy for the caller;
@@ -186,9 +182,7 @@ LS3D_RESULT LoadImage(const char *file_name, const FILETIME *time)
                 frm->LinkTo(LoadFramy[parent - 1], 0);
             }
             LoadFramy[j] = frm;
-#ifdef __APPLE__
             LoadFrameIndex = j;
-#endif
             frm->LoadImage();
             if (ImageErrFlg)
                 break;
@@ -227,7 +221,6 @@ LS3D_RESULT LoadImage(const char *file_name, const FILETIME *time)
     return ImageErrFlg;
 }
 
-#ifdef __APPLE__
 // The box of a face group's triangles, in its mesh's space
 static I3D_bbox GroupBox(I3D_face_group *fg, const I3D_vertex *verts)
 {
@@ -357,7 +350,6 @@ static void CoverWindows(I3D_mesh_level *inside)
     inside->SetVertexMesh(verts.data(), (int)verts.size());
     target->SetFaces(faces.data(), (int)faces.size());
 }
-#endif
 
 // An object's mesh from the file: a reference to an earlier object's (the frame's index), or its levels, each with its
 // distance, vertices (or LEVEL_UVS_ONLY) and face groups. Errors set
@@ -441,9 +433,7 @@ I3D_mesh_object *LoadMeshImage()
             }
             level->AddFGroup(fg, true);
         }
-#ifdef __APPLE__
         CoverWindows(level);
-#endif
         mesh->SetLOD(level, i);
         level->Release();
     }

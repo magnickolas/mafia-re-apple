@@ -12,12 +12,10 @@
 #include "IGraph/IGraph.h"
 #include "ISound/ISound.h"
 #include <mmsystem.h>
-#ifdef __APPLE__
 #include <algorithm>
 #include <vector>
 #include "water.h"
 #include "sun.h"
-#endif
 
 // Set at the start, so the first Render recomputes all the geometry (the driver's SetState sets it again). The file's
 // .data starts with it and two floats nothing references (PS2 has neither).
@@ -243,15 +241,6 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
     if (!I3DIsInit)
         return I3DERR_NOTINITIALIZED;
     // The FPU's state: its exception summary is reported, and it computes in single precision, rounding to nearest
-#ifndef __APPLE__
-    uint fpu;
-    __asm fnstsw word ptr fpu
-    if (fpu & 0x80)
-        dbgPrintf("!! FPU exception flag set on entry I3D_driver::Render()  status:0x%x", (ushort)fpu);
-    __asm fnstcw word ptr fpu
-    fpu &= 0xf0ff;
-    __asm fldcw word ptr fpu
-#endif
     if (rendering && !renderCB) {
         dbgPrintf("!! Rendering is NOT reentrant   Render()");
         return I3DERR_GENERIC;
@@ -662,10 +651,8 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
     m_DrawAllSortedFG();
     GlobalDrawWeather = false;
 
-#ifdef __APPLE__
     if (!renderCB)
         mafia::sunRays(scene);
-#endif
     if (!renderCB) {
         setNewAlphaOp(D3DTOP_MODULATE);
         setNewColorOp(D3DTOP_MODULATE);
@@ -717,7 +704,6 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
             setNewBlendState(BLENDSTATE_ADD_ALPHA);
             setNewFogState(FALSE, 0, 0.0f, 0.0f, 0);
             setNewClipState(TRUE);
-#ifdef __APPLE__
             // A flare is tested only every test_interval, up to 0.6 s in some missions: it shines on through whatever the
             // camera moved behind, and comes back late. Between those tests each is tested against what is drawn only (the
             // whole scene can take milliseconds), a few a frame, those tested longest ago first.
@@ -735,7 +721,6 @@ LS3D_RESULT I3D_driver::Render(I3D_scene *scene)
                 next->last_quick_test = now;
                 next->lf_flags |= LFF_TEST_NOW;
             }
-#endif
             for (int i = 0; i < scene->lensflares.size(); i++) {
                 I3D_lensflare *lf = scene->lensflares[i];
                 if (lf->lf_flags & LFF_MET) {
@@ -875,7 +860,6 @@ void I3D_driver::BuildAllVBuffers(I3D_scene *scene)
     AddFGHlpStruct.Clear();
 }
 
-#ifdef __APPLE__
 // The maps have see-through pictures lying flat on a floor at the same height, partly on each other: with z writes,
 // rounding decides where the second one drawn shows, in flickering patches. These get VISF_NO_ZWRITE, and the shadows and
 // projected lights fall on the floor only, not a second time on them.
@@ -931,9 +915,7 @@ static void KeepOverlapOrder()
             h.sort[i - (int)run.size() + j] = run[j];
     }
 }
-#endif
 
-#ifdef __APPLE__
 // Which of its visual's face groups this is, 0 to 7: they are queued one after another
 static int PartOf(int n)
 {
@@ -942,9 +924,7 @@ static int PartOf(int n)
         part++;
     return part & 7;
 }
-#endif
 
-#ifdef __APPLE__
 // A face group of water, which --water moves
 static void RenderWater(RENDER_FG_HELP_STRUCT *rfg)
 {
@@ -953,9 +933,7 @@ static void RenderWater(RENDER_FG_HELP_STRUCT *rfg)
     rfg->vis->m_RenderFGroup(rfg);
     m_pD3DDevice8->SetRenderState(D3DRS_WATER, FALSE);
 }
-#endif
 
-#ifdef __APPLE__
 // For the sun's shadows (mafia::sunRays): whether what is drawn next is in a room or tunnel
 static void MarkIndoors(const RENDER_FG_HELP_STRUCT *rfg)
 {
@@ -964,7 +942,6 @@ static void MarkIndoors(const RENDER_FG_HELP_STRUCT *rfg)
     const float in = rfg && !renderCB ? mafia::indoors(rfg->vis, rfg->sector) : 0.0f;
     m_pD3DDevice8->SetRenderState(D3DRS_INDOORS, *(const DWORD *)&in);
 }
-#endif
 
 // Draws the queued face groups in their sorted order: the opaque ones first, then the weather, then the transparent
 // ones from the last back, then the weather again, each in its sector's fog (PS2 name; inlined everywhere)
@@ -1005,27 +982,21 @@ inline void I3D_driver::m_DrawAllSortedFG()
         else
             setNewClipState(FALSE);
         setNewZBias(rfg->vis->vis_flags & VISF_ZBIAS ? 2 : 0);
-#ifdef __APPLE__
         m_pD3DDevice8->SetRenderState(D3DRS_OBJECT_PART, PartOf(AddFGHlpStruct.sort[i]));
         MarkIndoors(rfg);
         if (g_waterEffects && mafia::isWater(rfg->texture)) {
             RenderWater(rfg);
             continue;
         }
-#endif
         rfg->vis->m_RenderFGroup(rfg);
     }
-#ifdef __APPLE__
     m_pD3DDevice8->SetRenderState(D3DRS_OBJECT_PART, 0);
     MarkIndoors(NULL);
-#endif
     if (GlobalDrawWeather && !renderCB)
         pCurrentScene->m_RenderWeatherSystem();
     if (AddFGHlpStruct.num_transparent) {
-#ifdef __APPLE__
         FindFlatOverlaps();
         KeepOverlapOrder();
-#endif
         for (int j = AddFGHlpStruct.fgroups.size() - 1; j >= AddFGHlpStruct.num_opaque; j--) {
             RENDER_FG_HELP_STRUCT *rfg = &AddFGHlpStruct.fgroups[AddFGHlpStruct.sort[j]];
             I3D_light *fog = rfg->sector->fog_light;
@@ -1055,7 +1026,6 @@ inline void I3D_driver::m_DrawAllSortedFG()
             else
                 setNewClipState(FALSE);
             setNewZBias(rfg->vis->vis_flags & VISF_ZBIAS ? 2 : 0);
-#ifdef __APPLE__
             const bool water = g_waterEffects && mafia::isWater(rfg->texture);
             if (rfg->vis->vis_flags & VISF_NO_ZWRITE) {
                 m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
@@ -1070,7 +1040,6 @@ inline void I3D_driver::m_DrawAllSortedFG()
                 RenderWater(rfg);
                 continue;
             }
-#endif
             rfg->vis->m_RenderFGroup(rfg);
         }
     }

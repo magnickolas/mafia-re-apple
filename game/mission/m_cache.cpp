@@ -316,13 +316,8 @@ void C_cache_base_block::Tick(uint time)
     bool far_blocks = act_mission->GetGame()->GetCheats() & GAMEF_FAR_BLOCKS;
     if (far_blocks)
     {
-#ifdef __APPLE__
         inner = g_farViewRange - 50.0f;
         outer = g_farViewRange - 20.0f;
-#else
-        inner = 550.0f;
-        outer = 580.0f;
-#endif
     }
     S_vector cp = cam->GetWorldPos();
     S_vector2 pos(cp.x, cp.z);

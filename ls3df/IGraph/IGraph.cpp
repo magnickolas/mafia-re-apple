@@ -28,9 +28,7 @@
 #include <dinput.h>
 #include <dxerr8.h>
 
-#ifdef __APPLE__
 #include "host.h"
-#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -101,9 +99,6 @@ int m_CurrIndexPosition;
 
 // GLOBAL: LS3DF 0x101c5434
 // GLOBAL: LS3DF11 0x101c2534
-#ifndef __APPLE__
-IDirectInputDevice8A *m_pDIKeyboard8;
-#endif
 
 // GLOBAL: LS3DF 0x101c5458
 // GLOBAL: LS3DF11 0x101c2558
@@ -144,9 +139,6 @@ static uint m_KBLastKey;
 
 // GLOBAL: LS3DF 0x101c547c
 // GLOBAL: LS3DF11 0x101c257c
-#ifndef __APPLE__
-IDirect3D8 *m_pD3D8;
-#endif
 
 // What DrawPrimitiveList or SetVertexFormat (render.h) set last, a VERTEX_FORMAT
 // GLOBAL: LS3DF 0x101c5480
@@ -176,9 +168,6 @@ float m_CurrFogEnd;
 
 // GLOBAL: LS3DF 0x101c55ac
 // GLOBAL: LS3DF11 0x101c26ac
-#ifndef __APPLE__
-IDirectInput8A *m_pDI8;
-#endif
 
 // The sizes of IGraph's dynamic buffers (PC only, names guessed): vertices, and indices for faces of three
 #define IGRAPH_VB_SIZE 15000
@@ -212,9 +201,6 @@ uint m_HardwareCaps;
 // The mouse's capabilities (PC only)
 // GLOBAL: LS3DF 0x101c5640
 // GLOBAL: LS3DF11 0x101c2740
-#ifndef __APPLE__
-DIDEVCAPS m_MouseCaps;
-#endif
 
 // The characters of WM_CHAR, from index 1
 // GLOBAL: LS3DF 0x101c5670
@@ -236,9 +222,6 @@ uint m_CurrAlphaState;
 // The name of a key, from GetKeyName (PC only; the name is a guess: bucket 759..784)
 // GLOBAL: LS3DF 0x101c5718
 // GLOBAL: LS3DF11 0x101c2818
-#ifndef __APPLE__
-DIPROPSTRING m_KeyNameDesc;
-#endif
 
 // GLOBAL: LS3DF 0x101c5930
 // GLOBAL: LS3DF11 0x101c2a30
@@ -273,9 +256,6 @@ uint m_CurrFogColorH;
 
 // GLOBAL: LS3DF 0x101c595c
 // GLOBAL: LS3DF11 0x101c2a5c
-#ifndef __APPLE__
-IDirectInputDevice8A *m_pDIMouse8;
-#endif
 
 // GLOBAL: LS3DF 0x101c5960
 // GLOBAL: LS3DF11 0x101c2a60
@@ -549,9 +529,6 @@ IGraph::IGraph()
     memset(&m_D3DViewPort8, 0, sizeof(m_D3DViewPort8));
     m_MainHWnd = NULL;
     m_ChildHWnd = NULL;
-#ifndef __APPLE__
-    m_pD3D8 = NULL;
-#endif
     m_pD3DDevice8 = NULL;
     m_MaxTextureWidth = 0;
     m_MaxTextureHeight = 0;
@@ -564,16 +541,7 @@ IGraph::IGraph()
     memset(&m_MouseData, 0, sizeof(m_MouseData));
     memset(&m_GlobalComplVBStr, 0, sizeof(m_GlobalComplVBStr));
     m_StateBlock = 0;
-#ifndef __APPLE__
-    m_pDI8 = NULL;
-#endif
-#ifndef __APPLE__
-    m_pDIKeyboard8 = NULL;
-#endif
     m_KeyboardInitIsOK = false;
-#ifndef __APPLE__
-    m_pDIMouse8 = NULL;
-#endif
     m_MouseInitIsOK = false;
     m_MousePos.y = 0;
     m_MousePos.x = 0;
@@ -585,9 +553,6 @@ IGraph::IGraph()
     m_AlphaRefValue = 0x20;
     m_CachedTextureList.reserve(0x1000);
     m_UncachedTextureList.reserve(0x1000);
-#ifndef __APPLE__
-    CoInitialize(NULL);
-#endif
     InitializeCriticalSection(&m_TextureManagerCriticalSection);
 }
 
@@ -597,9 +562,6 @@ IGraph::~IGraph()
 {
     if (m_InitIsOK)
         dbgPrintf("!! WARNING  IGraph was initialised, but not closed");
-#ifndef __APPLE__
-    ClipCursor(NULL);
-#endif
     DeleteCriticalSection(&m_TextureManagerCriticalSection);
 }
 
@@ -717,11 +679,7 @@ void IGraph::SetAppName(const char *name)
 {
     if (strcmp(m_AppName, name)) {
         m_AppName = name;
-#ifdef __APPLE__
         mafia::setTitle(m_AppName);
-#else
-        SetWindowTextA(m_MainHWnd, m_AppName);
-#endif
     }
 }
 
@@ -730,14 +688,10 @@ void IGraph::SetAppName(const char *name)
 void IGraph::SetAppNameDebug(const char *format, ...)
 {
     char text[252];
-#ifdef __APPLE__
     va_list args;
     va_start(args, format);
     vsnprintf(text, sizeof(text), format, args);
     va_end(args);
-#else
-    vsprintf(text, format, (va_list)(&format + 1));
-#endif
     SetAppName(text);
 }
 
@@ -771,85 +725,7 @@ bool IGraph::DeleteDlgHWND(void *hwnd)
 // FUNCTION: LS3DF11 0x10069ad0
 void IGraph::ProcessWinMessages()
 {
-#ifdef __APPLE__
     mafia::events(m_KBLastKey, m_KBLastChar1, m_KeyBuffer, IGRAPH_KEY_BUFFER_SIZE);
-#else
-    MSG msg;
-    for (;;) {
-        if (!PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
-            if (!m_Sleeping || m_DisableSleeping)
-                return;
-            Sleep(1);
-            continue;
-        }
-        int i;
-        for (i = 0; i < m_DlgHWndList.size(); i++) {
-            if (IsDialogMessageA((HWND)m_DlgHWndList[i], &msg))
-                break;
-        }
-        // lParam's bit 31, the transition state, is set when the key is released
-        if (msg.message == WM_CHAR && !(msg.lParam & 0x80000000)) {
-            for (int j = 1; j < IGRAPH_KEY_BUFFER_SIZE; j++) {
-                if (!m_KeyBuffer[j]) {
-                    m_KeyBuffer[j] = msg.wParam;
-                    break;
-                }
-            }
-        }
-        if (m_KBInitFlags & KBINIT_WINMESSAGES) {
-            if (msg.message == WM_KEYDOWN) {
-                switch (msg.wParam) {
-                case VK_LEFT:
-                    m_KBLastKey = DIK_LEFT;
-                    m_KBLastChar1 = 0;
-                    break;
-                case VK_RIGHT:
-                    m_KBLastKey = DIK_RIGHT;
-                    m_KBLastChar1 = 0;
-                    break;
-                case VK_UP:
-                    m_KBLastKey = DIK_UP;
-                    m_KBLastChar1 = 0;
-                    break;
-                case VK_DOWN:
-                    m_KBLastKey = DIK_DOWN;
-                    m_KBLastChar1 = 0;
-                    break;
-                }
-            } else if (msg.message == WM_CHAR && !(msg.lParam & 0x80000000)) {
-                switch (msg.wParam) {
-                case '\b':
-                    m_KBLastKey = DIK_BACK;
-                    m_KBLastChar1 = '\b';
-                    break;
-                case '\t':
-                    m_KBLastKey = DIK_TAB;
-                    m_KBLastChar1 = '\t';
-                    break;
-                case '\x1b':
-                    m_KBLastKey = DIK_ESCAPE;
-                    m_KBLastChar1 = '\x1b';
-                    break;
-                default:
-                    int vk = VkKeyScanA((char)msg.wParam);
-                    // -1: no key types the character
-                    if ((vk & 0xffff) == 0xffff) {
-                        m_KBLastKey = 0;
-                        m_KBLastChar1 = 0;
-                    } else {
-                        // 0: the virtual key's scan code, which is its DIK_* code
-                        m_KBLastKey = MapVirtualKeyA(vk & 0xff, 0);
-                        m_KBLastChar1 = msg.wParam;
-                    }
-                }
-            }
-        }
-        if (i == m_DlgHWndList.size()) {
-            TranslateMessage(&msg);
-            DispatchMessageA(&msg);
-        }
-    }
-#endif
 }
 
 // FUNCTION: LS3DF 0x1006cc50
@@ -1311,104 +1187,6 @@ LS3D_RESULT IGraph::DrawIndexedPrimitiveList(PRIMITIVE_TYPE type, uint num_verts
 // the original inlines (and the source it adds puts the zero vector's $E after WindowProc, the original's place).
 // FUNCTION: LS3DF 0x1006da60
 // FUNCTION: LS3DF11 0x1006aaf0
-#ifndef __APPLE__
-LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
-{
-    switch (msg) {
-    case WM_DESTROY:
-        PostQuitMessage(0);
-        break;
-    case WM_CLOSE:
-        pGlobalIGraph->Close();
-        exit(0);
-    case WM_ACTIVATE: {
-        if (m_DisableSleeping) {
-            if (m_Sleeping) {
-                pGlobalIGraph->SetAppName(m_OldAppName);
-                m_Sleeping = false;
-                if (m_pD3DDevice8)
-                    for (int i = 0; i < RS_LAST; i++) {
-                        int value = renderState[i];
-                        renderState[i] = -1;
-                        pI3DDriver->SetState((I3D_RENDERSTATE)i, value);
-                    }
-                if (m_hTextureManager)
-                    ResumeThread(m_hTextureManager);
-            }
-            break;
-        }
-        // A local: the original shifts wparam before it tests the flag. LOWORD is tested as a word where it is used.
-        BOOL minimized = HIWORD(wparam);
-        if (m_InitDesc.flags & IGRAPH_SLEEP) {
-            if (minimized) {
-                if (!m_Sleeping) {
-                    m_OldAppName = m_AppName;
-                    C_string name = m_AppName + " ..zzZZ";
-                    pGlobalIGraph->SetAppName(name);
-                    m_Sleeping = true;
-                    if (m_hTextureManager)
-                        SuspendThread(m_hTextureManager);
-                }
-            } else if (m_Sleeping) {
-                if (LOWORD(wparam)) {
-                    pGlobalIGraph->SetAppName(m_OldAppName);
-                    m_Sleeping = false;
-                    if (m_pD3DDevice8)
-                        for (int i = 0; i < RS_LAST; i++) {
-                            int value = renderState[i];
-                            renderState[i] = -1;
-                            pI3DDriver->SetState((I3D_RENDERSTATE)i, value);
-                        }
-                    if (m_hTextureManager)
-                        ResumeThread(m_hTextureManager);
-                }
-            } else if (!LOWORD(wparam)) {
-                HWND foreground = GetForegroundWindow();
-                if (!IsChild(m_MainHWnd, foreground) && m_MainHWnd != foreground) {
-                    m_OldAppName = m_AppName;
-                    C_string name = m_AppName + " ..zzZZ";
-                    pGlobalIGraph->SetAppName(name);
-                    m_Sleeping = true;
-                    if (m_hTextureManager)
-                        SuspendThread(m_hTextureManager);
-                }
-            }
-        } else if (m_Sleeping) {
-            pGlobalIGraph->SetAppName(m_OldAppName);
-            m_Sleeping = false;
-            if (m_pD3DDevice8 && I3DIsInit)
-                for (int i = 0; i < RS_LAST; i++) {
-                    int value = renderState[i];
-                    renderState[i] = -1;
-                    pI3DDriver->SetState((I3D_RENDERSTATE)i, value);
-                }
-            if (m_hTextureManager)
-                ResumeThread(m_hTextureManager);
-        } else if (m_pD3DDevice8 && I3DIsInit)
-            for (int i = 0; i < RS_LAST; i++) {
-                int value = renderState[i];
-                renderState[i] = -1;
-                pI3DDriver->SetState((I3D_RENDERSTATE)i, value);
-            }
-        break;
-    }
-    case WM_ERASEBKGND:
-        return 0;
-    case WM_SYSKEYDOWN:
-    case WM_SYSKEYUP:
-        // lParam's bit 29, the context code: Alt is down
-        if (wparam == VK_F10 || (lparam & 0x20000000))
-            return 1;
-        break;
-    case WM_SYSCOMMAND:
-        // The system uses the low four bits
-        if ((wparam & 0xfff0) == SC_SCREENSAVE || (wparam & 0xfff0) == SC_MONITORPOWER)
-            return 1;
-        break;
-    }
-    return DefWindowProcA(hwnd, msg, wparam, lparam);
-}
-#endif
 
 // The cases are in the original's order, which isn't the enum's
 // FUNCTION: LS3DF 0x1006ded0
@@ -1534,22 +1312,6 @@ static DWORD F2DW(float f)
 
 // The DirectX 8 SDK sample's checks (PS2 names), external functions: Init inlines them and the linker drops their
 // copies.
-#ifndef __APPLE__
-BOOL IsDepthFormatOk(D3DFORMAT depth_format, D3DFORMAT adapter_format, D3DFORMAT back_buffer_format)
-{
-    if (FAILED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, adapter_format,
-            D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_SURFACE, depth_format)))
-        return FALSE;
-    return SUCCEEDED(m_pD3D8->CheckDepthStencilMatch(m_InitDesc.adapter, m_D3DDevType, adapter_format,
-        back_buffer_format, depth_format));
-}
-
-BOOL IsTextureFormatOk(D3DFORMAT texture_format, D3DFORMAT adapter_format)
-{
-    return SUCCEEDED(m_pD3D8->CheckDeviceFormat(m_InitDesc.adapter, m_D3DDevType, adapter_format, 0,
-        D3DRTYPE_TEXTURE, texture_format));
-}
-#endif
 
 // Frees what a lost device has to give up, resets the device (unless only the shaders and states are wanted again)
 // and creates IGraph's vertex shaders and the default render states again
@@ -1565,11 +1327,7 @@ LS3D_RESULT ResetDevice(bool reset)
         ReleaseAllManagedTextures();
     HRESULT hr;
     if (reset) {
-#ifdef __APPLE__
         hr = D3D_OK;
-#else
-        hr = m_pD3DDevice8->Reset(&m_D3DPresentParams);
-#endif
         if (FAILED(hr)) {
             DX_ERROR(hr, 1644);
             return I3DERR_GENERIC;
@@ -1685,7 +1443,6 @@ LS3D_VIEWPORT *IGraph::GetViewPort()
 // FUNCTION: LS3DF11 0x1006b820
 LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
 {
-#ifdef __APPLE__
     if (!desc)
         return I3DERR_INVALIDPARAMS;
     Close();
@@ -1721,493 +1478,6 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
     }
     m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
     m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, m_AlphaRefValue);
-#else
-    // DirectX 8.1 brought this DLL
-    HMODULE dll = LoadLibraryA("dpnhpast.dll");
-    if (!dll) {
-        dbgPrintf("ERROR! DirectX version is lower 8.1 !");
-        return I3DERR_UNSUPPORTED;
-    }
-    FreeLibrary(dll);
-    if (!desc)
-        return I3DERR_INVALIDPARAMS;
-    m_InitDesc = *desc;
-    Close();
-    memset(&volumeStats, 0, sizeof(volumeStats));
-    WNDCLASSEXA wc;
-    wc.cbSize = sizeof(wc);
-    wc.style = CS_CLASSDC;
-    wc.lpfnWndProc = WindowProc;
-    wc.cbClsExtra = 0;
-    wc.cbWndExtra = 0;
-    wc.hInstance = m_InitDesc.hinstance;
-    wc.hIcon = NULL;
-    wc.hCursor = LoadCursorA(NULL, IDC_ARROW);
-    wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
-    wc.lpszMenuName = NULL;
-    wc.lpszClassName = "LS3D";
-    wc.hIconSm = NULL;
-    if (!RegisterClassExA(&wc)) {
-        dbgPrintf("IGraph::Init() - Error register window class !!");
-        return I3DERR_GENERIC;
-    }
-    if (m_InitDesc.flags & IGRAPH_FULLSCREEN) {
-        m_InitDesc.flags &= ~IGRAPH_CHILD_WINDOW;
-        SetRect(&m_InitDesc.child_rect, 0, 0, 0, 0);
-        m_InitDesc.x = 0;
-        m_InitDesc.y = 0;
-        m_InitDesc.flags &= ~IGRAPH_MENU;
-        m_InitDesc.menu = NULL;
-        m_MainHWnd = CreateWindowExA(WS_EX_TOPMOST, "LS3D", "LS3D engine", WS_VISIBLE, m_InitDesc.x, m_InitDesc.y,
-            m_InitDesc.width, m_InitDesc.height, GetDesktopWindow(), NULL, wc.hInstance, NULL);
-        if (!m_MainHWnd)
-            return I3DERR_GENERIC;
-        UpdateWindow(m_MainHWnd);
-    } else {
-        int frame_x = GetSystemMetrics(SM_CXFIXEDFRAME);
-        int frame_y = GetSystemMetrics(SM_CYFIXEDFRAME);
-        int caption = GetSystemMetrics(SM_CYCAPTION);
-        int menu = 0;
-        if (m_InitDesc.flags & IGRAPH_MENU) {
-            if (!m_InitDesc.menu) {
-                // The menu is LS3DF's own, but this DLL isn't "LS3D.DLL": the module handle is NULL
-                HMODULE module = GetModuleHandleA("LS3D.DLL");
-                m_InitDesc.menu = LoadMenuA(module, MAKEINTRESOURCE(IDR_MENU));
-            }
-            menu = GetSystemMetrics(SM_CYMENU);
-        }
-        // The window around the client area, its size in right and bottom. A RECT, as in Insanity3D: its fields that
-        // don't get a register live in the struct, which the frame overlaps with later aggregates (right at depth32[2])
-        RECT rc;
-        rc.left = m_InitDesc.x - frame_x;
-        rc.top = m_InitDesc.y - menu - caption - frame_y;
-        rc.right = m_InitDesc.width + frame_x * 2;
-        rc.bottom = m_InitDesc.height + frame_y * 2 + menu + caption;
-        m_MainHWnd = CreateWindowExA(0, "LS3D", "LS3D engine", WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU |
-            WS_MINIMIZEBOX, rc.left, rc.top, rc.right, rc.bottom, GetDesktopWindow(), m_InitDesc.menu, wc.hInstance,
-            NULL);
-        if (!m_MainHWnd) {
-            dbgPrintf("IGraph::Init() - Error create m_MainHWnd !!");
-            return I3DERR_GENERIC;
-        }
-        UpdateWindow(m_MainHWnd);
-        if (m_InitDesc.flags & IGRAPH_CHILD_WINDOW) {
-            m_ChildHWnd = CreateWindowExA(0, "LS3D", "LS3D engine", WS_CHILD | WS_VISIBLE, m_InitDesc.child_rect.left,
-                m_InitDesc.child_rect.top, m_InitDesc.child_rect.right, m_InitDesc.child_rect.bottom, m_MainHWnd,
-                NULL, wc.hInstance, NULL);
-            if (!m_ChildHWnd) {
-                dbgPrintf("IGraph::Init() - Error create m_ChildHWnd !!");
-                return I3DERR_GENERIC;
-            }
-            UpdateWindow(m_ChildHWnd);
-        }
-    }
-    SetFocus(m_MainHWnd);
-    m_pD3D8 = Direct3DCreate8(D3D_SDK_VERSION);
-    if (!m_pD3D8) {
-        dbgPrintf("IGraph::Init() - Error create D3D8 object !!");
-        return I3DERR_GENERIC;
-    }
-
-    // The modes, once for each size and format, and the formats (the variable takes the current mode later)
-    D3DDISPLAYMODE mode;
-    int i;
-    int num_modes = m_pD3D8->GetAdapterModeCount(m_InitDesc.adapter);
-    while (num_modes) {
-        m_pD3D8->EnumAdapterModes(m_InitDesc.adapter, --num_modes, &mode);
-        bool found = false;
-        for (i = m_AdapterModeList.size(); i--; ) {
-            if (mode.Width == m_AdapterModeList[i].Width && mode.Height == m_AdapterModeList[i].Height &&
-                    mode.Format == m_AdapterModeList[i].Format) {
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
-            mode.RefreshRate = 0;
-            m_AdapterModeList.push_back(mode);
-        }
-        found = false;
-        for (i = m_AdapterFormatList.size(); i--; ) {
-            if (mode.Format == m_AdapterFormatList[i]) {
-                found = true;
-                break;
-            }
-        }
-        if (!found)
-            m_AdapterFormatList.push_back(mode.Format);
-    }
-    qsort(&m_AdapterModeList[0], m_AdapterModeList.size(), sizeof(D3DDISPLAYMODE), SortModesCallback);
-
-    _p_info cpu;
-    memset(&cpu, 0, sizeof(cpu));
-    _cpuid(&cpu);
-    OSVERSIONINFOEXA os;
-    memset(&os, 0, sizeof(os));
-    os.dwOSVersionInfoSize = sizeof(os);
-    GetVersionExA((OSVERSIONINFOA *)&os);
-    char os_name[50];
-    strcpy(os_name, "Windows ??");
-    switch (os.dwMajorVersion) {
-    case 5:
-        switch (os.dwMinorVersion) {
-        case 0:
-            strcpy(os_name, "Windows 2000");
-            break;
-        case 1:
-            strcpy(os_name, "Windows XP");
-            break;
-        }
-        break;
-    case 4:
-        if (os.dwMinorVersion)
-            strcpy(os_name, "Windows 9x/ME");
-        else
-            strcpy(os_name, "Windows NT 4.0");
-        break;
-    case 3:
-        switch (os.dwMinorVersion) {
-        case 0:
-            strcpy(os_name, "Windows NT 3.0");
-            break;
-        case 1:
-            strcpy(os_name, "Windows 3.1");
-            break;
-        }
-        break;
-    }
-    dbgPrintf("\nDetected OS: %s ver. %i.%i.%i %s", os_name, os.dwMajorVersion, os.dwMinorVersion,
-        LOWORD(os.dwBuildNumber), os.szCSDVersion);
-    dbgPrintf("Detected CPU: %s, %s %iMHz, family:%i, model:%i, stepping:%i", cpu.v_name, cpu.model_name, GetCPUSpeed(),
-        cpu.family, cpu.model, cpu.stepping);
-    dbgPrintf("This DLL uses standard x87 math");
-    if (m_InitDesc.flags & IGRAPH_LOG) {
-        dbgPrintf("All usable display modes:");
-        for (i = m_AdapterModeList.size(); i--; ) {
-            D3DDISPLAYMODE m = m_AdapterModeList[i];
-            dbgPrintf("   Width: %4i, Height: %4i, Format: %s", m.Width, m.Height, GetFormatName(m.Format));
-        }
-        dbgPrintf("");
-    }
-
-    HRESULT hr = m_pD3D8->GetAdapterDisplayMode(m_InitDesc.adapter, &mode);
-    if (FAILED(hr)) {
-        DX_ERROR(hr, 2137);
-        return I3DERR_GENERIC;
-    }
-    D3DADAPTER_IDENTIFIER8 id;
-    hr = m_pD3D8->GetAdapterIdentifier(m_InitDesc.adapter, D3DENUM_NO_WHQL_LEVEL, &id);
-    if (FAILED(hr)) {
-        DX_ERROR(hr, 2141);
-        return I3DERR_GENERIC;
-    }
-    dbgPrintf("Current display mode: %ix%i, %iHz, format: %s \n", mode.Width, mode.Height,
-        mode.RefreshRate, GetFormatName(mode.Format));
-    dbgPrintf("Using adapter number: %i", m_InitDesc.adapter);
-    dbgPrintf("              Driver: %s", id.Driver);
-    dbgPrintf("         Description: %s", id.Description);
-    dbgPrintf("      Driver version: %d.%02d.%02d.%04d", HIWORD(id.DriverVersion.HighPart),
-        LOWORD(id.DriverVersion.HighPart), HIWORD(id.DriverVersion.LowPart), LOWORD(id.DriverVersion.LowPart));
-    dbgPrintf("           Vendor ID: %lX", id.VendorId);
-    dbgPrintf("           Device ID: %lX", id.DeviceId);
-    dbgPrintf("           SubSys ID: %lX", id.SubSysId);
-    dbgPrintf("            Revision: %lX", id.Revision);
-    dbgPrintGuid(&id.DeviceIdentifier);
-    dbgPrintf("");
-    D3DCAPS8 caps;
-    hr = m_pD3D8->GetDeviceCaps(m_InitDesc.adapter, m_D3DDevType, &caps);
-    if (FAILED(hr)) {
-        DX_ERROR(hr, 2167);
-        return I3DERR_GENERIC;
-    }
-
-    // What the card can't do, by its caps and by its make
-    if (m_InitDesc.flags & IGRAPH_CLIP_ALWAYS)
-        m_ProblemFlags |= PROBLEM_CLIP_ALWAYS;
-    if (caps.MaxSimultaneousTextures < 2) {
-        m_ProblemFlags |= PROBLEM_CLIP_ALWAYS | PROBLEM_NO_MODULATE2X | PROBLEM_NO_DXT;
-        m_InitDesc.flags |= IGRAPH_MULTIPASS;
-    }
-    // Textures up to 256 wide: 3dfx's cards up to the Voodoo3
-    if (caps.MaxTextureWidth == 256) {
-        m_ProblemFlags |= PROBLEM_NO_MODULATE2X | PROBLEM_NO_DXT;
-        m_InitDesc.flags |= IGRAPH_MULTIPASS;
-    }
-    if (id.VendorId == VENDOR_3DFX) {
-        // The VSA-100: Voodoo4 and Voodoo5
-        if (id.DeviceId == 9)
-            m_ProblemFlags |= PROBLEM_NO_DXT;
-    } else if (id.VendorId == VENDOR_S3) {
-        // Savage4, Savage/MX
-        if (id.DeviceId == 0x8a22 || id.DeviceId == 0x8c10) {
-            m_ProblemFlags |= PROBLEM_NO_MODULATE2X | PROBLEM_NO_DXT | PROBLEM_NO_BLENDFACTORALPHA |
-                PROBLEM_NO_BLENDCURRENTALPHA;
-            m_InitDesc.flags |= IGRAPH_MULTIPASS;
-        }
-    } else if (id.VendorId == VENDOR_MATROX) {
-        // G200 AGP and PCI, G100 PCI and AGP, Millennium II AGP and PCI, Mystique, Millennium
-        if (id.DeviceId == 0x521 || id.DeviceId == 0x520 || id.DeviceId == 0x1000 || id.DeviceId == 0x1001 ||
-                id.DeviceId == 0x51f || id.DeviceId == 0x51b || id.DeviceId == 0x51a || id.DeviceId == 0x519) {
-            m_ProblemFlags |= PROBLEM_CLIP_ALWAYS | PROBLEM_NO_MODULATE2X | PROBLEM_NO_DXT | PROBLEM_NO_FOG;
-            m_InitDesc.flags |= IGRAPH_MULTIPASS;
-        }
-        // G550
-        if (id.DeviceId == 0x2527)
-            m_ProblemFlags |= PROBLEM_CLIP_ALWAYS;
-    } else if (id.VendorId == VENDOR_ATI) {
-        // Every card
-        m_ProblemFlags |= PROBLEM_CLIP_ALWAYS | PROBLEM_ZBIAS_SCALE;
-    }
-    if ((m_InitDesc.flags & IGRAPH_HWTL) && (caps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT)) {
-        m_HardwareCaps |= HWCAPS_HWTL;
-        dbgPrintf("Using HARDWARE T&L.");
-    }
-    if (m_InitDesc.flags & IGRAPH_MULTIPASS)
-        dbgPrintf("Using MULTIPASS rendering.");
-    else {
-        m_HardwareCaps |= HWCAPS_SINGLEPASS;
-        dbgPrintf("Using SINGLEPASS rendering.");
-    }
-    if (!(m_HardwareCaps & HWCAPS_SINGLEPASS) && (m_HardwareCaps & HWCAPS_HWTL)) {
-        dbgPrintf("\nWARNING ! HARDWARE TRANSFORMATIONS and MULTIPASS cannot be set simultaneously !!! "
-            "Forcing software transformations !\n");
-        m_HardwareCaps &= ~HWCAPS_HWTL;
-    }
-    if ((caps.TextureOpCaps & D3DTEXOPCAPS_MODULATE2X) && !(m_ProblemFlags & PROBLEM_NO_MODULATE2X))
-        m_Modulate2X = D3DTOP_MODULATE2X;
-    else {
-        m_Modulate2X = D3DTOP_MODULATE;
-        Float128 = 255.0f;
-    }
-    if (!(caps.TextureOpCaps & D3DTEXOPCAPS_BLENDCURRENTALPHA))
-        m_ProblemFlags |= PROBLEM_NO_BLENDCURRENTALPHA;
-    if (!(caps.TextureOpCaps & D3DTEXOPCAPS_BLENDFACTORALPHA))
-        m_ProblemFlags |= PROBLEM_NO_BLENDFACTORALPHA;
-    if (!(caps.TextureOpCaps & D3DTEXOPCAPS_ADD))
-        m_ProblemFlags |= PROBLEM_NO_ADD;
-    m_MaxTextureWidth = caps.MaxTextureWidth;
-    m_MaxTextureHeight = caps.MaxTextureHeight;
-
-    // The back buffer: the desktop's format in a window, a mode of the wanted depth on the full screen
-    memset(&m_D3DPresentParams, 0, sizeof(m_D3DPresentParams));
-    if (!(m_InitDesc.flags & IGRAPH_FULLSCREEN)) {
-        m_D3DPresentParams.Windowed = TRUE;
-        m_D3DPresentParams.BackBufferFormat = mode.Format;
-        if (mode.Format == D3DFMT_R5G6B5 || mode.Format == D3DFMT_X1R5G5B5 ||
-                mode.Format == D3DFMT_A1R5G5B5)
-            m_InitDesc.bpp = 16;
-        if (mode.Format == D3DFMT_R8G8B8 || mode.Format == D3DFMT_X8R8G8B8 ||
-                mode.Format == D3DFMT_A8R8G8B8)
-            m_InitDesc.bpp = 32;
-        m_D3DPresentParams.hDeviceWindow = m_InitDesc.flags & IGRAPH_CHILD_WINDOW ? m_ChildHWnd : m_MainHWnd;
-    } else {
-        m_D3DPresentParams.FullScreen_RefreshRateInHz = m_InitDesc.refresh_rate;
-        m_D3DPresentParams.FullScreen_PresentationInterval = m_InitDesc.flags & IGRAPH_VSYNC ?
-            D3DPRESENT_INTERVAL_ONE : D3DPRESENT_INTERVAL_IMMEDIATE;
-        m_D3DPresentParams.BackBufferWidth = m_InitDesc.width;
-        m_D3DPresentParams.BackBufferHeight = m_InitDesc.height;
-        m_D3DPresentParams.BackBufferCount = m_InitDesc.flags & IGRAPH_TRIPLE_BUFFER ? 2 : 1;
-        bool found = false;
-        for (i = m_AdapterModeList.size(); i--; ) {
-            if (m_AdapterModeList[i].Width == m_InitDesc.width &&
-                    m_AdapterModeList[i].Height == m_InitDesc.height) {
-                if (m_InitDesc.bpp == 16) {
-                    if (m_AdapterModeList[i].Format == D3DFMT_R5G6B5 ||
-                            m_AdapterModeList[i].Format == D3DFMT_X1R5G5B5 ||
-                            m_AdapterModeList[i].Format == D3DFMT_A1R5G5B5) {
-                        found = true;
-                        break;
-                    }
-                } else if (m_InitDesc.bpp == 32) {
-                    if (m_AdapterModeList[i].Format == D3DFMT_R8G8B8 ||
-                            m_AdapterModeList[i].Format == D3DFMT_X8R8G8B8 ||
-                            m_AdapterModeList[i].Format == D3DFMT_A8R8G8B8) {
-                        found = true;
-                        break;
-                    }
-                }
-            }
-        }
-        if (found)
-            m_D3DPresentParams.BackBufferFormat = m_AdapterModeList[i].Format;
-        if (!m_D3DPresentParams.BackBufferFormat) {
-            dbgPrintf("IGraph::Init() - Error. Useful BackBuffer format not found !!");
-            return I3DERR_GENERIC;
-        }
-    }
-
-    // The depth buffer: the formats with stencil first, from the end
-    m_D3DPresentParams.EnableAutoDepthStencil = TRUE;
-    D3DFORMAT depth16[] = {D3DFMT_D15S1, D3DFMT_D16, D3DFMT_D24X8, D3DFMT_D32};
-    D3DFORMAT depth32[] = {D3DFMT_D24X4S4, D3DFMT_D24S8, D3DFMT_D24X8, D3DFMT_D32};
-    D3DFORMAT *depth;
-    if (m_InitDesc.bpp == 16)
-        depth = depth16;
-    else
-        depth = depth32;
-    for (int num_depth = sizeof(depth16) / sizeof(*depth16); num_depth--; ) {
-        if (IsDepthFormatOk(depth[num_depth], m_D3DPresentParams.BackBufferFormat,
-                m_D3DPresentParams.BackBufferFormat)) {
-            m_D3DPresentParams.AutoDepthStencilFormat = depth[num_depth];
-            break;
-        }
-    }
-    if (m_InitDesc.flags & IGRAPH_LOCKABLE_ZBUFFER)
-        m_D3DPresentParams.AutoDepthStencilFormat = D3DFMT_D16_LOCKABLE;
-    else {
-        if (!m_D3DPresentParams.AutoDepthStencilFormat) {
-            dbgPrintf("IGraph::Init() - Error. Useful Z-Buffer format not found !!");
-            return I3DERR_GENERIC;
-        }
-        if (m_D3DPresentParams.AutoDepthStencilFormat == D3DFMT_D15S1 ||
-                m_D3DPresentParams.AutoDepthStencilFormat == D3DFMT_D24X4S4 ||
-                m_D3DPresentParams.AutoDepthStencilFormat == D3DFMT_D24S8)
-            m_HardwareCaps |= HWCAPS_STENCIL;
-    }
-
-    // Full scene antialiasing
-    D3DMULTISAMPLE_TYPE multi_sample = D3DMULTISAMPLE_NONE;
-    D3DSWAPEFFECT swap_effect = D3DSWAPEFFECT_FLIP;
-    if (m_InitDesc.flags & (IGRAPH_FSAA2 | IGRAPH_FSAA4)) {
-        if (m_InitDesc.flags & IGRAPH_FSAA2) {
-            if (m_InitDesc.flags & IGRAPH_LOG)
-                dbgPrintf("Trying to use 2 samples Full Scene AntiAliasing ...");
-            multi_sample = D3DMULTISAMPLE_2_SAMPLES;
-        } else {
-            if (m_InitDesc.flags & IGRAPH_LOG)
-                dbgPrintf("Trying to use 4 samples Full Scene AntiAliasing ...");
-            multi_sample = D3DMULTISAMPLE_4_SAMPLES;
-        }
-        if (SUCCEEDED(m_pD3D8->CheckDeviceMultiSampleType(m_InitDesc.adapter, D3DDEVTYPE_HAL,
-                m_D3DPresentParams.BackBufferFormat, m_D3DPresentParams.Windowed, multi_sample))) {
-            if (m_InitDesc.flags & IGRAPH_LOG)
-                dbgPrintf("OK... FSAA enabled.\n");
-            swap_effect = D3DSWAPEFFECT_DISCARD;
-        } else {
-            if (m_InitDesc.flags & IGRAPH_LOG)
-                dbgPrintf("ERROR... cannot use FSAA with current backbuffer format !\n");
-            m_InitDesc.flags &= ~(IGRAPH_FSAA2 | IGRAPH_FSAA4);
-            multi_sample = D3DMULTISAMPLE_NONE;
-        }
-    }
-    m_D3DPresentParams.SwapEffect = swap_effect;
-    m_D3DPresentParams.MultiSampleType = multi_sample;
-    if (m_D3DPresentParams.Windowed) {
-        int sy = m_InitDesc.flags & IGRAPH_CHILD_WINDOW ? m_InitDesc.child_rect.bottom : m_InitDesc.height;
-        int sx = m_InitDesc.flags & IGRAPH_CHILD_WINDOW ? m_InitDesc.child_rect.right : m_InitDesc.width;
-        dbgPrintf("Trying to create device with WINDOWED mode: %ix%i, %iHz, BackFormat: %s, DepthFormat: %s", sx, sy,
-            mode.RefreshRate, GetFormatName(m_D3DPresentParams.BackBufferFormat),
-            GetFormatName(m_D3DPresentParams.AutoDepthStencilFormat));
-    } else {
-        dbgPrintf("Trying to create device with FULLSCREEN mode: %ix%i, %iHz, BackFormat: %s, DepthFormat: %s",
-            m_D3DPresentParams.BackBufferWidth, m_D3DPresentParams.BackBufferHeight,
-            m_D3DPresentParams.FullScreen_RefreshRateInHz, GetFormatName(m_D3DPresentParams.BackBufferFormat),
-            GetFormatName(m_D3DPresentParams.AutoDepthStencilFormat));
-    }
-    if (m_InitDesc.flags & IGRAPH_REFERENCE) {
-        dbgPrintf("\nIGraph::Init() - Warning. SLOW REFERENCE RASTERIZER used !!\n");
-        m_D3DDevType = D3DDEVTYPE_REF;
-    }
-    hr = m_pD3D8->CreateDevice(m_InitDesc.adapter, m_D3DDevType, m_MainHWnd, (m_HardwareCaps & HWCAPS_HWTL ?
-        D3DCREATE_MIXED_VERTEXPROCESSING : D3DCREATE_SOFTWARE_VERTEXPROCESSING) | D3DCREATE_MULTITHREADED,
-        &m_D3DPresentParams, &m_pD3DDevice8);
-    if (FAILED(hr)) {
-        DX_ERROR(hr, 2547);
-        return I3DERR_GENERIC;
-    }
-    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MIPFILTER, D3DTEXF_POINT);
-    m_pD3DDevice8->SetTextureStageState(1, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-    m_pD3DDevice8->SetTextureStageState(1, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-    m_pD3DDevice8->SetTextureStageState(1, D3DTSS_MIPFILTER, D3DTEXF_POINT);
-    m_pD3DDevice8->SetRenderState(D3DRS_DITHERENABLE, TRUE);
-    m_pD3DDevice8->SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
-    if (m_InitDesc.flags & (IGRAPH_FSAA2 | IGRAPH_FSAA4))
-        m_pD3DDevice8->SetRenderState(D3DRS_MULTISAMPLEANTIALIAS, TRUE);
-    if (!(m_HardwareCaps & HWCAPS_HWTL))
-        m_pD3DDevice8->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, TRUE);
-    m_pD3DDevice8->SetTextureStageState(0, D3DTSS_MIPMAPLODBIAS, F2DW(0.0f));
-    m_pD3DDevice8->SetRenderState(D3DRS_ALPHAREF, m_AlphaRefValue);
-    ResetDevice(false);
-    hr = m_pD3D8->GetAdapterDisplayMode(m_InitDesc.adapter, &mode);
-    if (FAILED(hr)) {
-        DX_ERROR(hr, 2583);
-        return I3DERR_GENERIC;
-    }
-    m_D3DViewPort8.X = 0;
-    m_D3DViewPort8.Y = 0;
-    m_D3DViewPort8.Width = Scrn_sx();
-    m_D3DViewPort8.Height = Scrn_sy();
-    m_D3DViewPort8.MinZ = 0.0f;
-    m_D3DViewPort8.MaxZ = 1.0f;
-
-    // The texture formats
-    if (IsTextureFormatOk(D3DFMT_R5G6B5, mode.Format))
-        m_TexturePixelFormat = D3DFMT_R5G6B5;
-    else if (IsTextureFormatOk(D3DFMT_X1R5G5B5, mode.Format))
-        m_TexturePixelFormat = D3DFMT_X1R5G5B5;
-    else if (IsTextureFormatOk(D3DFMT_A1R5G5B5, mode.Format))
-        m_TexturePixelFormat = D3DFMT_A1R5G5B5;
-    else
-        dbgPrintf("IGraph::Init() - Error. Useful 16bit texture format not found !!");
-    if (IsTextureFormatOk(D3DFMT_R5G6B5, mode.Format))
-        m_TexturePixelFormat = D3DFMT_R5G6B5;
-    else if (IsTextureFormatOk(D3DFMT_X1R5G5B5, mode.Format))
-        m_TexturePixelFormat = D3DFMT_X1R5G5B5;
-    else if (IsTextureFormatOk(D3DFMT_A1R5G5B5, mode.Format))
-        m_TexturePixelFormat = D3DFMT_A1R5G5B5;
-    else {
-        dbgPrintf("IGraph::Init() - Error. Useful 16bit texture format not found !!");
-        return I3DERR_BADTEXTUREFORMAT;
-    }
-    if (IsTextureFormatOk(D3DFMT_A1R5G5B5, mode.Format))
-        m_Alpha1TexturePixelFormat = D3DFMT_A1R5G5B5;
-    else {
-        dbgPrintf("IGraph::Init() - Error. Useful 1bit Alpha texture format not found !!");
-        return I3DERR_BADTEXTUREFORMAT;
-    }
-    if (IsTextureFormatOk(D3DFMT_A4R4G4B4, mode.Format))
-        m_AlphaTexturePixelFormat = D3DFMT_A4R4G4B4;
-    else if (IsTextureFormatOk(D3DFMT_A8R8G8B8, mode.Format))
-        m_AlphaTexturePixelFormat = D3DFMT_A8R8G8B8;
-    else {
-        dbgPrintf("IGraph::Init() - Error. Useful Alpha texture format not found !!");
-        return I3DERR_BADTEXTUREFORMAT;
-    }
-    if (IsTextureFormatOk(D3DFMT_A8R8G8B8, mode.Format))
-        m_TrueColorTexturePixelFormat = D3DFMT_A8R8G8B8;
-    if (!(m_ProblemFlags & PROBLEM_NO_DXT)) {
-        if (IsTextureFormatOk(D3DFMT_DXT1, mode.Format)) {
-            m_HardwareCaps |= HWCAPS_DXT;
-            m_DXTTexturePixelFormat = D3DFMT_DXT1;
-        }
-        if (IsTextureFormatOk(D3DFMT_DXT3, mode.Format)) {
-            m_HardwareCaps |= HWCAPS_DXT;
-            m_DXTAlphaTexturePixelFormat = D3DFMT_DXT3;
-        }
-    }
-    dbgPrintf("\nMaximum available texture memory ( AGP + VRAM ): %i MB",
-        m_pD3DDevice8->GetAvailableTextureMem() >> 20);
-    dbgPrintf("\nUsing texture formats:");
-    dbgPrintf("   16bit textures: %s", GetFormatName(m_TexturePixelFormat));
-    dbgPrintf("   1bit Alpha textures: %s", GetFormatName(m_Alpha1TexturePixelFormat));
-    dbgPrintf("   Alpha textures: %s", GetFormatName(m_AlphaTexturePixelFormat));
-    dbgPrintf("   TrueColor textures: %s", GetFormatName(m_TrueColorTexturePixelFormat > 0 ?
-        m_TrueColorTexturePixelFormat : (D3DFORMAT)-1));
-    dbgPrintf("   DXT1 textures: %s", GetFormatName(m_DXTTexturePixelFormat > 0 ? m_DXTTexturePixelFormat :
-        (D3DFORMAT)-1));
-    dbgPrintf("   DXT3 textures: %s", GetFormatName(m_DXTAlphaTexturePixelFormat > 0 ? m_DXTAlphaTexturePixelFormat :
-        (D3DFORMAT)-1));
-    dbgPrintf("\n");
-
-    hr = DirectInput8Create(m_InitDesc.hinstance, DIRECTINPUT_VERSION, IID_IDirectInput8A, (void **)&m_pDI8, NULL);
-    if (FAILED(hr)) {
-        DX_ERROR(hr, 2708);
-        return I3DERR_GENERIC;
-    }
-    m_LeftHandedMouse = GetSystemMetrics(SM_SWAPBUTTON) != 0;
-#endif
     ResetRenderProps();
     if (m_HardwareCaps & HWCAPS_HWTL) {
         if (!cVBMan.m_Alloc(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY,
@@ -2216,25 +1486,6 @@ LS3D_RESULT IGraph::Init(IGRAPH_INIT_DESC *desc)
         if (!cIBMan.m_Alloc(D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, IGRAPH_IB_SIZE, m_GlobalComplIBStr))
             dbgPrintf("Error creating Global Index Buffer !");
     }
-#ifndef __APPLE__
-    if (caps.Caps2 & D3DCAPS2_FULLSCREENGAMMA) {
-        m_HardwareCaps |= HWCAPS_GAMMA;
-        LS3DGAMMARAMP ramp;
-        GetGammaRamp(&ramp);
-        // Whether the card's ramp has 8 bits only (GetGammaRamp then widens it)
-        m_HardwareCaps |= HWCAPS_GAMMA8;
-        for (i = sizeof(ramp.red) / sizeof(*ramp.red); i--; ) {
-            if (ramp.red[i] > 0xff || ramp.green[i] > 0xff || ramp.blue[i] > 0xff)
-                m_HardwareCaps &= ~HWCAPS_GAMMA8;
-        }
-    }
-    if (m_InitDesc.flags & IGRAPH_RENDER_THREAD) {
-        RestoreManagedTextures(m_InitDesc.flags);
-        m_TextureManagerThreadCanRun = true;
-        m_hTextureManager = CreateThread(NULL, 0, RenderThreadProc, NULL, 0, &m_TextureManagerThreadID);
-        SetThreadPriority(m_hTextureManager, THREAD_PRIORITY_NORMAL);
-    }
-#endif
     Clear(0, 1.0f, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER);
     Present();
     Clear(0, 1.0f, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER);
@@ -2262,14 +1513,6 @@ IGRAPH_INIT_DESC *IGraph::GetResInitDesc()
 // FUNCTION: LS3DF11 0x1006d230
 void IGraph::Close()
 {
-#ifndef __APPLE__
-    ClipCursor(NULL);
-    if ((m_InitDesc.flags & IGRAPH_RENDER_THREAD) && m_TextureManagerThreadCanRun) {
-        m_TextureManagerThreadCanRun = false;
-        WaitForSingleObject(m_hTextureManager, INFINITE);
-        CloseHandle(m_hTextureManager);
-    }
-#endif
     m_LeftHandedMouse = false;
     if (m_GlobalComplVBStr.vb) {
         cVBMan.m_Free(m_GlobalComplVBStr);
@@ -2320,37 +1563,17 @@ void IGraph::Close()
     m_Modulate2X = D3DTOP_MODULATE;
     m_MaxTextureWidth = 0;
     m_MaxTextureHeight = 0;
-#ifndef __APPLE__
-    if (m_pDI8) {
-        m_pDI8->Release();
-        m_pDI8 = NULL;
-    }
-#endif
     if (m_pD3DDevice8) {
         m_pD3DDevice8->DeleteStateBlock(m_StateBlock);
         m_StateBlock = 0;
-#ifndef __APPLE__
-        if (m_InitDesc.flags & IGRAPH_RENDER_THREAD) {
-            TerminateThread(m_hTextureManager, 0);
-            ReleaseAllManagedTextures();
-        }
-#endif
         m_hTextureManager = NULL;
         m_pD3DDevice8->Release();
         m_pD3DDevice8 = NULL;
     }
-#ifdef __APPLE__
     if (m_MainHWnd) {
         mafia::closeDisplay();
         m_MainHWnd = m_ChildHWnd = NULL;
     }
-#else
-    if (m_pD3D8) {
-        m_pD3D8->Release();
-        m_pD3D8 = NULL;
-        CoUninitialize();
-    }
-#endif
     m_InitIsOK = false;
 }
 
@@ -2859,43 +2082,11 @@ bool IGraph::SaveShot(const char *name, RECT *rect, uint flags, void *z_buffer)
 // FUNCTION: LS3DF11 0x1006e730
 LS3D_RESULT IGraph::KeyboardInit(uint flags)
 {
-#ifdef __APPLE__
     KeyboardClose();
     m_KBInitFlags = flags;
     m_KeyboardInitIsOK = true;
     mafia::textInput(flags & KBINIT_WINMESSAGES);
     return I3D_OK;
-#else
-    KeyboardClose();
-    m_KBInitFlags = flags;
-    HRESULT hr = m_pDI8->CreateDevice(GUID_SysKeyboard, &m_pDIKeyboard8, NULL);
-    if (FAILED(hr)) {
-        DX_ERROR(hr, 3786);
-        return I3DERR_GENERIC;
-    }
-    hr = m_pDIKeyboard8->SetDataFormat(&c_dfDIKeyboard);
-    if (FAILED(hr)) {
-        DX_ERROR(hr, 3789);
-        return I3DERR_GENERIC;
-    }
-    if (m_KBInitFlags & KBINIT_EXCLUSIVE)
-        hr = m_pDIKeyboard8->SetCooperativeLevel(m_MainHWnd, DISCL_EXCLUSIVE | DISCL_FOREGROUND);
-    else
-        hr = m_pDIKeyboard8->SetCooperativeLevel(m_MainHWnd, DISCL_NONEXCLUSIVE | DISCL_FOREGROUND);
-    if (FAILED(hr)) {
-        DX_ERROR(hr, 3799);
-        return I3DERR_GENERIC;
-    }
-    m_pDIKeyboard8->Acquire();
-    m_KeyboardInitIsOK = true;
-    UpdateKeyboardData();
-    memcpy(m_OldKeyboardData, m_KeyboardData, sizeof(m_KeyboardData));
-    m_KBLastKey = 0;
-    m_KBLastChar1 = 0;
-    m_KBLastChar = 0;
-    ClearCharBuffer();
-    return I3D_OK;
-#endif
 }
 
 // FUNCTION: LS3DF 0x100717b0
@@ -2909,21 +2100,12 @@ bool IGraph::IsKeyboardInit()
 // FUNCTION: LS3DF11 0x1006e850
 void IGraph::KeyboardClose()
 {
-#ifdef __APPLE__
     if (m_KeyboardInitIsOK)
         mafia::textInput(false);
     m_KeyboardInitIsOK = false;
     m_KBLastKey = m_KBLastChar = m_KBLastChar1 = 0;
     memset(m_KeyboardData, 0, sizeof(m_KeyboardData));
     ClearCharBuffer();
-#else
-    if (m_pDIKeyboard8) {
-        m_pDIKeyboard8->Unacquire();
-        m_pDIKeyboard8->Release();
-        m_pDIKeyboard8 = NULL;
-    }
-    m_KeyboardInitIsOK = false;
-#endif
 }
 
 // Reads the keys, acquiring the keyboard again if it was lost. Ctrl+Alt+Shift+F12 switches the frame rate on or off
@@ -2932,33 +2114,11 @@ void IGraph::KeyboardClose()
 // FUNCTION: LS3DF11 0x1006e880
 LS3D_RESULT IGraph::UpdateKeyboardData()
 {
-#ifdef __APPLE__
     if (!m_KeyboardInitIsOK)
         return I3DERR_NOTINITIALIZED;
     memcpy(m_OldKeyboardData, m_KeyboardData, sizeof(m_KeyboardData));
     mafia::keyboard(m_KeyboardData);
     return I3D_OK;
-#else
-    if (!m_pDIKeyboard8)
-        return I3DERR_NOTINITIALIZED;
-    memcpy(m_OldKeyboardData, m_KeyboardData, sizeof(m_KeyboardData));
-    memset(m_KeyboardData, 0, sizeof(m_KeyboardData));
-    if (FAILED(m_pDIKeyboard8->GetDeviceState(sizeof(m_KeyboardData), m_KeyboardData))) {
-        while (m_pDIKeyboard8->Acquire() == DIERR_INPUTLOST)
-            ProcessWinMessages();
-        if (FAILED(m_pDIKeyboard8->GetDeviceState(sizeof(m_KeyboardData), m_KeyboardData))) {
-            memset(m_KeyboardData, 0, sizeof(m_KeyboardData));
-            return I3D_OK;
-        }
-    } else if (!(m_InitDesc.flags & IGRAPH_NO_DEBUG_KEYS) && (m_KeyboardData[DIK_LSHIFT] & 0x80) &&
-            (m_KeyboardData[DIK_LMENU] & 0x80) && (m_KeyboardData[DIK_LCONTROL] & 0x80)) {
-        if ((m_KeyboardData[DIK_F12] & 0x80) && !(m_OldKeyboardData[DIK_F12] & 0x80))
-            m_ShowFPS = !m_ShowFPS;
-        if ((m_KeyboardData[DIK_F11] & 0x80) && !(m_OldKeyboardData[DIK_F11] & 0x80))
-            m_F11Toggle = !m_F11Toggle;
-    }
-    return I3D_OK;
-#endif
 }
 
 // Takes the oldest character typed out of the buffer
@@ -3120,18 +2280,7 @@ uchar IGraph::TranslateKey(uchar key, uint shift_keys)
 // FUNCTION: LS3DF11 0x1006ecd0
 const char *IGraph::GetKeyName(int key)
 {
-#ifdef __APPLE__
     return mafia::keyName(key);
-#else
-    if (!m_pDIKeyboard8)
-        return NULL;
-    memset(&m_KeyNameDesc, 0, sizeof(m_KeyNameDesc));
-    m_KeyNameDesc.diph.dwSize = sizeof(m_KeyNameDesc);
-    m_KeyNameDesc.diph.dwHeaderSize = sizeof(m_KeyNameDesc.diph);
-    m_KeyNameDesc.diph.dwObj = key;
-    m_KeyNameDesc.diph.dwHow = DIPH_BYOFFSET;
-    return m_pDIKeyboard8->GetProperty(DIPROP_KEYNAME, &m_KeyNameDesc.diph) ? NULL : (const char *)m_KeyNameDesc.wsz;
-#endif
 }
 
 // MOUSEMODE_*. Switching from the cursor to relative movement waits for the buttons to be released.
@@ -3139,49 +2288,12 @@ const char *IGraph::GetKeyName(int key)
 // FUNCTION: LS3DF11 0x1006ed30
 LS3D_RESULT IGraph::MouseInit(uint mode)
 {
-#ifdef __APPLE__
     if (mode == MOUSEMODE_NONE)
         return (LS3D_RESULT)m_MouseMode;
     m_MouseMode = mode;
     m_MouseInitIsOK = true;
     mafia::relativeMouse(mode == MOUSEMODE_EXCLUSIVE);
     return I3D_OK;
-#else
-    if (mode == MOUSEMODE_NONE)
-        return (LS3D_RESULT)m_MouseMode;
-    if (m_pDIMouse8 && m_MouseMode == MOUSEMODE_CURSOR && mode == MOUSEMODE_EXCLUSIVE) {
-        do {
-            ProcessWinMessages();
-            UpdateMouseData();
-        } while ((m_MouseData.rgbButtons[0] & 0x80) || (m_MouseData.rgbButtons[1] & 0x80) ||
-            (m_MouseData.rgbButtons[2] & 0x80));
-    }
-    MouseClose();
-    HRESULT hr = m_pDI8->CreateDevice(GUID_SysMouse, &m_pDIMouse8, NULL);
-    if (FAILED(hr)) {
-        DX_ERROR(hr, 4451);
-        return I3DERR_GENERIC;
-    }
-    m_MouseCaps.dwSize = sizeof(m_MouseCaps);
-    m_pDIMouse8->GetCapabilities(&m_MouseCaps);
-    hr = m_pDIMouse8->SetDataFormat(&c_dfDIMouse);
-    if (FAILED(hr)) {
-        DX_ERROR(hr, 4460);
-        return I3DERR_GENERIC;
-    }
-    if (mode == MOUSEMODE_CURSOR)
-        hr = m_pDIMouse8->SetCooperativeLevel(m_MainHWnd, DISCL_NONEXCLUSIVE | DISCL_FOREGROUND);
-    else
-        hr = m_pDIMouse8->SetCooperativeLevel(m_MainHWnd, DISCL_EXCLUSIVE | DISCL_FOREGROUND);
-    if (FAILED(hr)) {
-        DX_ERROR(hr, 4470);
-        return I3DERR_GENERIC;
-    }
-    m_pDIMouse8->Acquire();
-    m_MouseMode = mode;
-    m_MouseInitIsOK = true;
-    return I3D_OK;
-#endif
 }
 
 // FUNCTION: LS3DF 0x10071dc0
@@ -3195,23 +2307,11 @@ bool IGraph::IsMouseInit()
 // FUNCTION: LS3DF11 0x1006ee60
 void IGraph::MouseClose()
 {
-#ifdef __APPLE__
     if (m_MouseInitIsOK)
         mafia::relativeMouse(false);
     m_MouseInitIsOK = false;
     m_MouseMode = MOUSEMODE_NONE;
     m_MouseData = {};
-#else
-    if (m_pDIMouse8) {
-        m_pDIMouse8->Unacquire();
-        m_pDIMouse8->Release();
-        m_pDIMouse8 = NULL;
-    }
-    // Before the memset: VC6 schedules the mode's store among the memset's
-    m_MouseMode = MOUSEMODE_NONE;
-    memset(&m_MouseData, 0, sizeof(m_MouseData));
-    m_MouseInitIsOK = false;
-#endif
 }
 
 // Reads the mouse. With the cursor, the window's position is computed but not used.
@@ -3219,50 +2319,10 @@ void IGraph::MouseClose()
 // FUNCTION: LS3DF11 0x1006eeb0
 LS3D_RESULT IGraph::UpdateMouseData()
 {
-#ifdef __APPLE__
     if (!m_MouseInitIsOK)
         return I3DERR_NOTINITIALIZED;
     mafia::mouse(m_MouseData, m_MousePos, m_MouseMode == MOUSEMODE_EXCLUSIVE);
     return I3D_OK;
-#else
-    if (!m_pDIMouse8)
-        return I3DERR_NOTINITIALIZED;
-    if (FAILED(m_pDIMouse8->GetDeviceState(sizeof(m_MouseData), &m_MouseData))) {
-        m_pDIMouse8->Acquire();
-        if (FAILED(m_pDIMouse8->GetDeviceState(sizeof(m_MouseData), &m_MouseData))) {
-            memset(&m_MouseData, 0, sizeof(m_MouseData));
-            return I3DERR_GENERIC;
-        }
-    }
-    // No wheel, the third axis
-    if (m_MouseCaps.dwAxes < 3)
-        m_MouseData.lZ = 0;
-    if (m_MouseMode == MOUSEMODE_CURSOR) {
-        POINT pt;
-        GetCursorPos(&pt);
-        RECT rc;
-        if (m_InitDesc.flags & IGRAPH_CHILD_WINDOW)
-            GetWindowRect(m_ChildHWnd, &rc);
-        else if (m_InitDesc.flags & IGRAPH_FULLSCREEN)
-            SetRect(&rc, 0, 0, Scrn_sx(), Scrn_sy());
-        else {
-            GetWindowRect(m_MainHWnd, &rc);
-            int frame_x = GetSystemMetrics(SM_CXFIXEDFRAME);
-            int frame_y = GetSystemMetrics(SM_CYFIXEDFRAME);
-            int caption = GetSystemMetrics(SM_CYCAPTION);
-            int menu = m_InitDesc.flags & IGRAPH_MENU ? GetSystemMetrics(SM_CYMENU) : 0;
-        }
-    } else {
-        m_MousePos.x += m_MouseData.lX;
-        m_MousePos.y += m_MouseData.lY;
-    }
-    if (m_LeftHandedMouse) {
-        BYTE b = m_MouseData.rgbButtons[0];
-        m_MouseData.rgbButtons[0] = m_MouseData.rgbButtons[1];
-        m_MouseData.rgbButtons[1] = b;
-    }
-    return I3D_OK;
-#endif
 }
 
 // FUNCTION: LS3DF 0x10071f90
@@ -3293,29 +2353,8 @@ void IGraph::SetMousePos(int x, int y)
 {
     m_MousePos.x = x;
     m_MousePos.y = y;
-#ifdef __APPLE__
     if (m_MouseMode == MOUSEMODE_CURSOR)
         mafia::warp(x, y);
-#else
-    if (!(m_InitDesc.flags & IGRAPH_FULLSCREEN)) {
-        RECT rc;
-        if (m_InitDesc.flags & IGRAPH_CHILD_WINDOW)
-            GetWindowRect(m_ChildHWnd, &rc);
-        else {
-            GetWindowRect(m_MainHWnd, &rc);
-            int frame_x = GetSystemMetrics(SM_CXFIXEDFRAME);
-            int frame_y = GetSystemMetrics(SM_CYFIXEDFRAME);
-            int caption = GetSystemMetrics(SM_CYCAPTION);
-            int menu = m_InitDesc.flags & IGRAPH_MENU ? GetSystemMetrics(SM_CYMENU) : 0;
-            rc.left += frame_x;
-            rc.top += menu + caption + frame_y;
-        }
-        m_MousePos.x += rc.left;
-        m_MousePos.y += rc.top;
-    }
-    if (m_MouseMode == MOUSEMODE_CURSOR)
-        SetCursorPos(m_MousePos.x, m_MousePos.y);
-#endif
 }
 
 // FUNCTION: LS3DF 0x100720a0
@@ -3351,9 +2390,7 @@ uint IGraph::GetMouseButtons()
 // FUNCTION: LS3DF11 0x1006f180
 void IGraph::NullTimer()
 {
-#ifdef __APPLE__
     mafia::resetFrameClock();
-#endif
     m_InternalTimer = timeGetTime();
 }
 
@@ -3362,13 +2399,11 @@ void IGraph::NullTimer()
 // FUNCTION: LS3DF11 0x1006f190
 uint IGraph::GetTimer(uint min_time, uint max_time)
 {
-#ifdef __APPLE__
     if (min_time == 16 && !mafia::options.step) {
         uint time = mafia::nextFrameTime(max_time);
         m_InternalTimer = timeGetTime();
         return time;
     }
-#endif
     uint last = m_InternalTimer;
     NullTimer();
     uint time = m_InternalTimer - last;

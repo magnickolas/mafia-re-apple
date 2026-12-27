@@ -21,10 +21,8 @@
 #include "res/resource.h"
 
 #include <stdio.h>
-#ifdef __APPLE__
 #include <stdint.h>
 #include <utility>
-#endif
 
 // VBManager.cpp
 extern C_VBManager cVBMan;
@@ -456,19 +454,10 @@ void I3D_driver::m_DrawFilledTrianglesSW(int *verts, I3D_triface *faces, uint nu
         int x1 = v1[0], y1 = v1[1];
         const int *v2 = &verts[faces->vi[2] * 2];
         int x2 = v2[0], y2 = v2[1];
-#ifdef __APPLE__
         for (auto &row : poly) {
             row[0] = 255;
             row[1] = 0;
         }
-#else
-        __asm {
-            lea edi, poly
-            mov ecx, 0x80
-            mov eax, 0x00ff00ff
-            rep stosd
-        }
-#endif
         int y_min = y0, y_max = y0;
         if (y1 < y_min)
             y_min = y1;
@@ -481,53 +470,11 @@ void I3D_driver::m_DrawFilledTrianglesSW(int *verts, I3D_triface *faces, uint nu
         ScanEdge(x0, y0, x1, y1);
         ScanEdge(x1, y1, x2, y2);
         ScanEdge(x2, y2, x0, y0);
-#ifdef __APPLE__
         for (int y = y_min; y < y_max; ++y) {
             ushort *row = (ushort *)((uchar *)dst + y * pitch);
             for (int x = poly[y][0]; x < poly[y][1]; ++x)
                 row[x] = 0xf000;
         }
-#else
-        __asm {
-            lea esi, poly
-            mov eax, y_min
-            mov ebx, y_max
-            sub ebx, eax
-            jz done
-            mov edi, eax
-            imul edi, pitch
-            add edi, dst
-            shl eax, 1
-            add esi, eax
-            align 16
-        row:
-            push edi
-            xor ecx, ecx
-            xor edx, edx
-            mov dl, [esi]
-            mov cl, [esi + 1]
-            sub cl, dl
-            jz next
-            shl edx, 1
-            add edi, edx
-            mov eax, 0xf000f000
-            shr ecx, 1
-            jc odd
-            rep stosd
-            jmp next
-        odd:
-            stosw
-            jz next
-            rep stosd
-        next:
-            pop edi
-            add edi, pitch
-            add esi, 2
-            dec ebx
-            jnz row
-        done:
-        }
-#endif
     }
 }
 
@@ -535,7 +482,6 @@ void I3D_driver::m_DrawFilledTrianglesSW(int *verts, I3D_triface *faces, uint nu
 // FUNCTION: LS3DF11 0x10015bf0
 void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, uint num_faces)
 {
-#ifdef __APPLE__
     // The same pixels as the original's, which cleared and walked poly for each triangle and filled its bytes, over and
     // over where triangles overlap: the shadows took most of the frame's time. Here each row is 256 bits, made bytes
     // once at the end.
@@ -600,66 +546,6 @@ void I3D_driver::m_DrawFilledTrianglesSW_BYTE(int *verts, I3D_triface *faces, ui
             if (uint64_t bits = rows[y][w])
                 for (int k = 0; k < 8; k++)
                     memcpy(pABuffer + y*256 + w*64 + k*8, &spread.bytes[bits >> 8*k & 255], 8);
-#else
-    for (uint i = num_faces; i; i--, faces++) {
-        const int *v0 = &verts[faces->vi[0] * 2];
-        int x0 = v0[0], y0 = v0[1];
-        const int *v1 = &verts[faces->vi[1] * 2];
-        int x1 = v1[0], y1 = v1[1];
-        const int *v2 = &verts[faces->vi[2] * 2];
-        int x2 = v2[0], y2 = v2[1];
-        __asm {
-            lea edi, poly
-            mov ecx, 0x80
-            mov eax, 0x00ff00ff
-            rep stosd
-        }
-        int y_min = y0, y_max = y0;
-        if (y1 < y_min)
-            y_min = y1;
-        if (y2 < y_min)
-            y_min = y2;
-        if (y1 > y_max)
-            y_max = y1;
-        if (y2 > y_max)
-            y_max = y2;
-        ScanEdge(x0, y0, x1, y1);
-        ScanEdge(x1, y1, x2, y2);
-        ScanEdge(x2, y2, x0, y0);
-        __asm {
-            lea esi, poly
-            mov eax, y_min
-            mov ebx, y_max
-            sub ebx, eax
-            jz done
-            mov edi, eax
-            imul edi, 0x100
-            add edi, pABuffer
-            shl eax, 1
-            add esi, eax
-            xor ecx, ecx
-            xor edx, edx
-            mov al, 0xff
-            align 16
-        row:
-            push edi
-            mov dl, [esi]
-            mov cl, [esi + 1]
-            sub cl, dl
-            jz next
-            add edi, edx
-            rep stosb
-            align 16
-        next:
-            pop edi
-            add edi, 0x100
-            add esi, 2
-            dec ebx
-            jnz row
-        done:
-        }
-    }
-#endif
 }
 
 // Renders a shadow's triangles (verts: x, y pairs, inside box) into its texture's alpha: through the 16-bit
@@ -676,61 +562,19 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, 
         // Twice the texture's size, less one: the last pixel's coordinate
         ushort sx = texture->m_Width, sy = texture->m_Height;
         sy = sy * 2 - 1;
-#ifdef __APPLE__
         memset(pABuffer, 0, (sy + 1) * 256);
-#else
-        __asm {
-            mov edi, pABuffer
-            xor ecx, ecx
-            mov cx, sy
-            inc ecx
-            imul ecx, 0x40
-            xor eax, eax
-            rep stosd
-        }
-#endif
         sx = sx * 2 - 1;
         float scale_x = sx / (box.max.x - box.min.x);
         float scale_y = sy / (box.max.y - box.min.y);
-#ifdef __APPLE__
         for (uint i = 0; i < num_verts; ++i) {
             point_list[2*i] = FloatToInt((verts[i].x - box.min.x) * scale_x);
             point_list[2*i+1] = FloatToInt((verts[i].y - box.min.y) * scale_y);
         }
-#else
-        __asm {
-            mov ecx, num_verts
-            mov edi, dword ptr point_list
-            mov ebx, box
-            mov esi, verts
-            fld dword ptr [ebx]
-            fld dword ptr [ebx + 4]
-            fld scale_x
-            fld scale_y
-            align 16
-        convert_sw:
-            fld dword ptr [esi]
-            fsub st, st(4)
-            fmul st, st(2)
-            fistp dword ptr [edi]
-            fld dword ptr [esi + 4]
-            fsub st, st(3)
-            fmul st, st(1)
-            fistp dword ptr [edi + 4]
-            add esi, 8
-            add edi, 8
-            dec ecx
-            jnz convert_sw
-            fcompp
-            fcompp
-        }
-#endif
         m_DrawFilledTrianglesSW_BYTE(point_list.begin(), faces, num_faces);
         uchar *dst = (uchar *)texture->Lock(NULL, pitch, 0);
         int side = texture->m_Width;
         // Each texel sums 2 x 2 bytes of the 256 x 256 buffer: after a row of side texels (2 * side bytes), on to the
         // next two rows
-#ifdef __APPLE__
         // Low-pass the 2x silhouette before decimation. A separable binomial
         // kernel keeps subpixel motion from toggling a whole shadow texel.
         // Leave the border transparent for clamped UVs outside the footprint.
@@ -749,76 +593,14 @@ LS3D_RESULT I3D_driver::m_CreateShadowTexture(S_vector2 *verts, uint num_verts, 
             for (int x = 1; x < side - 1; ++x)
                 row[x] = (filter(horizontal + (2*y - 2) * 128 + x, 128) >> 9) << 12;
         }
-#else
-        int skip = 0x200 - (side << 1);
-        __asm {
-            mov edi, dst
-            mov esi, pABuffer
-            mov ecx, side
-            align 16
-        row:
-            mov edx, edi
-            mov ebx, side
-            align 16
-        column:
-            xor eax, eax
-            mov al, [esi]
-            add al, [esi + 1]
-            adc ah, 0
-            add al, [esi + 0x100]
-            adc ah, 0
-            add al, [esi + 0x101]
-            adc ah, 0
-            shr eax, 6
-            shl eax, 12
-            mov [edx], ax
-            add edx, 2
-            add esi, 2
-            dec ebx
-            jnz column
-            add edi, pitch
-            add esi, skip
-            dec ecx
-            jnz row
-        }
-#endif
     } else {
         texture->Fill(NULL, 0, 0);
         float scale_x = (texture->m_Width - 1) / (box.max.x - box.min.x);
         float scale_y = (texture->m_Height - 1) / (box.max.y - box.min.y);
-#ifdef __APPLE__
         for (uint i = 0; i < num_verts; ++i) {
             point_list[2*i] = FloatToInt((verts[i].x - box.min.x) * scale_x);
             point_list[2*i+1] = FloatToInt((verts[i].y - box.min.y) * scale_y);
         }
-#else
-        __asm {
-            mov ecx, num_verts
-            mov edi, dword ptr point_list
-            mov ebx, box
-            mov esi, verts
-            fld dword ptr [ebx]
-            fld dword ptr [ebx + 4]
-            fld scale_x
-            fld scale_y
-            align 16
-        convert:
-            fld dword ptr [esi]
-            fsub st, st(4)
-            fmul st, st(2)
-            fistp dword ptr [edi]
-            fld dword ptr [esi + 4]
-            fsub st, st(3)
-            fmul st, st(1)
-            fistp dword ptr [edi + 4]
-            add esi, 8
-            add edi, 8
-            dec ecx
-            jnz convert
-            fcompp
-            fcompp
-        }
-#endif
         ushort *dst = (ushort *)texture->Lock(NULL, pitch, 0);
         m_DrawFilledTrianglesSW(point_list.begin(), faces, num_faces, dst, pitch);
     }
@@ -866,25 +648,12 @@ void I3D_driver::DrawLink(const I3D_bbox &bbox, const S_matrix &matrix)
 // FUNCTION: LS3DF11 0x10016120
 I3D_material *I3D_driver::m_GetSysIconFromRes(int res_id)
 {
-#ifdef __APPLE__
     if (res_id != IDB_FONT)
         return NULL;
     #include "font_data.h"
     const void *data = font_data;
-#else
-    HMODULE module = GetModuleHandleA("LS3DF.dll");
-    HGLOBAL res = LoadResource(module, FindResourceA(module, (LPCSTR)res_id, RT_BITMAP));
-    if (!res) {
-        dbgPrintf("ERROR LOADING RESOURCES !!!!");
-        return NULL;
-    }
-    void *data = LockResource(res);
-#endif
     I3D_material *mat = CreateMaterial();
     if (!mat) {
-#ifndef __APPLE__
-        FreeResource(res);
-#endif
         return NULL;
     }
     ITexture *texture = pGlobalIGraph->CreateITexture();
@@ -892,9 +661,6 @@ I3D_material *I3D_driver::m_GetSysIconFromRes(int res_id)
     mat->SetTexture(texture);
     texture->Release();
     mat->flags |= MATF_TXT_ALPHA;
-#ifndef __APPLE__
-    FreeResource(res);
-#endif
     return mat;
 }
 

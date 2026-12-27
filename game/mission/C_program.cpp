@@ -5230,12 +5230,10 @@ void C_program::Process(uint time)
     case CMD_HUMAN_TALK:
     {
         int *p = (int *)instructions[cur_command].params;
-#ifdef __APPLE__
         // The scripts run before the sounds are back after a load: the original loses the first word said then. Not
         // where CallProcess repeats the command, no frame would pass.
         if (p[3] == -1 && act_mission->IsMuted() && !run_through)
             return;
-#endif
         if (p[3] == -1)
         {
             if (num_actor_regs > p[0] && p[0] >= 0 && actor_regs[p[0]] &&
@@ -8449,9 +8447,7 @@ void C_program::Process(uint time)
                 {
                 case 0:
                     {
-#ifdef __APPLE__
                         disband_car = nullptr;
-#endif
                         for (int i = g->members.size() - 1; i >= 0; i--)
                         {
                             // A local: the element's operator[] comes before the constants' pushes
@@ -8460,11 +8456,7 @@ void C_program::Process(uint time)
                             ai_fight_followship *party = AIManager.fight.GetParty(e, NULL, &index);
                             if (party && party->type == FIGHTPARTY_IN_CAR)
                             {
-#ifdef __APPLE__
                                 disband_car = party->car;
-#else
-                                p[2] = (int)party->car;
-#endif
                                 act_mission->GetGame()->GetSledovacka()->SetActionStatus(party->car,
                                     C_sledovacka::STATUS_FAILED);
                             }
@@ -8502,14 +8494,9 @@ void C_program::Process(uint time)
                             AIManager.fight.LeaveParty(e, NULL);
                             AIManager.groups.AddFreeActor(e);
                         }
-#ifdef __APPLE__
                         if (disband_car)
                             AIManager.groups.AddFreeActor(disband_car);
                         disband_car = nullptr;
-#else
-                        if (p[2])
-                            AIManager.groups.AddFreeActor((C_actor *)p[2]);
-#endif
                         for (i = g->cars.size() - 1; i >= 0; i--)
                             AIManager.groups.AddFreeActor(g->cars[i]);
                     }

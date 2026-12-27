@@ -5,9 +5,7 @@
 // callbacks and the SetCallback* setters.
 
 #include "vehicles/C_Vehicle.h"
-#ifdef __APPLE__
 #include <chrono>
-#endif
 
 #include "I3D_cache.h"
 #include "IGraph/IGraph.h"
@@ -1242,7 +1240,6 @@ C_Vehicle::~C_Vehicle()
     }
 }
 
-#ifdef __APPLE__
 // The headlights' pictures have streaks painted in, 64 texels stretched over the road. --soft-headlights, or the iOS
 // Settings app's toggle, softens them into an even light.
 bool g_softHeadlights = false;
@@ -1252,7 +1249,6 @@ static void SoftenHeadlight(ITexture *texture)
     if (g_softHeadlights && texture->GetDirecXTexture())
         texture->GetDirecXTexture()->setSoft();
 }
-#endif
 
 // PC only (PS2's is empty). Makes the projector and the light of a headlight frame, from the texture whose name is
 // between the [] of the frame's property, and puts the light in *light. The projector is off and unlinked, InitLights
@@ -1285,16 +1281,12 @@ I3D_projector *C_Vehicle::CreateLightProjector(I3D_frame *frm, I3D_light **light
                     proj->SetScale(S_vector(8.0f, 5.0f, 20.0f));
                     proj->SetColor(S_vector(0.5f, 0.5f, 0.5f));
                     proj->SetMode(PROJECTOR_MODE_ADD_FADE);
-#ifdef __APPLE__
                     proj->SetFadingRange(VEHICLE_LIGHTS_RANGE);
-#endif
                     proj->LinkTo(NULL, 0);
                     ITexture *texture;
                     if (!igraph->CreateITexture(name, "", 0, &texture))
                     {
-#ifdef __APPLE__
                         SoftenHeadlight(texture);
-#endif
                         proj->SetTexture(texture);
                         texture->Release();
                     }
@@ -1382,9 +1374,7 @@ I3D_projector *C_Vehicle::CreateSpecialLightProjector(I3D_frame *frm, I3D_light 
                         proj->SetScale(S_vector(8.0f, 5.0f, 20.0f));
                         proj->SetColor(S_vector(0.5f, 0.5f, 0.5f));
                         proj->SetMode(PROJECTOR_MODE_ADD_FADE);
-#ifdef __APPLE__
                         proj->SetFadingRange(VEHICLE_LIGHTS_RANGE);
-#endif
                         proj->LinkTo(NULL, 0);
                         ITexture *tex1;
                         ITexture *tex2;
@@ -1406,11 +1396,9 @@ I3D_projector *C_Vehicle::CreateSpecialLightProjector(I3D_frame *frm, I3D_light 
                                 tex2->Release();
                                 return NULL;
                             }
-#ifdef __APPLE__
                             SoftenHeadlight(tex1);
                             SoftenHeadlight(tex2);
                             SoftenHeadlight(tex3);
-#endif
                             proj->SetOrthogonal(false);
                             proj->SetOn(false);
                             proj->Update();
@@ -2023,7 +2011,6 @@ void C_Vehicle::GameInit()
                         slaif.visual_2 = slaif.model_2->GetChild(0);
                         slaif.model_2->SetOn(false);
                         slaif.model_2->Update();
-#ifdef __APPLE__
                         // The front and rear wheels' pieces overlap at nearly the same height: with z writes, rounding
                         // decides where the second shows, in flickering patches. Without, both do, and the shadows
                         // and projectors fall on the road only, not a second time on the pieces above it.
@@ -2036,7 +2023,6 @@ void C_Vehicle::GameInit()
                             vis->SetShadowMode(SHADOW_MODE_0);
                             vis->SetProjectorMode(SHADOW_MODE_0);
                         }
-#endif
                         slaif.join_on = false;
                         slaif.laying = false;
                         wheels[i]->slaifs.push_back(slaif);
@@ -5132,15 +5118,10 @@ bool C_Vehicle::CalmVehicle(uint time)
     uint old_flags = vehicle_flags;
     wake_request = true;
     vehicle_flags = VEHF_AWAKE;
-#ifdef __APPLE__
     // Physics settles within a wall-clock budget even during fixed-step replay.
     using Clock = std::chrono::steady_clock;
     auto end = Clock::now() + std::chrono::milliseconds(time);
     while (Clock::now() < end)
-#else
-    uint start = timeGetTime();
-    while (timeGetTime() - start < time)
-#endif
     {
         Tick(83);
         if (vehicle_flags & VEHF_AT_REST)

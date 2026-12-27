@@ -38,7 +38,6 @@ bool C_racecam::Init(I3D_frame *frm)
     return true;
 }
 
-#ifdef __APPLE__
 // The frame slot in a mission chunk is always 32 bits. LoadData reattaches
 // the actor's current frame, so never serialize a native address.
 struct RaceCameraRecord
@@ -48,18 +47,13 @@ struct RaceCameraRecord
     int gate_from, gate_to;
 };
 static_assert(sizeof(RaceCameraRecord) == 0x18);
-#endif
 
 // FUNCTION: GAME 0x5962b0
 bool C_racecam::SaveData(C_chunk *chunk)
 {
-#ifdef __APPLE__
     RaceCameraRecord record = {0, race_camera.unknown_4, race_camera.unknown_8, race_camera.unknown_c,
         race_camera.gate_from, race_camera.gate_to};
     chunk->Write(&record, sizeof(record));
-#else
-    chunk->Write(&race_camera, sizeof(race_camera));
-#endif
     return true;
 }
 
@@ -67,15 +61,10 @@ bool C_racecam::SaveData(C_chunk *chunk)
 // FUNCTION: GAME 0x5962e0
 bool C_racecam::LoadData(C_chunk *chunk)
 {
-#ifdef __APPLE__
     RaceCameraRecord record;
     if (!chunk->Read(&record, sizeof(record)))
         return false;
     race_camera = {frame, record.unknown_4, record.unknown_8, record.unknown_c, record.gate_from, record.gate_to};
-#else
-    chunk->Read(&race_camera, sizeof(race_camera));
-    race_camera.frame = frame;
-#endif
     return true;
 }
 

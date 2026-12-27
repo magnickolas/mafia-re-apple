@@ -305,9 +305,7 @@ inline float I3DIntAsFloat(int i)
 
 // What a frame's callback is told (PS2 type, H&D's CBM_ names at other values); SetCallback's flags are the messages.
 enum LS3D_CALLBACK_MESSAGE
-#ifdef __APPLE__
     : int  // The game also sends CBM_MISSION_PROGRESS (10000).
-#endif
 {
     LS3D_CALLBACK_MESSAGE_0,
     CBM_PROGRESS = 8,                   // a loader's progress (I3D_LOAD_CB_PROC; Insanity3D's name, its value is 0)

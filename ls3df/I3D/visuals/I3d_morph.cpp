@@ -570,9 +570,7 @@ void I3D_morph::m_AddFGroups()
                 UpdateMorphLod(lv, sizeof(TLVERTEX), lod_index, mesh);
         }
     }
-#ifdef __APPLE__
     l->BeforeLight(this, AddFGHlpStruct.sector, level->GetFlags() & MESHF_ENVMAP ? sizeof(LVERTEX2) : sizeof(LVERTEX), num_verts);
-#endif
     if (moved || l->lights_changed != AddFGHlpStruct.sector->lights_changed) {
         l->lights_changed = AddFGHlpStruct.sector->lights_changed;
         LightingSetSector(AddFGHlpStruct.sector);
@@ -609,9 +607,7 @@ void I3D_morph::m_AddFGroups()
                 TransparencyProcess((uchar *)&((TLVERTEX *)lv)->color, sizeof(TLVERTEX), level, this, l);
         }
     }
-#ifdef __APPLE__
     l->AfterLight(level->GetFlags() & MESHF_ENVMAP ? sizeof(LVERTEX2) : sizeof(LVERTEX));
-#endif
 
     if (level->GetFlags() & MESHF_ENVMAP) {
         if (m_RenderNumber != RenderNumberMinus1 || moved || renderCameraChanged ||

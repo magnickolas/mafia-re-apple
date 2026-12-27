@@ -115,78 +115,25 @@ LS3D_RESULT ISND_3Dlistener::Update()
 // FUNCTION: LS3DF11 0x10078020
 LS3D_RESULT ISND_3Dlistener::SetEAXProperty(int property, uint value)
 {
-#ifdef __APPLE__
     return I3DERR_UNSUPPORTED;
-#else
-    if (!pISndDriver->GetEaxPropertySet() || !(pISndDriver->GetCreateFlags() & ISNDINIT_EAX30))
-        return I3DERR_UNSUPPORTED;
-    // GLOBAL: LS3DF 0x101c62c0
-    // GLOBAL: LS3DF11 0x101c33c0
-    static uint data;
-    data = value;
-    switch (property) {
-    case DSPROPERTY_EAXLISTENER_ENVIRONMENT:
-    case DSPROPERTY_EAXLISTENER_ROOM:
-    case DSPROPERTY_EAXLISTENER_ROOMHF:
-    case DSPROPERTY_EAXLISTENER_ROOMLF:
-    case DSPROPERTY_EAXLISTENER_REFLECTIONS:
-    case DSPROPERTY_EAXLISTENER_REVERB:
-    case DSPROPERTY_EAXLISTENER_FLAGS:
-        pISndDriver->GetEaxPropertySet()->Set(DSPROPSETID_EAX30_ListenerProperties, property, NULL, 0, &data,
-            sizeof(long));
-        break;
-    case DSPROPERTY_EAXLISTENER_ENVIRONMENTSIZE:
-    case DSPROPERTY_EAXLISTENER_ENVIRONMENTDIFFUSION:
-    case DSPROPERTY_EAXLISTENER_DECAYTIME:
-    case DSPROPERTY_EAXLISTENER_DECAYHFRATIO:
-    case DSPROPERTY_EAXLISTENER_DECAYLFRATIO:
-    case DSPROPERTY_EAXLISTENER_REFLECTIONSDELAY:
-    case DSPROPERTY_EAXLISTENER_REVERBDELAY:
-    case DSPROPERTY_EAXLISTENER_ECHOTIME:
-    case DSPROPERTY_EAXLISTENER_ECHODEPTH:
-    case DSPROPERTY_EAXLISTENER_MODULATIONTIME:
-    case DSPROPERTY_EAXLISTENER_MODULATIONDEPTH:
-    case DSPROPERTY_EAXLISTENER_AIRABSORPTIONHF:
-    case DSPROPERTY_EAXLISTENER_HFREFERENCE:
-    case DSPROPERTY_EAXLISTENER_LFREFERENCE:
-    case DSPROPERTY_EAXLISTENER_ROOMROLLOFFFACTOR:
-        pISndDriver->GetEaxPropertySet()->Set(DSPROPSETID_EAX30_ListenerProperties, property, NULL, 0, &data,
-            sizeof(float));
-        break;
-    case DSPROPERTY_EAXLISTENER_REFLECTIONSPAN:
-    case DSPROPERTY_EAXLISTENER_REVERBPAN:
-        pISndDriver->GetEaxPropertySet()->Set(DSPROPSETID_EAX30_ListenerProperties, property, NULL, 0, (void *)value,
-            sizeof(EAXVECTOR));
-        break;
-    }
-    return I3D_OK;
-#endif
 }
 
 // FUNCTION: LS3DF 0x1007b280
 // FUNCTION: LS3DF11 0x100780c0
 LS3D_RESULT ISND_3Dlistener::SetEAX3Property(DWORD property, void *data, DWORD size)
 {
-#ifdef __APPLE__
     // Only the whole set, which is all I3D_scene sends
     if (!(pISndDriver->GetCreateFlags() & ISNDINIT_EAX30) || property != DSPROPERTY_EAXLISTENER_ALLPARAMETERS
         || size < sizeof(EAXLISTENERPROPERTIES))
         return I3DERR_UNSUPPORTED;
     pISndDriver->GetDSInterface()->SetReverb(data);
     return I3D_OK;
-#else
-    if (!pISndDriver->GetEaxPropertySet() || !(pISndDriver->GetCreateFlags() & ISNDINIT_EAX30))
-        return I3DERR_UNSUPPORTED;
-    pISndDriver->GetEaxPropertySet()->Set(DSPROPSETID_EAX30_ListenerProperties, property, NULL, 0, data, size);
-    return I3D_OK;
-#endif
 }
 
 // FUNCTION: LS3DF 0x1007b2d0
 // FUNCTION: LS3DF11 0x10078110
 LS3D_RESULT ISND_3Dlistener::GetEAX3Property(DWORD property, void *data, DWORD size, DWORD *returned)
 {
-#ifdef __APPLE__
     if (!(pISndDriver->GetCreateFlags() & ISNDINIT_EAX30) || property != DSPROPERTY_EAXLISTENER_ALLPARAMETERS
         || size < sizeof(EAXLISTENERPROPERTIES))
         return I3DERR_UNSUPPORTED;
@@ -194,13 +141,6 @@ LS3D_RESULT ISND_3Dlistener::GetEAX3Property(DWORD property, void *data, DWORD s
     if (returned)
         *returned = sizeof(EAXLISTENERPROPERTIES);
     return I3D_OK;
-#else
-    if (!pISndDriver->GetEaxPropertySet() || !(pISndDriver->GetCreateFlags() & ISNDINIT_EAX30))
-        return I3DERR_UNSUPPORTED;
-    pISndDriver->GetEaxPropertySet()->Get(DSPROPSETID_EAX30_ListenerProperties, property, NULL, 0, data, size,
-        (ULONG *)returned);
-    return I3D_OK;
-#endif
 }
 
 // FUNCTION: LS3DF 0x1007b320

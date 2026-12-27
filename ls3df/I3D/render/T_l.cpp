@@ -163,7 +163,6 @@ static inline int GetTempLightIndex()
 static inline uint LightVertex()
 {
     float t;
-#ifdef __APPLE__
     const auto &vertex = *(const POS_NORM *)pCurrentVert;
     S_vector color = GlobalAmbientEmissive;
     for (uint i = 0; i < GlobalLightCount; ++i) {
@@ -188,240 +187,9 @@ static inline uint LightVertex()
     }
     auto channel = [](float f) { return std::clamp(FloatToInt(f * 128.0f), 0, 255); };
     return AlphaDWord | channel(color.x) << 16 | channel(color.y) << 8 | channel(color.z);
-#else
-    __asm {
-        mov ecx, GlobalLightCount
-        lea esi, TempLights
-        mov edi, pCurrentVert
-        fld dword ptr GlobalAmbientEmissive
-        fld dword ptr GlobalAmbientEmissive + 4
-        fld dword ptr GlobalAmbientEmissive + 8
-        cmp ecx, 0
-        jne light_loop
-        jmp light_end
-        align 16
-light_loop:
-        mov edx, [esi + 0x40]
-        mov eax, [edx + 0x154]
-        cmp al, I3DLIGHT_DIRECTIONAL
-        je directional
-        cmp al, I3DLIGHT_POINT
-        je point
-        cmp al, I3DLIGHT_SPOT
-        je spot
-        jmp next_light
-        align 16
-directional:
-        fld dword ptr [esi + 0x10]
-        fmul dword ptr [edi + 0xc]
-        fld dword ptr [esi + 0x14]
-        fmul dword ptr [edi + 0x10]
-        faddp st(1), st
-        fld dword ptr [esi + 0x18]
-        fmul dword ptr [edi + 0x14]
-        faddp st(1), st
-        fst t
-        test byte ptr t + 3, 0x80
-        je add_light
-        fstp t
-        jmp next_light
-        align 16
-point:
-        sub esp, 0xc
-        fld dword ptr [esi]
-        fsub dword ptr [edi]
-        fstp dword ptr [esp]
-        fld dword ptr [esi + 4]
-        fsub dword ptr [edi + 4]
-        fstp dword ptr [esp + 4]
-        fld dword ptr [esi + 8]
-        fsub dword ptr [edi + 8]
-        fstp dword ptr [esp + 8]
-        fld dword ptr [esp]
-        fmul dword ptr [edi + 0xc]
-        fld dword ptr [esp + 4]
-        fmul dword ptr [edi + 0x10]
-        faddp st(1), st
-        fld dword ptr [esp + 8]
-        fmul dword ptr [edi + 0x14]
-        faddp st(1), st
-        fst t
-        test byte ptr t + 3, 0x80
-        jne point_back
-        fld dword ptr [esp]
-        fmul st, st
-        fld dword ptr [esp + 4]
-        fmul st, st
-        faddp st(1), st
-        fld dword ptr [esp + 8]
-        fmul st, st
-        faddp st(1), st
-        fst t
-        mov eax, [esi + 0x38]
-        cmp eax, t
-        jl point_out
-        fsqrt
-        fst t
-        mov eax, [esi + 0x30]
-        cmp eax, t
-        jge point_near
-        fld dword ptr [esi + 0x34]
-        fsub st, st(1)
-        fmul dword ptr [esi + 0x3c]
-        fmulp st(2), st
-point_near:
-        fdivp st(1), st
-        add esp, 0xc
-        jmp add_light
-point_out:
-        fstp st
-point_back:
-        fstp t
-        add esp, 0xc
-        jmp next_light
-        align 16
-spot:
-        sub esp, 0x10
-        fld dword ptr [esi]
-        fsub dword ptr [edi]
-        fstp dword ptr [esp]
-        fld dword ptr [esi + 4]
-        fsub dword ptr [edi + 4]
-        fstp dword ptr [esp + 4]
-        fld dword ptr [esi + 8]
-        fsub dword ptr [edi + 8]
-        fstp dword ptr [esp + 8]
-        fld dword ptr [esp]
-        fmul dword ptr [edi + 0xc]
-        fld dword ptr [esp + 4]
-        fmul dword ptr [edi + 0x10]
-        faddp st(1), st
-        fld dword ptr [esp + 8]
-        fmul dword ptr [edi + 0x14]
-        faddp st(1), st
-        fst t
-        test byte ptr t + 3, 0x80
-        jne spot_back
-        fld dword ptr [esp]
-        fmul st, st
-        fld dword ptr [esp + 4]
-        fmul st, st
-        faddp st(1), st
-        fld dword ptr [esp + 8]
-        fmul st, st
-        faddp st(1), st
-        fst t
-        mov eax, [esi + 0x38]
-        cmp eax, t
-        jl spot_out
-        fsqrt
-        fst t
-        mov eax, [esi + 0x30]
-        cmp eax, t
-        jge spot_near
-        fld dword ptr [esi + 0x34]
-        fsub st, st(1)
-        fmul dword ptr [esi + 0x3c]
-        fmulp st(2), st
-spot_near:
-        fld Float1
-        fdiv st, st(1)
-        fstp dword ptr [esp + 0xc]
-        fld dword ptr [esi + 0x10]
-        fmul dword ptr [esp]
-        fld dword ptr [esi + 0x14]
-        fmul dword ptr [esp + 4]
-        faddp st(1), st
-        fld dword ptr [esi + 0x18]
-        fmul dword ptr [esp + 8]
-        faddp st(1), st
-        fmul dword ptr [esp + 0xc]
-        fst t
-        test byte ptr t + 3, 0x80
-        jne spot_cone_out
-        mov eax, [edx + 0x1a0]
-        cmp eax, t
-        jae spot_cone_out
-        mov eax, [edx + 0x1b0]
-        cmp eax, t
-        jle spot_cone_in
-        fld st
-        fsub dword ptr [edx + 0x1a0]
-        fmul dword ptr [edx + 0x1c0]
-        fmulp st(3), st
-spot_cone_in:
-        fstp st
-        fstp t
-        fmul dword ptr [esp + 0xc]
-        add esp, 0x10
-        jmp add_light
-spot_cone_out:
-        fstp st
-spot_out:
-        fstp st
-spot_back:
-        fstp t
-        add esp, 0x10
-        jmp next_light
-        align 16
-add_light:
-        fst t
-        cmp t, MRG_ZERO_BITMASK
-        jl add_skip
-        fld dword ptr [esi + 0x20]
-        fmul st, st(1)
-        faddp st(4), st
-        fld dword ptr [esi + 0x24]
-        fmul st, st(1)
-        faddp st(3), st
-        fld dword ptr [esi + 0x28]
-        fmul st, st(1)
-        faddp st(2), st
-add_skip:
-        fstp t
-next_light:
-        dec ecx
-        cmp ecx, 0
-        je light_end
-        add esi, 0x50
-        jmp light_loop
-light_end:
-        mov eax, AlphaDWord
-        fmul Float128
-        xor edx, edx
-        fistp t
-        mov ecx, t
-        test ecx, 0xffffff00
-        je blue_ok
-        mov ecx, 0xff
-blue_ok:
-        or eax, ecx
-        fmul Float128
-        xor edx, edx
-        fistp t
-        mov ecx, t
-        test ecx, 0xffffff00
-        je green_ok
-        mov ecx, 0xff
-green_ok:
-        shl ecx, 8
-        or eax, ecx
-        fmul Float128
-        xor edx, edx
-        fistp t
-        mov ecx, t
-        test ecx, 0xffffff00
-        je red_ok
-        mov ecx, 0xff
-red_ok:
-        shl ecx, 0x10
-        or eax, ecx
-    }
-#endif
 }
 #pragma warning(pop)
 
-#ifdef __APPLE__
 bool g_steadyHeadlights = true;
 mafia::Spots mafia::spots;
 const float *mafia::spotNormals;
@@ -445,7 +213,6 @@ bool I3D_light::GetSpot(mafia::Spot &out, const I3D_bsphere &object, const S_mat
         far1 > near1 ? 1.0f / (far1 - near1) : 0.0f, outer_cos, inner_cos, cone_scale, 1.0f};
     return true;
 }
-#endif
 
 // Lights a mesh level's vertices for an object: picks up to 8 of the current sector's lights of the mode (with their
 // position and direction in the object's space, m being the object's inverse world matrix), and writes each vertex's
@@ -495,12 +262,10 @@ bool LightingProcess(void *dst, uint dst_stride, I3D_mesh_level *level, const vo
         pTempLight = *lp;
         if (!(pTempLight->mode & mode) || !pTempLight->IsOn())
             continue;
-#ifdef __APPLE__
         // By the pixel instead: the objects' and lit objects' m_RenderFGroup
         if (g_steadyHeadlights && pTempLight->IsMovingSpot() && !(obj->vis_flags & VISF_AVERAGE_LIGHT) &&
                 (mode == I3DLIGHTMODE_DYNAMIC_LM || obj->GetVisualType() == I3D_VISUAL_OBJECT))
             continue;
-#endif
         if (IsAbsMrgZero(pTempLight->power))
             continue;
         switch (pTempLight->ltype) {
@@ -895,7 +660,6 @@ void EnvProcess(void *dst, uint dst_stride, void *src, uint src_stride, uint cou
     case ENVMODE_REFLECT_Z: {
         S_vector norm;
         float t;
-#ifdef __APPLE__
         for (uint i = 0; i < count; ++i) {
             auto &v = *(const POS_NORM *)((const uchar *)src + i * src_stride);
             auto uv = (float *)((uchar *)dst + i * dst_stride);
@@ -908,159 +672,11 @@ void EnvProcess(void *dst, uint dst_stride, void *src, uint src_stride, uint cou
             uv[0] = 0.5f + reflected.x * factor + u_ofs;
             uv[1] = 0.5f - reflected.y * factor + v_ofs;
         }
-#else
-        __asm {
-            mov ecx, count
-            mov esi, src
-            mov edi, dst
-            align 16
-sphere_z:
-            mov edx, cam_pos
-            fld dword ptr [edx + 8]
-            fld dword ptr [edx + 4]
-            fld dword ptr [edx]
-            mov edx, m
-            fld dword ptr [esi]
-            fmul dword ptr [edx]
-            fadd dword ptr [edx + 0x30]
-            fld dword ptr [esi + 4]
-            fmul dword ptr [edx + 0x10]
-            faddp st(1), st
-            fld dword ptr [esi + 8]
-            fmul dword ptr [edx + 0x20]
-            faddp st(1), st
-            fsubp st(1), st
-            fld dword ptr [esi]
-            fmul dword ptr [edx + 4]
-            fadd dword ptr [edx + 0x34]
-            fld dword ptr [esi + 4]
-            fmul dword ptr [edx + 0x14]
-            faddp st(1), st
-            fld dword ptr [esi + 8]
-            fmul dword ptr [edx + 0x24]
-            faddp st(1), st
-            fsubp st(2), st
-            fld dword ptr [esi]
-            fmul dword ptr [edx + 8]
-            fadd dword ptr [edx + 0x38]
-            fld dword ptr [esi + 4]
-            fmul dword ptr [edx + 0x18]
-            faddp st(1), st
-            fld dword ptr [esi + 8]
-            fmul dword ptr [edx + 0x28]
-            faddp st(1), st
-            fsubp st(3), st
-            fld dword ptr [esi + 0xc]
-            fmul dword ptr [edx]
-            fld dword ptr [esi + 0x10]
-            fmul dword ptr [edx + 0x10]
-            faddp st(1), st
-            fld dword ptr [esi + 0x14]
-            fmul dword ptr [edx + 0x20]
-            faddp st(1), st
-            fst norm.x
-            fmul st, st(1)
-            fld dword ptr [esi + 0xc]
-            fmul dword ptr [edx + 4]
-            fld dword ptr [esi + 0x10]
-            fmul dword ptr [edx + 0x14]
-            faddp st(1), st
-            fld dword ptr [esi + 0x14]
-            fmul dword ptr [edx + 0x24]
-            faddp st(1), st
-            fst norm.y
-            fmul st, st(3)
-            faddp st(1), st
-            fld dword ptr [esi + 0xc]
-            fmul dword ptr [edx + 8]
-            fld dword ptr [esi + 0x10]
-            fmul dword ptr [edx + 0x18]
-            faddp st(1), st
-            fld dword ptr [esi + 0x14]
-            fmul dword ptr [edx + 0x28]
-            faddp st(1), st
-            fst norm.z
-            fmul st, st(4)
-            faddp st(1), st
-            fmul Float2
-            fld norm.x
-            fmul st, st(1)
-            fsub st, st(2)
-            fxch st(2)
-            fstp t
-            fld norm.y
-            fmul st, st(1)
-            fsub st, st(3)
-            fxch st(3)
-            fstp t
-            fld norm.z
-            fmul st, st(1)
-            fsub st, st(4)
-            fxch st(4)
-            fcompp
-            fld st
-            fmul st, st
-            fld st(2)
-            fmul st, st
-            faddp st(1), st
-            fld st(3)
-            fmul st, st
-            faddp st(1), st
-            fsqrt
-            fld Float1
-            fdivr st(1), st
-            fxch st(1)
-            fmul st(2), st
-            fmul st(3), st
-            fmulp st(4), st
-            fadd st(3), st
-            fxch st(3)
-            fst t
-            cmp t, MRG_ZERO_BITMASK
-            jl sphere_z_center
-            fsqrt
-            fmul scale
-            fdivr st, st(3)
-            fmul st(1), st
-            fchs
-            fmulp st(2), st
-            fadd Float05
-            fadd u_ofs
-            fstp dword ptr [edi]
-            fadd Float05
-            fadd v_ofs
-            fstp dword ptr [edi + 4]
-            fstp t
-            add edi, dst_stride
-            add esi, src_stride
-            dec ecx
-            jne sphere_z
-            jmp sphere_z_end
-            align 16
-sphere_z_center:
-            fcompp
-            fld Float05
-            fadd u_ofs
-            fstp dword ptr [edi]
-            fstp t
-            fld Float05
-            fadd v_ofs
-            fstp dword ptr [edi + 4]
-            fstp t
-            add edi, dst_stride
-            add esi, src_stride
-            dec ecx
-            jne sphere_z
-            align 16
-sphere_z_end:
-        }
-#endif
         break;
     }
     case ENVMODE_REFLECT_Y: {
         S_vector norm;
         float t;
-#ifdef __APPLE__
         for (uint i = 0; i < count; ++i) {
             auto &v = *(const POS_NORM *)((const uchar *)src + i * src_stride);
             auto uv = (float *)((uchar *)dst + i * dst_stride);
@@ -1073,150 +689,6 @@ sphere_z_end:
             uv[0] = 0.5f + reflected.x * factor + u_ofs;
             uv[1] = 0.5f + reflected.z * factor + v_ofs;
         }
-#else
-        __asm {
-            mov ecx, count
-            mov esi, src
-            mov edi, dst
-            align 16
-sphere_y:
-            mov edx, cam_pos
-            fld dword ptr [edx + 8]
-            fld dword ptr [edx + 4]
-            fld dword ptr [edx]
-            mov edx, m
-            fld dword ptr [esi]
-            fmul dword ptr [edx]
-            fadd dword ptr [edx + 0x30]
-            fld dword ptr [esi + 4]
-            fmul dword ptr [edx + 0x10]
-            faddp st(1), st
-            fld dword ptr [esi + 8]
-            fmul dword ptr [edx + 0x20]
-            faddp st(1), st
-            fsubp st(1), st
-            fld dword ptr [esi]
-            fmul dword ptr [edx + 4]
-            fadd dword ptr [edx + 0x34]
-            fld dword ptr [esi + 4]
-            fmul dword ptr [edx + 0x14]
-            faddp st(1), st
-            fld dword ptr [esi + 8]
-            fmul dword ptr [edx + 0x24]
-            faddp st(1), st
-            fsubp st(2), st
-            fld dword ptr [esi]
-            fmul dword ptr [edx + 8]
-            fadd dword ptr [edx + 0x38]
-            fld dword ptr [esi + 4]
-            fmul dword ptr [edx + 0x18]
-            faddp st(1), st
-            fld dword ptr [esi + 8]
-            fmul dword ptr [edx + 0x28]
-            faddp st(1), st
-            fsubp st(3), st
-            fld dword ptr [esi + 0xc]
-            fmul dword ptr [edx]
-            fld dword ptr [esi + 0x10]
-            fmul dword ptr [edx + 0x10]
-            faddp st(1), st
-            fld dword ptr [esi + 0x14]
-            fmul dword ptr [edx + 0x20]
-            faddp st(1), st
-            fst norm.x
-            fmul st, st(1)
-            fld dword ptr [esi + 0xc]
-            fmul dword ptr [edx + 4]
-            fld dword ptr [esi + 0x10]
-            fmul dword ptr [edx + 0x14]
-            faddp st(1), st
-            fld dword ptr [esi + 0x14]
-            fmul dword ptr [edx + 0x24]
-            faddp st(1), st
-            fst norm.y
-            fmul st, st(3)
-            faddp st(1), st
-            fld dword ptr [esi + 0xc]
-            fmul dword ptr [edx + 8]
-            fld dword ptr [esi + 0x10]
-            fmul dword ptr [edx + 0x18]
-            faddp st(1), st
-            fld dword ptr [esi + 0x14]
-            fmul dword ptr [edx + 0x28]
-            faddp st(1), st
-            fst norm.z
-            fmul st, st(4)
-            faddp st(1), st
-            fmul Float2
-            fld norm.x
-            fmul st, st(1)
-            fsub st, st(2)
-            fxch st(2)
-            fstp t
-            fld norm.y
-            fmul st, st(1)
-            fsub st, st(3)
-            fxch st(3)
-            fstp t
-            fld norm.z
-            fmul st, st(1)
-            fsub st, st(4)
-            fxch st(4)
-            fcompp
-            fld st
-            fmul st, st
-            fld st(2)
-            fmul st, st
-            faddp st(1), st
-            fld st(3)
-            fmul st, st
-            faddp st(1), st
-            fsqrt
-            fld Float1
-            fdivr st(1), st
-            fxch st(1)
-            fmul st(2), st
-            fmul st(3), st
-            fmulp st(4), st
-            fadd st(2), st
-            fxch st(2)
-            fst t
-            cmp t, MRG_ZERO_BITMASK
-            jl sphere_y_center
-            fsqrt
-            fmul scale
-            fdivr st, st(2)
-            fmul st(1), st
-            fmulp st(3), st
-            fadd Float05
-            fadd u_ofs
-            fstp dword ptr [edi]
-            fstp t
-            fadd Float05
-            fadd v_ofs
-            fstp dword ptr [edi + 4]
-            add edi, dst_stride
-            add esi, src_stride
-            dec ecx
-            jne sphere_y
-            jmp sphere_y_end
-            align 16
-sphere_y_center:
-            fcompp
-            fld Float05
-            fadd u_ofs
-            fstp dword ptr [edi]
-            fcompp
-            fld Float05
-            fadd v_ofs
-            fstp dword ptr [edi + 4]
-            add edi, dst_stride
-            add esi, src_stride
-            dec ecx
-            jne sphere_z
-sphere_y_end:
-        }
-#endif
         break;
     }
     case ENVMODE_PROJECT_Y: {
@@ -1293,83 +765,10 @@ sphere_y_end:
 // FUNCTION: LS3DF11 0x10065640
 void TransformProcess(POS_NORM *dst, I3D_vertex *src, int count, const S_matrix &m, const S_matrix &mn)
 {
-#ifdef __APPLE__
     for (int i = 0; i < count; ++i) {
         dst[i].pos = src[i].pos * m;
         dst[i].normal = src[i].normal.RotateByMatrix(mn);
     }
-#else
-    __asm {
-        mov ecx, count
-        mov esi, src
-        mov edi, dst
-        mov edx, m
-        mov eax, mn
-        align 16
-transform_loop:
-        fld dword ptr [esi]
-        fmul dword ptr [edx]
-        fadd dword ptr [edx + 0x30]
-        fld dword ptr [esi + 4]
-        fmul dword ptr [edx + 0x10]
-        faddp st(1), st
-        fld dword ptr [esi + 8]
-        fmul dword ptr [edx + 0x20]
-        faddp st(1), st
-        fstp dword ptr [edi]
-        fld dword ptr [esi]
-        fmul dword ptr [edx + 4]
-        fadd dword ptr [edx + 0x34]
-        fld dword ptr [esi + 4]
-        fmul dword ptr [edx + 0x14]
-        faddp st(1), st
-        fld dword ptr [esi + 8]
-        fmul dword ptr [edx + 0x24]
-        faddp st(1), st
-        fstp dword ptr [edi + 4]
-        fld dword ptr [esi]
-        fmul dword ptr [edx + 8]
-        fadd dword ptr [edx + 0x38]
-        fld dword ptr [esi + 4]
-        fmul dword ptr [edx + 0x18]
-        faddp st(1), st
-        fld dword ptr [esi + 8]
-        fmul dword ptr [edx + 0x28]
-        faddp st(1), st
-        fstp dword ptr [edi + 8]
-        fld dword ptr [esi + 0xc]
-        fmul dword ptr [eax]
-        fld dword ptr [esi + 0x10]
-        fmul dword ptr [eax + 0x10]
-        faddp st(1), st
-        fld dword ptr [esi + 0x14]
-        fmul dword ptr [eax + 0x20]
-        faddp st(1), st
-        fstp dword ptr [edi + 0xc]
-        fld dword ptr [esi + 0xc]
-        fmul dword ptr [eax + 4]
-        fld dword ptr [esi + 0x10]
-        fmul dword ptr [eax + 0x14]
-        faddp st(1), st
-        fld dword ptr [esi + 0x14]
-        fmul dword ptr [eax + 0x24]
-        faddp st(1), st
-        fstp dword ptr [edi + 0x10]
-        fld dword ptr [esi + 0xc]
-        fmul dword ptr [eax + 8]
-        fld dword ptr [esi + 0x10]
-        fmul dword ptr [eax + 0x18]
-        faddp st(1), st
-        fld dword ptr [esi + 0x14]
-        fmul dword ptr [eax + 0x28]
-        faddp st(1), st
-        fstp dword ptr [edi + 0x14]
-        add edi, 0x18
-        add esi, 0x20
-        dec ecx
-        jne transform_loop
-    }
-#endif
 }
 
 // The same blended: weights[i] of the first matrices' result, the rest of the second's (the name is a guess)
@@ -1378,165 +777,11 @@ transform_loop:
 void TransformProcessW(POS_NORM *dst, I3D_vertex *src, int count, const S_matrix &m1, const S_matrix &mn1,
     float *weights, const S_matrix &m2, const S_matrix &mn2)
 {
-#ifdef __APPLE__
     for (int i = 0; i < count; ++i) {
         float w = weights[i];
         dst[i].pos = (src[i].pos * m1) * w + (src[i].pos * m2) * (1 - w);
         dst[i].normal = src[i].normal.RotateByMatrix(mn1) * w + src[i].normal.RotateByMatrix(mn2) * (1 - w);
     }
-#else
-    __asm {
-        mov ecx, count
-        mov esi, src
-        mov edi, dst
-        push ebx
-        mov ebx, m1
-        mov eax, weights
-        align 16
-blend_loop:
-        fld dword ptr [esi]
-        fmul dword ptr [ebx]
-        fadd dword ptr [ebx + 0x30]
-        fld dword ptr [esi + 4]
-        fmul dword ptr [ebx + 0x10]
-        faddp st(1), st
-        fld dword ptr [esi + 8]
-        fmul dword ptr [ebx + 0x20]
-        faddp st(1), st
-        fld dword ptr [esi]
-        fmul dword ptr [ebx + 4]
-        fadd dword ptr [ebx + 0x34]
-        fld dword ptr [esi + 4]
-        fmul dword ptr [ebx + 0x14]
-        faddp st(1), st
-        fld dword ptr [esi + 8]
-        fmul dword ptr [ebx + 0x24]
-        faddp st(1), st
-        fld dword ptr [esi]
-        fmul dword ptr [ebx + 8]
-        fadd dword ptr [ebx + 0x38]
-        fld dword ptr [esi + 4]
-        fmul dword ptr [ebx + 0x18]
-        faddp st(1), st
-        fld dword ptr [esi + 8]
-        fmul dword ptr [ebx + 0x28]
-        faddp st(1), st
-        mov edx, m2
-        fld dword ptr [esi]
-        fmul dword ptr [edx]
-        fadd dword ptr [edx + 0x30]
-        fld dword ptr [esi + 4]
-        fmul dword ptr [edx + 0x10]
-        faddp st(1), st
-        fld dword ptr [esi + 8]
-        fmul dword ptr [edx + 0x20]
-        faddp st(1), st
-        fld dword ptr [esi]
-        fmul dword ptr [edx + 4]
-        fadd dword ptr [edx + 0x34]
-        fld dword ptr [esi + 4]
-        fmul dword ptr [edx + 0x14]
-        faddp st(1), st
-        fld dword ptr [esi + 8]
-        fmul dword ptr [edx + 0x24]
-        faddp st(1), st
-        fld dword ptr [esi]
-        fmul dword ptr [edx + 8]
-        fadd dword ptr [edx + 0x38]
-        fld dword ptr [esi + 4]
-        fmul dword ptr [edx + 0x18]
-        faddp st(1), st
-        fld dword ptr [esi + 8]
-        fmul dword ptr [edx + 0x28]
-        faddp st(1), st
-        fld dword ptr [eax]
-        fmul st(4), st
-        fmul st(5), st
-        fmul st(6), st
-        fld Float1
-        fsubrp st(1), st
-        fmul st(3), st
-        fmul st(2), st
-        fmulp st(1), st
-        faddp st(3), st
-        faddp st(3), st
-        faddp st(3), st
-        fstp dword ptr [edi + 8]
-        fstp dword ptr [edi + 4]
-        fstp dword ptr [edi]
-        mov edx, mn1
-        fld dword ptr [esi + 0xc]
-        fmul dword ptr [edx]
-        fld dword ptr [esi + 0x10]
-        fmul dword ptr [edx + 0x10]
-        faddp st(1), st
-        fld dword ptr [esi + 0x14]
-        fmul dword ptr [edx + 0x20]
-        faddp st(1), st
-        fld dword ptr [esi + 0xc]
-        fmul dword ptr [edx + 4]
-        fld dword ptr [esi + 0x10]
-        fmul dword ptr [edx + 0x14]
-        faddp st(1), st
-        fld dword ptr [esi + 0x14]
-        fmul dword ptr [edx + 0x24]
-        faddp st(1), st
-        fld dword ptr [esi + 0xc]
-        fmul dword ptr [edx + 8]
-        fld dword ptr [esi + 0x10]
-        fmul dword ptr [edx + 0x18]
-        faddp st(1), st
-        fld dword ptr [esi + 0x14]
-        fmul dword ptr [edx + 0x28]
-        faddp st(1), st
-        mov edx, mn2
-        fld dword ptr [esi + 0xc]
-        fmul dword ptr [edx]
-        fld dword ptr [esi + 0x10]
-        fmul dword ptr [edx + 0x10]
-        faddp st(1), st
-        fld dword ptr [esi + 0x14]
-        fmul dword ptr [edx + 0x20]
-        faddp st(1), st
-        fld dword ptr [esi + 0xc]
-        fmul dword ptr [edx + 4]
-        fld dword ptr [esi + 0x10]
-        fmul dword ptr [edx + 0x14]
-        faddp st(1), st
-        fld dword ptr [esi + 0x14]
-        fmul dword ptr [edx + 0x24]
-        faddp st(1), st
-        fld dword ptr [esi + 0xc]
-        fmul dword ptr [edx + 8]
-        fld dword ptr [esi + 0x10]
-        fmul dword ptr [edx + 0x18]
-        faddp st(1), st
-        fld dword ptr [esi + 0x14]
-        fmul dword ptr [edx + 0x28]
-        faddp st(1), st
-        fld dword ptr [eax]
-        fmul st(4), st
-        fmul st(5), st
-        fmul st(6), st
-        fld Float1
-        fsubrp st(1), st
-        fmul st(3), st
-        fmul st(2), st
-        fmulp st(1), st
-        faddp st(3), st
-        faddp st(3), st
-        faddp st(3), st
-        fstp dword ptr [edi + 0x14]
-        fstp dword ptr [edi + 0x10]
-        fstp dword ptr [edi + 0xc]
-        add eax, 4
-        add edi, 0x18
-        add esi, 0x20
-        dec ecx
-        jne blend_loop
-        pop ebx
-    }
-#endif
 }
 
 // The vertices' fog (the byte at dst) from their depth at src (z, or z / w for z below 1) and the fog light's ranges,
@@ -1554,7 +799,6 @@ void FogProcess(uchar *dst, float *src, uint stride, uint count, I3D_light *ligh
         float range_n = range_f * light->range_n;
         float scale = 255.0f / (range_f - range_n);
         float t;
-#ifdef __APPLE__
         for (uint i = 0; i < count; ++i) {
             float z = src[0];
             if (z >= 0 && z < 1)
@@ -1563,59 +807,6 @@ void FogProcess(uchar *dst, float *src, uint stride, uint count, I3D_light *ligh
             dst += stride;
             src = (float *)((uchar *)src + stride);
         }
-#else
-        __asm {
-            mov ecx, count
-            mov esi, src
-            mov edx, esi
-            add edx, 4
-            mov edi, dst
-            mov ebx, stride
-            fld1
-            align 16
-fog_loop:
-            fld dword ptr [esi]
-            test byte ptr [esi + 3], 0x80
-            jne fog_depth
-            fsub st, st(1)
-            fstp t
-            test byte ptr t + 3, 0x80
-            fld dword ptr [esi]
-            je fog_depth
-            fdiv dword ptr [edx]
-fog_depth:
-            fld st
-            fsub range_f
-            fstp t
-            test byte ptr t + 3, 0x80
-            fld st
-            jne fog_in_range
-            mov byte ptr [edi], 0
-            fcompp
-            jmp fog_next
-fog_in_range:
-            fsub range_n
-            fstp t
-            test byte ptr t + 3, 0x80
-            je fog_between
-            mov byte ptr [edi], 0xff
-            fstp t
-            jmp fog_next
-fog_between:
-            fsubr range_f
-            fmul scale
-            fistp t
-            mov eax, t
-            mov byte ptr [edi], al
-fog_next:
-            add esi, ebx
-            add edi, ebx
-            add edx, ebx
-            dec ecx
-            jne fog_loop
-            fstp t
-        }
-#endif
         break;
     }
     case FOGPROC_ALPHA: {
@@ -1623,7 +814,6 @@ fog_next:
         float range_n = range_f * light->range_n;
         float scale = 255.0f / (range_f - range_n);
         float t;
-#ifdef __APPLE__
         for (uint i = 0; i < count; ++i) {
             float z = src[0];
             if (z >= 0 && z < 1)
@@ -1632,60 +822,6 @@ fog_next:
             dst += stride;
             src = (float *)((uchar *)src + stride);
         }
-#else
-        __asm {
-            mov ecx, count
-            mov esi, src
-            mov edx, esi
-            add edx, 4
-            mov edi, dst
-            mov ebx, stride
-            fld1
-            align 16
-fog_inv_loop:
-            fld dword ptr [esi]
-            test byte ptr [esi + 3], 0x80
-            jne fog_inv_depth
-            fsub st, st(1)
-            fstp t
-            test byte ptr t + 3, 0x80
-            fld dword ptr [esi]
-            je fog_inv_depth
-            fdiv dword ptr [edx]
-fog_inv_depth:
-            fld st
-            fsub range_f
-            fstp t
-            test byte ptr t + 3, 0x80
-            fld st
-            jne fog_inv_in_range
-            mov byte ptr [edi], 0xff
-            fcompp
-            jmp fog_inv_next
-fog_inv_in_range:
-            fsub range_n
-            fstp t
-            test byte ptr t + 3, 0x80
-            je fog_inv_between
-            mov byte ptr [edi], 0
-            fstp t
-            jmp fog_inv_next
-fog_inv_between:
-            fsubr range_f
-            fmul scale
-            fistp t
-            mov eax, t
-            mov byte ptr [edi], 0xff
-            sub byte ptr [edi], al
-fog_inv_next:
-            add esi, ebx
-            add edi, ebx
-            add edx, ebx
-            dec ecx
-            jne fog_inv_loop
-            fstp t
-        }
-#endif
         break;
     }
     }

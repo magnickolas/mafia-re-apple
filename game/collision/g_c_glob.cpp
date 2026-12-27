@@ -8,9 +8,7 @@
 
 #include "mission/Mission.h"
 #include "rw_data.h"
-#ifdef __APPLE__
 #include "collision.h"
-#endif
 
 // GLOBAL: GAME 0x647f48
 g_collision gifCollision;
@@ -27,13 +25,7 @@ void g_collision::DeleteCollsLevel()
 {
     if (level)
     {
-#ifdef __APPLE__
         mafia::freeCollision(level);
-#else
-        if (level->cells)
-            delete[] level->cells;
-        delete level;
-#endif
         level = NULL;
     }
     if (dyn_grid)
@@ -109,14 +101,6 @@ void GrantCoherence(tCollisionLevel *level)
     }
 }
 
-#ifndef __APPLE__
-// A face's vertex from the file's reference: the vertex of the array the face's frame names (the name is ours)
-static inline void SetVertex(S_vector *&v, I3D_vertex *verts)
-{
-    v = &verts[(uint)v & KLZ_VERTEX_INDEX].pos;
-}
-
-#endif
 
 // Bounds widened to hold a value (the name is ours; LoadCollision's box of a face)
 static inline void MinMax(float v, float &min, float &max)
@@ -140,174 +124,8 @@ void g_collision::LoadCollision(const char *name, bool dyn)
     int file = dtaOpen(name, false);
     if (file < 0)
         return;
-#ifdef __APPLE__
     level = mafia::loadCollision(file, level_size);
     LoadedLevel = true;
-#else
-    uint size = dtaSeek(file, 0, SEEK_END);
-    dtaSeek(file, 0, SEEK_SET);
-    S_klz_header header;
-    dtaRead(file, &header, sizeof(header));
-    if (header.magic != KLZ_MAGIC)
-        return;
-    S_klz_frame **frames = new S_klz_frame *[header.num_frames];
-    dtaRead(file, frames, header.num_frames * sizeof(S_klz_frame *));
-    char *names = new char[header.data_offset - (header.num_frames * sizeof(S_klz_frame *) + sizeof(header))];
-    dtaRead(file, names, header.data_offset - (header.num_frames * sizeof(S_klz_frame *) + sizeof(header)));
-    size -= dtaSeek(file, 0, SEEK_CUR);
-    char *data = new char[size];
-    level_size = size;
-    dtaRead(file, data, size);
-    dtaClose(file);
-    // The table's offsets (from the header's start) made pointers into the names
-    uint delta = (uint)names - (header.num_frames * sizeof(S_klz_frame *) + sizeof(header));
-    uint i = header.num_frames;
-    while (i--)
-        frames[i] = (S_klz_frame *)((uint)frames[i] + delta);
-    i = header.num_frames;
-    while (i--)
-    {
-        uint flags = frames[i]->flags;
-        I3D_scene *scene = act_mission->GetScene();
-        frames[i]->frame = driver->FindFrameFast(scene, frames[i]->name);
-        if (flags & KLZF_VISUAL && frames[i]->frame && frames[i]->frame->GetType() != FRAME_VISUAL)
-            frames[i]->frame = NULL;
-        if (flags & KLZF_VISUAL && frames[i]->frame)
-            ((I3D_visual *)frames[i]->frame)->SetSpace(true);
-    }
-    LoadedLevel = true;
-    // The arrays follow the header in this order, a dword after the vertices
-    level = (tCollisionLevel *)data;
-    level->grid_x = (float *)(data + sizeof(tCollisionLevel));
-    level->grid_z = level->grid_x + level->width + 1;
-    g_volume_triface *faces = (g_volume_triface *)(level->grid_z + level->height + 2);
-    level->trifaces = faces;
-    char *p = (char *)(faces + level->num_trifaces);
-    level->aabbs = level->num_aabbs ? (g_volume_aabb *)p : NULL;
-    p += level->num_aabbs * sizeof(g_volume_aabb);
-    level->xtobbs = level->num_xtobbs ? (g_volume_xtobb *)p : NULL;
-    p += level->num_xtobbs * sizeof(g_volume_xtobb);
-    level->cylinders = level->num_cylinders ? (g_volume_cylinder *)p : NULL;
-    p += level->num_cylinders * sizeof(g_volume_cylinder);
-    level->obbs = level->num_obbs ? (g_volume_obb *)p : NULL;
-    p += level->num_obbs * sizeof(g_volume_obb);
-    level->spheres = level->num_spheres ? (g_volume_sphere *)p : NULL;
-    p += level->num_spheres * sizeof(g_volume_sphere);
-    level->vertices = level->num_vertices ? (S_vector *)p : NULL;
-    p += level->num_vertices * sizeof(S_vector) + 4;
-    for (i = 0; i < level->num_aabbs; i++)
-        level->aabbs[i].frame = frames[(uint)level->aabbs[i].frame]->frame;
-    for (i = 0; i < level->num_xtobbs; i++)
-        level->xtobbs[i].frame = frames[(uint)level->xtobbs[i].frame]->frame;
-    for (i = 0; i < level->num_cylinders; i++)
-        level->cylinders[i].frame = frames[(uint)level->cylinders[i].frame]->frame;
-    for (i = 0; i < level->num_obbs; i++)
-        level->obbs[i].frame = frames[(uint)level->obbs[i].frame]->frame;
-    for (i = 0; i < level->num_spheres; i++)
-        level->spheres[i].frame = frames[(uint)level->spheres[i].frame]->frame;
-    i = header.num_frames;
-    while (i--)
-    {
-        I3D_frame *frm = frames[i]->frame;
-        if (frm && frm->GetType() == FRAME_VISUAL && ((I3D_visual *)frm)->GetVisualType() != I3D_VISUAL_MIRROR &&
-            ((I3D_object *)frm)->GetMesh())
-            frames[i]->vertices = ((I3D_object *)frm)->GetMesh()->GetLOD(0)->LockVertices(I3DMESHLOCK_READONLY);
-        else
-            frames[i]->vertices = NULL;
-    }
-    for (i = 0; i < level->num_trifaces; i++)
-    {
-        g_volume_triface &f = faces[i];
-        ushort frm = (ushort)((uint)f.vertices[0] >> 16);
-        if (frm == KLZ_LEVEL_VERTICES)
-        {
-            f.vertices[0] = &level->vertices[(uint)f.vertices[0] & KLZ_VERTEX_INDEX];
-            f.vertices[1] = &level->vertices[(uint)f.vertices[1] & KLZ_VERTEX_INDEX];
-            f.vertices[2] = &level->vertices[(uint)f.vertices[2] & KLZ_VERTEX_INDEX];
-        }
-        else
-        {
-            I3D_vertex *verts = frames[frm]->vertices;
-            if (verts)
-            {
-                SetVertex(f.vertices[0], verts);
-                SetVertex(f.vertices[1], verts);
-                SetVertex(f.vertices[2], verts);
-                S_vector min, max;
-                min = max = *f.vertices[0];
-                MinMax(f.vertices[1]->x, min.x, max.x);
-                MinMax(f.vertices[1]->y, min.y, max.y);
-                MinMax(f.vertices[1]->z, min.z, max.z);
-                MinMax(f.vertices[2]->x, min.x, max.x);
-                MinMax(f.vertices[2]->y, min.y, max.y);
-                MinMax(f.vertices[2]->z, min.z, max.z);
-                S_vector d = max - min;
-                uint n = 0;
-                if ((*f.vertices[0] - *f.vertices[1]).Magnitude2() < MRG_ZERO)
-                    n += 2;
-                if ((*f.vertices[1] - *f.vertices[2]).Magnitude2() < MRG_ZERO)
-                    n += 2;
-                if ((*f.vertices[2] - *f.vertices[0]).Magnitude2() < MRG_ZERO)
-                    n += 2;
-                if (fabs(d.x) < MRG_ZERO)
-                    n++;
-                if (fabs(d.y) < MRG_ZERO)
-                    n++;
-                if (fabs(d.z) < MRG_ZERO)
-                    n++;
-                if (n > 1)
-                    f.flags = VOLF_DISABLED;
-            }
-            else
-                f.flags = VOLF_DISABLED;
-        }
-    }
-    level->cells = new tCollTreeLevel *[level->height * level->width];
-    faces = level->trifaces;
-    for (int y = 0; y < level->height; y++)
-    {
-        for (int x = 0; x < level->width; x++)
-        {
-            // A cell, its volumes and a byte for each, the next cell aligned to 4
-            tCollTreeLevel *cell = (tCollTreeLevel *)p;
-            p += sizeof(tCollTreeLevel);
-            cell->volumes = (g_volume_triface **)p;
-            p += cell->num_volumes * sizeof(g_volume_triface *);
-            cell->unknown_8 = (uchar *)p;
-            p += cell->num_volumes;
-            if (cell->num_volumes & 3)
-                p += 4 - (cell->num_volumes & 3);
-            level->cells[x + y * level->width] = cell;
-            for (uint j = 0; j < cell->num_volumes; j++)
-            {
-                uint &e = (uint &)cell->volumes[j];
-                switch (e >> VOLENTRY_TYPE_SHIFT)
-                {
-                case VOLTYPE_TRIFACE:
-                    e += (uint)faces;
-                    break;
-                case VOLTYPE_AABB:
-                    e = (e & VOLENTRY_OFFSET) + (uint)level->aabbs;
-                    break;
-                case VOLTYPE_XTOBB:
-                    e = (e & VOLENTRY_OFFSET) + (uint)level->xtobbs;
-                    break;
-                case VOLTYPE_CYLINDER:
-                    e = (e & VOLENTRY_OFFSET) + (uint)level->cylinders;
-                    break;
-                case VOLTYPE_OBB:
-                    e = (e & VOLENTRY_OFFSET) + (uint)level->obbs;
-                    break;
-                case VOLTYPE_SPHERE:
-                    e = (e & VOLENTRY_OFFSET) + (uint)level->spheres;
-                    break;
-                }
-            }
-        }
-    }
-    delete[] frames;
-    delete[] names;
-#endif
     if (dyn)
     {
         if (dyn_grid)

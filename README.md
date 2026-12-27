@@ -278,14 +278,13 @@ provided:
 | `vibration.cpp` | The game's force feedback as controller or iPhone vibration. |
 | `ios/` | The iPhone's settings, AirPlay, MIDI mouse, icon and `.ipa` packaging. |
 
-Changes to the game itself are made in place behind `#ifdef __APPLE__`.
+Changes to the game itself are made in place. This repository no longer builds the Windows game; the
+[decompilation](https://github.com/Marvisak/mafia-re) does, and keeps the original's code where the port's differs.
 
 ## Status
 
 - Every story mission loads. A full playthrough has not been finished yet.
 - Touch controls have had little testing on a device yet.
-- Not done: checking that the Windows byte-exact build still matches after
-  the port's edits.
 
 ## Credits and legal
 

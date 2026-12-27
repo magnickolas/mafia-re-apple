@@ -55,50 +55,21 @@ enum LS3D_RESULT {
 #ifndef LS3DF_ENGINE
 inline bool IsAbsMrgZero(float f)
 {
-#ifdef __APPLE__
     return fabsf(f) < MRG_ZERO;
-#else
-    __asm {
-        fld f
-        push eax
-        fabs
-        fstp dword ptr [esp]
-        pop edx
-        xor eax, eax
-        cmp edx, MRG_ZERO_BITMASK
-        setl al
-    }
-#endif
 }
 #endif
 
 // Whether f is below MRG_ZERO, the same way without fabs
 inline bool IsMrgZeroLess(float f)
 {
-#ifdef __APPLE__
     return f < MRG_ZERO;
-#else
-    __asm {
-        xor eax, eax
-        cmp f, MRG_ZERO_BITMASK
-        setl al
-    }
-#endif
 }
 #pragma warning(pop)
 
 // Rounds f with the FPU's rounding, without __ftol (Insanity3D's and H&D's). Forced: Construct inlines it past the cap
 __forceinline int FloatToInt(float f)
 {
-#ifdef __APPLE__
     return (int)lrintf(f);
-#else
-    __asm {
-        fld f
-        fistp f
-    }
-    return *(int *)&f;
-#endif
 }
 
 // The engine's array (PS2 C_list<T>): it grows by grow_size elements at a time and removes an element by moving the

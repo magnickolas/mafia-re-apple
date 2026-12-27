@@ -89,7 +89,6 @@ bool PlayLogo(const char *name, float sx, float sy)
             return false;
         }
     }
-#ifdef __APPLE__
     // One screen of any shape, not spanned monitors: the 4:3 picture the original fills, centred
     // (pillarboxed on wide screens), with the video's own band inside it. RECT holds a size here.
     const int screen_x = igraph->Scrn_sx(), screen_y = igraph->Scrn_sy();
@@ -101,24 +100,6 @@ bool PlayLogo(const char *name, float sx, float sy)
     rc.right = area_x;
     rc.top = (screen_y - area_y) / 2 + band / 2;
     rc.bottom = area_y - band;
-#else
-    int band = (int)(igraph->Scrn_sy() * (1.0f - sy / sx * (4.0f / 3.0f)));
-    RECT rc;
-    rc.left = 0;
-    rc.right = igraph->Scrn_sx();
-    rc.top = band / 2;
-    rc.bottom = igraph->Scrn_sy() - band;
-    if (igraph->Scrn_sx() > igraph->Scrn_sy() * 6 / 3)
-    {
-        rc.left = 0;
-        rc.right = igraph->Scrn_sx() / 2;
-    }
-    if (igraph->Scrn_sx() > igraph->Scrn_sy() * 9 / 3)
-    {
-        rc.left = igraph->Scrn_sx() / 3;
-        rc.right = igraph->Scrn_sx() / 3;
-    }
-#endif
     show->SetRect(&rc);
     show->Play();
     show->RenderVideoUntilKeyPressOrEnd();

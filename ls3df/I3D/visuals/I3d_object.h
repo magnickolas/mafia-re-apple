@@ -3,9 +3,7 @@
 #include "I3D/I3d_common.h"
 #include "I3D/visuals/I3d_visual.h"
 #include "I3D/mesh/I3d_mesh.h"
-#ifdef __APPLE__
 #include <vector>
-#endif
 
 // lod::Create's flags (PC only, the names are guesses). The low bits are the vertices' layout, which SetUV takes too.
 #define LODC_FORMAT 0x7
@@ -43,7 +41,6 @@ public:
     bool dirty;                         // 0x2c, to update (I3D_object::UpdateVertices)
     bool alpha_dirty;                   // 0x2d, the alpha changed (SetTransparency; the name is a guess)
     uchar alpha;                        // 0x2e, of the colors LightingProcess wrote, 0xff
-#ifdef __APPLE__
     std::vector<S_vector> normals;      // the vertices', for g_steadyHeadlights
 
     // A vehicle's lights change over a moment instead of at once where it gets from one sector into another, as into a
@@ -54,7 +51,6 @@ public:
     int lit_time = 0;                   // the driver's time then
     int change_time = 0;                // and when the change began
     std::vector<uint> old_colors, new_colors;   // empty while nothing changes
-#endif
 };
 
 // SYNTHETIC: LS3DF 0x10036cb0
@@ -101,24 +97,14 @@ public:
 protected:
     // Like SetTransparency, for fade (PC only, the name is a guess)
     void m_SetLastLodDistTransparency(float f);
-#ifdef __APPLE__
     bool SetSpots(I3D_sector *sector, I3D_mesh_level *level);
-#endif
 
 public:
     // Insanity3D's name; the game's by reference (see I3D_frame::SetRot)
-#if defined(LS3DF_ENGINE) || defined(__APPLE__)
     I3D_mesh_object *GetMesh() const
     {
         return mesh;
     }
-#else
-    // FUNCTION: GAME 0x47ad80
-    I3D_mesh_object *const &GetMesh() const
-    {
-        return mesh;
-    }
-#endif
 
     // The level the visual's mesh is rendered at, the first with VISF_TEXTURE_LOD (the name is a guess). The shadows'
     // receivers read it through this: written out, VC6 reads the flags once for two uses where the original reads

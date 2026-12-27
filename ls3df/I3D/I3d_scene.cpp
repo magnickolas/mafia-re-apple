@@ -772,7 +772,6 @@ void I3D_scene::SetWorldMatrix(const S_matrix *world)
 void I3D_scene::TransformVertsNonClipped(const S_vector *src, uint src_stride, uint num, S_vector4 *dst,
     uint dst_stride) const
 {
-#ifdef __APPLE__
     const S_matrix &m = m_world_view_proj_screen;
     for (uint i = 0; i < num; ++i) {
         float w = 1.0f / (src->x*m._14 + m._44 + src->y*m._24 + src->z*m._34);
@@ -784,79 +783,6 @@ void I3D_scene::TransformVertsNonClipped(const S_vector *src, uint src_stride, u
         src = (const S_vector *)((const uchar *)src + src_stride);
         dst = (S_vector4 *)((uchar *)dst + dst_stride);
     }
-#else
-    __asm {
-        push ecx
-        mov edi, this
-        lea eax, [edi]this.viewport_center
-        lea ebx, [edi]this.m_world_view_proj_screen
-        fld dword ptr [eax]
-        fld dword ptr [eax + 4]
-        mov ecx, num
-        mov esi, src
-        mov edi, dst
-        push eax
-        mov eax, dst_stride
-        align 16
-    l:
-        fld dword ptr [esi]
-        fmul dword ptr [ebx + 0x0c]
-        fadd dword ptr [ebx + 0x3c]
-        fld dword ptr [esi + 4]
-        fmul dword ptr [ebx + 0x1c]
-        faddp st(1), st
-        fld dword ptr [esi + 8]
-        fmul dword ptr [ebx + 0x2c]
-        faddp st(1), st
-        fst dword ptr [edi + 0x0c]
-        fld1
-        fdivrp st(1), st
-        fst dword ptr [edi + 0x0c]
-        fld dword ptr [esi]
-        fmul dword ptr [ebx]
-        fld dword ptr [esi + 4]
-        fmul dword ptr [ebx + 0x10]
-        faddp st(1), st
-        fld dword ptr [esi + 8]
-        fmul dword ptr [ebx + 0x20]
-        faddp st(1), st
-        fadd dword ptr [ebx + 0x30]
-        fmul st, st(1)
-        fadd st, st(3)
-        fstp dword ptr [edi]
-        fld dword ptr [esi]
-        fmul dword ptr [ebx + 4]
-        fld dword ptr [esi + 4]
-        fmul dword ptr [ebx + 0x14]
-        faddp st(1), st
-        fld dword ptr [esi + 8]
-        fmul dword ptr [ebx + 0x24]
-        faddp st(1), st
-        fadd dword ptr [ebx + 0x34]
-        fmul st, st(1)
-        fadd st, st(2)
-        fstp dword ptr [edi + 4]
-        fld dword ptr [esi]
-        fmul dword ptr [ebx + 8]
-        fld dword ptr [esi + 4]
-        fmul dword ptr [ebx + 0x18]
-        faddp st(1), st
-        fld dword ptr [esi + 8]
-        fmul dword ptr [ebx + 0x28]
-        faddp st(1), st
-        add esi, src_stride
-        fadd dword ptr [ebx + 0x38]
-        fmulp st(1), st
-        fstp dword ptr [edi + 8]
-        add edi, eax
-        dec ecx
-        jne l
-        fstp dword ptr [esp]
-        fstp dword ptr [esp]
-        pop eax
-        pop ecx
-    }
-#endif
 }
 
 // Gives the listener the sound environment of the sector, blended from the previous sector's, as EAX 3.0 listener

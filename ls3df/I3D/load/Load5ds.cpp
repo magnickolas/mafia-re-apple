@@ -38,13 +38,11 @@ LS3D_RESULT LoadAnimation5ds(const char *file_name, void **data, const FILETIME 
     }
     int size = 0;
     dtaRead(h, &size, 4);
-#ifdef __APPLE__
     if (size < 4 || size > dtaSeek(h, 0, FILE_END) - 18) {
         dtaClose(h);
         return I3DERR_FILECORRUPTED;
     }
     dtaSeek(h, 18, FILE_BEGIN);
-#endif
     char *buf = new char[size];
     if (!buf) {
         dbgPrintf("!! Out of memory  load5ds.cpp  LoadAnimation5ds()  %s  datasize:%d", file_name, size);
@@ -52,7 +50,6 @@ LS3D_RESULT LoadAnimation5ds(const char *file_name, void **data, const FILETIME 
         ErrorHandler(I3DERR_OUTOFMEM, ERR_FATAL, NULL);
         return I3DERR_OUTOFMEM;
     }
-#ifdef __APPLE__
     // The disk table holds two 32-bit offsets per track. Preserve the raw
     // tracks after the native table so all their relative offsets stay valid.
     if (dtaRead(h, buf, size) != (uint)size) {
@@ -84,9 +81,6 @@ LS3D_RESULT LoadAnimation5ds(const char *file_name, void **data, const FILETIME 
         set->anims[i] = {raw + name, (const ushort *)(raw + keys)};
     }
     buf = storage;
-#else
-    dtaRead(h, buf, size);
-#endif
     dtaClose(h);
     *data = buf;
     return I3D_OK;

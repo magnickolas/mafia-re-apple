@@ -42,7 +42,6 @@ uint GlobalStorageSize = 0;
 // MakeCountIndicies: 3.76 has no copy of either)
 static void MakeCountsOfBytes(const sort_entry_32 *se, int num)
 {
-#ifdef __APPLE__
     for (int i = 0; i < num; ++i) {
         uint k = se[i].sort_value;
         ++count0[k & 255];
@@ -50,183 +49,42 @@ static void MakeCountsOfBytes(const sort_entry_32 *se, int num)
         ++count2[(k >> 16) & 255];
         ++count3[k >> 24];
     }
-#else
-    __asm {
-        push ecx
-        mov esi, se
-        mov edi, num
-        dec edi
-        xor eax, eax
-        xor ebx, ebx
-    l:
-        mov edx, [esi + edi * 8]
-        mov ecx, edx
-        mov al, dl
-        shr ecx, 16
-        inc dword ptr [count0 + eax * 4]
-        mov bl, cl
-        mov al, dh
-        inc dword ptr [count2 + ebx * 4]
-        shr ecx, 8
-        inc dword ptr [count1 + eax * 4]
-        inc dword ptr [count3 + ecx * 4]
-        dec edi
-        jns l
-        pop ecx
-    }
-#endif
 }
 
 // Makes each value's first index from a byte's counts, clearing the counts
 static void MakeCountIndicies(uint *indx, uint *count)
 {
-#ifdef __APPLE__
     uint offset = 0;
     for (int i = 0; i < 256; ++i) {
         indx[i] = offset;
         offset += count[i];
         count[i] = 0;
     }
-#else
-    __asm {
-        mov eax, indx
-        mov edx, count
-        xor edi, edi
-        xor esi, esi
-        xor ebx, ebx
-    l:
-        mov [eax + ebx * 4], edi
-        add edi, [edx + ebx * 4]
-        mov [edx + ebx * 4], esi
-        inc bl
-        jne l
-    }
-#endif
 }
 
 // The passes: src sorted into dst by one byte of the keys, at each value's next index
 void sort_0_b(sort_entry_32 *dst, sort_entry_32 *src, uint *indx, uint num)
 {
-#ifdef __APPLE__
     for (uint i = 0; i < num; ++i)
         dst[indx[(src[i].sort_value >> 0) & 255]++] = src[i];
-#else
-    __asm {
-        push ecx
-        mov edi, dst
-        mov esi, src
-        mov edx, indx
-        mov ebx, num
-        push ebp
-        xor eax, eax
-    l:
-        mov al, [esi]
-        mov ebp, [edx + eax * 4]
-        inc dword ptr [edx + eax * 4]
-        mov ecx, [esi]
-        mov [edi + ebp * 8], ecx
-        mov ecx, [esi + 4]
-        mov [edi + ebp * 8 + 4], ecx
-        add esi, 8
-        dec ebx
-        jne l
-        pop ebp
-        pop ecx
-    }
-#endif
 }
 
 void sort_1_b(sort_entry_32 *dst, sort_entry_32 *src, uint *indx, uint num)
 {
-#ifdef __APPLE__
     for (uint i = 0; i < num; ++i)
         dst[indx[(src[i].sort_value >> 8) & 255]++] = src[i];
-#else
-    __asm {
-        push ecx
-        mov edi, dst
-        mov esi, src
-        mov edx, indx
-        mov ebx, num
-        push ebp
-        xor eax, eax
-    l:
-        mov al, [esi + 1]
-        mov ebp, [edx + eax * 4]
-        inc dword ptr [edx + eax * 4]
-        mov ecx, [esi]
-        mov [edi + ebp * 8], ecx
-        mov ecx, [esi + 4]
-        mov [edi + ebp * 8 + 4], ecx
-        add esi, 8
-        dec ebx
-        jne l
-        pop ebp
-        pop ecx
-    }
-#endif
 }
 
 void sort_2_b(sort_entry_32 *dst, sort_entry_32 *src, uint *indx, uint num)
 {
-#ifdef __APPLE__
     for (uint i = 0; i < num; ++i)
         dst[indx[(src[i].sort_value >> 16) & 255]++] = src[i];
-#else
-    __asm {
-        push ecx
-        mov edi, dst
-        mov esi, src
-        mov edx, indx
-        mov ebx, num
-        push ebp
-        xor eax, eax
-    l:
-        mov al, [esi + 2]
-        mov ebp, [edx + eax * 4]
-        inc dword ptr [edx + eax * 4]
-        mov ecx, [esi]
-        mov [edi + ebp * 8], ecx
-        mov ecx, [esi + 4]
-        mov [edi + ebp * 8 + 4], ecx
-        add esi, 8
-        dec ebx
-        jne l
-        pop ebp
-        pop ecx
-    }
-#endif
 }
 
 void sort_3_b(sort_entry_32 *dst, sort_entry_32 *src, uint *indx, uint num)
 {
-#ifdef __APPLE__
     for (uint i = 0; i < num; ++i)
         dst[indx[(src[i].sort_value >> 24) & 255]++] = src[i];
-#else
-    __asm {
-        push ecx
-        mov edi, dst
-        mov esi, src
-        mov edx, indx
-        mov ebx, num
-        push ebp
-        xor eax, eax
-    l:
-        mov al, [esi + 3]
-        mov ebp, [edx + eax * 4]
-        inc dword ptr [edx + eax * 4]
-        mov ecx, [esi]
-        mov [edi + ebp * 8], ecx
-        mov ecx, [esi + 4]
-        mov [edi + ebp * 8 + 4], ecx
-        add esi, 8
-        dec ebx
-        jne l
-        pop ebp
-        pop ecx
-    }
-#endif
 }
 
 // A byte whose values are all one is skipped. The pointers are swapped through std::swap's references, which keeps VC6

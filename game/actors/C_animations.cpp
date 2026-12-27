@@ -133,9 +133,7 @@ void C_animations_machine_de_luxe::Init(C_actor *act)
     prev_track = -1;
     next_start = -1.0f;
     ext_on = false;
-#ifdef __APPLE__
     ext_fading = ext_once = false;
-#endif
     disabled = false;
     ext_id = 0xffff;
     anim0_id = anim1_id = (uint)-1;
@@ -158,9 +156,7 @@ void C_animations_machine_de_luxe::Init(C_traffic_element *e)
     prev_track = -1;
     next_start = -1.0f;
     ext_on = false;
-#ifdef __APPLE__
     ext_fading = ext_once = false;
-#endif
     disabled = false;
     ext_id = 0xffff;
     anim0_id = anim1_id = (uint)-1;
@@ -183,9 +179,7 @@ void C_animations_machine_de_luxe::Init(I3D_model *m)
     prev_track = -1;
     next_start = -1.0f;
     ext_on = false;
-#ifdef __APPLE__
     ext_fading = ext_once = false;
-#endif
     disabled = false;
     ext_id = 0xffff;
     anim0_id = anim1_id = (uint)-1;
@@ -205,9 +199,7 @@ void C_animations_machine_de_luxe::Reset()
     prev_track = -1;
     next_start = -1.0f;
     ext_on = false;
-#ifdef __APPLE__
     ext_fading = ext_once = false;
-#endif
     disabled = false;
     ext_id = 0xffff;
 }

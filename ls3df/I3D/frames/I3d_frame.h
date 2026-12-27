@@ -86,18 +86,10 @@ protected:
     }
 
 public:
-#if defined(LS3DF_ENGINE) || defined(__APPLE__)
     I3D_FRAME_TYPE GetType() const
     {
         return m_Type;
     }
-#else
-    // FUNCTION: GAME 0x47a6c0
-    const I3D_FRAME_TYPE &GetType() const
-    {
-        return m_Type;
-    }
-#endif
 
     // Insanity3D's name
     // FUNCTION: GAME 0x460980

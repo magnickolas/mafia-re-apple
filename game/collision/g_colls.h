@@ -161,21 +161,15 @@ struct g_collision_header
         };
     };
     I3D_frame *frame;                   // 0x4 (the name is ours)
-#ifdef __APPLE__
     // Dynamic hits are tDynamicCollObject pointers viewed through this header.
     // The cell and matrix pointers between frame and owner widen on arm64.
     uchar unknown_8[offsetof(tDynamicCollObject, owner) - offsetof(tDynamicCollObject, flags)];
-#else
-    uchar unknown_8[0x3c];              // 0x8, the level volumes' headers have other layouts here; PC reads none of it
-#endif
     C_actor *owner;                     // 0x44 (the name is ours)
 };
 
-#ifdef __APPLE__
 static_assert(offsetof(g_collision_header, flags) == offsetof(tDynamicCollObject, type));
 static_assert(offsetof(g_collision_header, frame) == offsetof(tDynamicCollObject, frame));
 static_assert(offsetof(g_collision_header, owner) == offsetof(tDynamicCollObject, owner));
-#endif
 
 // A contact of the sliding sphere test (_TestSphereSlide, 0x20 bytes; PC only, the names are ours): the plane the
 // sphere slid along, where it touched it, and the collision touched where its flags have COLLHF_DYNAMIC, else NULL

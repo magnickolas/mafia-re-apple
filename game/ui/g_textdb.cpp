@@ -39,7 +39,6 @@ bool G_TextDatabase::LoadDatabase(char *name)
     num_texts = 0;
     int size = dtaSeek(file, 0, SEEK_END);
     dtaSeek(file, 0, SEEK_SET);
-#ifdef __APPLE__
     static_assert(sizeof(S_text) == 8);
     if (size < TEXTDB_HEAD_SIZE) {
         dtaClose(file);
@@ -61,15 +60,6 @@ bool G_TextDatabase::LoadDatabase(char *name)
             return false;
         }
     }
-#else
-    data = new char[size + 1];
-    dtaRead(file, data, size);
-    dtaClose(file);
-    num_texts = *(uint *)data;
-    texts = (S_text *)(data + TEXTDB_HEAD_SIZE);
-    for (uint i = 0; i < num_texts; i++)
-        texts[i].text += (uint)data;
-#endif
     return true;
 }
 
@@ -102,11 +92,7 @@ char *G_TextDatabase::GetText(uint id)
                 pos = i;
         }
         if (texts[pos + step].id == id)
-#ifdef __APPLE__
             return data + texts[pos + step].offset;
-#else
-            return texts[pos + step].text;
-#endif
     }
     // STRING: GAME 0x638390
     return " ";
@@ -131,11 +117,7 @@ char *G_TextDatabase::GetTextOrNULL(uint id)
                 pos = i;
         }
         if (texts[pos + step].id == id)
-#ifdef __APPLE__
             return data + texts[pos + step].offset;
-#else
-            return texts[pos + step].text;
-#endif
     }
     return NULL;
 }

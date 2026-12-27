@@ -13,9 +13,7 @@
 #include "actors/g_inventory.h"
 #include "ui/g_indicators.h"
 #include "ui/g_loadsave.h"
-#ifdef __APPLE__
 #include "host.h"
-#endif
 #include "ui/g_m_comps.h"
 #include "ui/g_textdb.h"
 #include "mission/Mission.h"
@@ -29,10 +27,8 @@
 #include "IGraph/IGraph.h"
 #include "rw_data.h"
 
-#ifdef __APPLE__
 extern bool g_optionsOpen; // game/Main.cpp
 void SaveOptions();
-#endif
 
 // The main menu's window, tables\menu\mainmenu.mnu (the items are g_menu.h's)
 #define MAINMENU_WINDOW 1               // "Main Menu:"
@@ -364,14 +360,12 @@ public:
     virtual int OnCreate();
     // An item sets its setting and applies it
     virtual int OnClick(uint id);
-#ifdef __APPLE__
     virtual int OnClose()
     {
         SaveOptions();
         g_optionsOpen = false;
         return 0;
     }
-#endif
 };
 
 // The free ride's choices, "freeride" (PS2 GM_FreeRide, g_m_func.cpp, which has an OnChange of its own), 0x38 bytes,
@@ -718,9 +712,7 @@ inline const char *GM_OptionsAudioVideo::OnBeforeCreate()
 // FUNCTION: GAME 0x5e0bc0
 int GM_OptionsAudioVideo::OnCreate()
 {
-#ifdef __APPLE__
     g_optionsOpen = true;
-#endif
     flags &= ~MENUF_DRAW_PARENT;
     SetFloat(OPTIONSA_SOUNDS, mafiaLoadSave.GetSettings().sound_volume);
     SetFloat(OPTIONSA_MUSIC, mafiaLoadSave.GetSettings().music_volume);
@@ -894,9 +886,7 @@ inline const char *GM_OptionsControls::OnBeforeCreate()
 // FUNCTION: GAME 0x5e14a0
 int GM_OptionsControls::OnCreate()
 {
-#ifdef __APPLE__
     g_optionsOpen = true;
-#endif
     flags &= ~MENUF_DRAW_PARENT;
     SetFloat(OPTIONSC_STEERING_LINEARITY, mafiaLoadSave.GetSettings().steering_linearity);
     SetFloat(OPTIONSC_AIMING_SENSITIVITY_X, mafiaLoadSave.GetSettings().aiming_sensitivity_x);
@@ -929,10 +919,8 @@ int GM_OptionsControls::OnClose()
     mafiaLoadSave.ApplyControls();
     mafiaIndicators.GameInit();
     mafiaLoadSave.Refresh(REFRESH_ALL);
-#ifdef __APPLE__
     SaveOptions();
     g_optionsOpen = false;
-#endif
     return 0;
 }
 
@@ -2200,22 +2188,7 @@ GM_LoadProgress::GM_LoadProgress(uint title, float mission_part, uchar *mission_
     title(title),
     mission_name(mission_name)
 {
-#ifdef __APPLE__
     menuScreenScale = mafiaIndicators.GetScreenScale();
-#else
-    switch (parheliaIndex)
-    {
-    case PARHELIA_DUAL:
-        menuScreenScale.x = igraph->Scrn_sx() / 1600.0f;
-        break;
-    case PARHELIA_TRIPLE:
-        menuScreenScale.x = igraph->Scrn_sx() / 2400.0f;
-        break;
-    default:
-        menuScreenScale.x = igraph->Scrn_sx() / 800.0f;
-    }
-    menuScreenScale.y = igraph->Scrn_sy() / 600.0f;
-#endif
 }
 
 // FUNCTION: GAME 0x5e3b80
@@ -2300,9 +2273,7 @@ void GM_LoadProgress::SetProgressMissionOpen(float progress)
 // FUNCTION: GAME 0x5e3d40
 void GM_LoadProgress::Present()
 {
-#ifdef __APPLE__
     mafia::cutscenePlaying = true;  // no touch controls over the loading screen; the game loop clears it after
-#endif
     igraph->ResetRenderProps();
     igraph->Clear(0, 1.0f, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER);
     igraph->BeginScene();

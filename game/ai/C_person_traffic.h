@@ -11,10 +11,8 @@ class C_traffic_generator;
 class C_animations_machine_de_luxe;
 struct rentry;
 
-#ifdef __APPLE__
 // An option: pedestrians come and go up to 200 m away, not 90, and there are more of them
 extern bool g_farPeople;
-#endif
 
 // C_traffic_element::model_type[2], the pedestrian's kind (the names are ours): the police's two and a mafioso's. The
 // values are the property letter less 'A', 'B' and 'D' for the police's (the names are a guess: nothing but one compare
@@ -681,7 +679,6 @@ public:
     int next_try;                       // 0xb0, the pedestrian AI tries to activate next
     // 0xb4, the last policeman of the pedestrians ratio_police keeps, -1 for none: AI leaves those after it
     int police_last;
-#ifdef __APPLE__
     // With g_farPeople: how much farther than the data's distances they go now, the pedestrians the data has, which come
     // first and are the only ones in saves, and the most of them out by the data and by the distance
     float far_scale;
@@ -692,7 +689,6 @@ public:
     void UpdateFarPeople();
     bool FewNearby() const;
     int NumSaved() const;
-#endif
 
     // Whether the pedestrians may scream (PS2's ElementNewScream tests it): C_game::Init sets it, NPC_SHUTUP clears
     // it with a nonzero parameter

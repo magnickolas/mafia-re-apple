@@ -21,9 +21,7 @@
 
 #include "actors/C_human.h"
 #include "actors/C_player.h"
-#ifdef __APPLE__
 #include "g_material.h"
-#endif
 #include "ai/pathweb.h"
 #include "collision/g_colls.h"
 #include "input/controls.h"
@@ -39,10 +37,8 @@
 #include "IGraph/IGraph.h"
 #include "I3D/I3D.h"
 
-#ifdef __APPLE__
 bool g_modernCameraFoot = false;
 bool g_modernCameraCar = false;
-#endif
 
 // The longest frame Tick moves the camera by, in milliseconds (the name is ours)
 #define MAX_TICK_TIME 83
@@ -224,10 +220,8 @@ void G_Camera::Reset()
     free_look = false;
     push_pop.clear();
     needLookFromEyes = 0.0f;
-#ifdef __APPLE__
     walk_orbit = walk_free = false;
     car_yaw = car_pitch = car_idle = car_aim = car_turn_x = car_turn_y = car_moving = 0.0f;
-#endif
 }
 
 // FUNCTION: GAME 0x5ed120
@@ -393,7 +387,6 @@ void G_Camera::Tick(uint time)
     if (time > MAX_TICK_TIME)
         time = MAX_TICK_TIME;
     float dt = time / 1000.0f;
-#ifdef __APPLE__
     tick_time = dt;
     if (mode_changed)
     {
@@ -402,7 +395,6 @@ void G_Camera::Tick(uint time)
         if (player)
             walk_yaw = (float)atan2(player->GetDir().x, player->GetDir().z);
     }
-#endif
     // Two tests: one `if` fewer renumbers the blocks the statics' names carry (cameraDirUpDown's)
     if (mode == CAMERA_MENU && !frozen)
         return;
@@ -953,11 +945,7 @@ void G_Camera::Tick(uint time)
                 (S_vector &)up = S_vector(0.0f, 1.0f, 0.0f);
                 float s = (float)sin(tilt * PI);
                 float c = (float)cos(tilt * PI);
-#ifdef __APPLE__
                 dir = WalkDir();
-#else
-                dir = player->GetDir();
-#endif
                 S_vector target = dir * (p[CAMV_P_AHEAD] * 10.0f - 5.0f) +
                     S_vector(0.0f, p[CAMV_P_HEIGHT] * 5.0f - poklesVDrepu, 0.0f);
                 S_vector behind = target + dir * c * p[CAMV_P_BEHIND] * -5.0f +
@@ -966,11 +954,7 @@ void G_Camera::Tick(uint time)
                 d.y = c;
                 S_vector eye = behind + d * (p[CAMV_P_ALONG] * 10.0f - 5.0f);
                 I3D_frame *neck = player->GetFrame()->FindChildFrame("neck", ENUMF_ALL);
-#ifdef __APPLE__
                 camInDir = WalkDir();
-#else
-                camInDir = player->GetDir();
-#endif
                 if (!neck)
                     camInPos = player->GetPos() + S_vector(0.0f, EYE_HEIGHT, 0.0f);
                 else
@@ -1051,7 +1035,6 @@ void G_Camera::Tick(uint time)
     mode_changed = false;
 }
 
-#ifdef __APPLE__
 S_vector G_Camera::WalkDir() const
 {
     if (!walk_orbit)
@@ -1149,7 +1132,6 @@ void G_Camera::OrbitCar(S_vector &target, S_vector &look)
     look.y = -length * (float)sin(height);
     look.z = length * (float)(cos(yaw) * cos(height));
 }
-#endif
 
 // Puts the camera at target - look, or where the collision test from target back along look stops short of it, and
 // turns it along look, or with free_look lets the player look around (PS2 name; PS2 scales look.y by a third
@@ -1160,7 +1142,6 @@ void G_Camera::WantPosCar(const S_vector &target, const S_vector &look)
     S_vector dir = look;
     if (dir.y < -5.0f)
         dir *= -5.0f / dir.y;
-#ifdef __APPLE__
     if (g_modernCameraCar && player)
     {
         S_vector centre = target;
@@ -1172,7 +1153,6 @@ void G_Camera::WantPosCar(const S_vector &target, const S_vector &look)
         camera->Update();
         return;
     }
-#endif
     // Assigned, not initialized: the original computes it into a temporary and copies it (PS2 the same)
     S_vector pos;
     pos = target - dir;
@@ -1270,12 +1250,8 @@ void G_Camera::WantPos(const S_vector &target, const S_vector &pos, const S_vect
             S_vector d = player->GetDir();
             S_vector side(d.x, 1.0f, d.z);
             camera->SetPos(pp);
-#ifdef __APPLE__
             // The camera already goes round the player by the mouse
             if (free_look && !walk_orbit)
-#else
-            if (free_look)
-#endif
                 FreeLook(controls.GetValue(CTRL_AIM, 0), controls.GetValue(CTRL_AIM + CTRL_SECONDARY, 0));
             else
                 camera->SetDir(dir, 0.0f);

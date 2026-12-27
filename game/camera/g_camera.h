@@ -11,12 +11,10 @@ class C_human;
 class C_car;
 struct S_vector;
 
-#ifdef __APPLE__
 // The modern camera, --modern-camera-foot and --modern-camera-car or the iOS Settings app's switches: the mouse turns the
 // camera round the player on foot (while there is no crosshair), and round the car. Both off by default
 extern bool g_modernCameraFoot;
 extern bool g_modernCameraCar;
-#endif
 
 // A camera state pushed and popped (PS2 G_CameraPushPop), 0x10 bytes: the mode and the I3D camera's field of view and
 // clipping planes (PS2's PushMode; the names are ours, the camera's)
@@ -179,7 +177,6 @@ public:
     float sniper_fov;
     bool free_look;                     // 0x94 (PS2 0xa4), the car cameras' free look (the name is ours)
 
-#ifdef __APPLE__
     // The modern camera's. On foot (g_modernCameraFoot): whether the camera has a direction of its own, walk_yaw (radians,
     // 0 along z), and whether the player walks by it; without walk_free he is turning to it, to take the camera back
     bool walk_orbit = false;
@@ -200,7 +197,6 @@ public:
     S_vector WalkDir() const;
     // Turns the car camera's look (from the camera to target) by the mouse
     void OrbitCar(S_vector &target, S_vector &look);
-#endif
 
     G_Camera();
     ~G_Camera();

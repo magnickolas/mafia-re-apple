@@ -17,10 +17,8 @@
 #include "ui/g_textdb.h"
 #include "input/controls.h"
 #include "mission/Mission.h"
-#ifdef __APPLE__
 #include "host.h"
 void FitPicture();  // Main.cpp
-#endif
 #include "mission/game.h"
 
 #include <stdio.h>
@@ -807,12 +805,8 @@ void GM_Menu::CreateCompsByDef(const char *name)
         {
             root = component;
             parent = component;
-#ifdef __APPLE__
             component->rel_x += (igraph->Scrn_sx() - menuScreenScale.x * 800.0f) * .5f;
             component->rel_y += (igraph->Scrn_sy() - menuScreenScale.y * 600.0f) * .5f;
-#else
-            component->rel_x += levyOkraj.x;
-#endif
         }
         if (component->CanBeParent())
             parent = component;
@@ -1503,24 +1497,9 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
     bool controls_read = false;
     if (!menu)
         return 0;
-#ifdef __APPLE__
     if (!mafia::menuOpen)
         FitPicture();
     menuScreenScale = mafiaIndicators.GetScreenScale();
-#else
-    switch (parheliaIndex)
-    {
-    case PARHELIA_DUAL:
-        menuScreenScale.x = igraph->Scrn_sx() / 1600.0f;
-        break;
-    case PARHELIA_TRIPLE:
-        menuScreenScale.x = igraph->Scrn_sx() / 2400.0f;
-        break;
-    default:
-        menuScreenScale.x = igraph->Scrn_sx() / 800.0f;
-    }
-    menuScreenScale.y = igraph->Scrn_sy() / 600.0f;
-#endif
     mafiaIndicators.PushFlags();
     mafiaIndicators.SetFlags((mafiaIndicators.GetShowFlags() & (INDF_WIDESCREEN | INDF_FADE | INDF_SNIPER)) |
         INDF_MENU);
@@ -1529,16 +1508,13 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
     if (!menu->root)
         menu->Create();
     activeMenuWindow = menu;
-#ifdef __APPLE__
     // The game controller drives the cursor while a menu is open (macos/host.cpp)
     bool was_open = mafia::menuOpen;
     mafia::menuOpen = true;
-#endif
     while (!zz_globalReturnCode)
     {
         uint time = igraph->GetTimer(16, 249);
         igraph->ProcessWinMessages();
-#ifdef __APPLE__
         if (mafia::quitRequested)
         {
             while (activeMenuWindow->parent)
@@ -1549,7 +1525,6 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
             }
             break;
         }
-#endif
         igraph->UpdateMouseData();
         igraph->UpdateKeyboardData();
         uchar key = igraph->ReadKey();
@@ -1592,11 +1567,9 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
         }
         uint last_buttons = buttons;
         buttons = igraph->GetMouseButtons();
-#ifdef __APPLE__
         // A tap moves the menu's own cursor straight to the finger (macos/host.cpp)
         int tap_x, tap_y;
         if (mafia::menuCursor(tap_x, tap_y)) { mouseX = tap_x; mouseY = tap_y; }
-#endif
         activeMenuWindow->Tick(igraph->Mouse_rx(), igraph->Mouse_ry(), igraph->Mouse_rz(),
             ((last_buttons & ~buttons) << 4 | (buttons & ~last_buttons)) << 4 | buttons, key, igraph->GetShiftKeys(false),
             time);
@@ -1610,11 +1583,9 @@ uint GM_Menu::ExecuteMenu(GM_Menu *menu, bool tick_mission, bool)
     }
     activeMenuWindow->Destroy();
     activeMenuWindow = NULL;
-#ifdef __APPLE__
     mafia::menuOpen = was_open;
     if (!was_open)
         FitPicture();
-#endif
     mafiaIndicators.PopFlags();
     if (controls_read)
     {

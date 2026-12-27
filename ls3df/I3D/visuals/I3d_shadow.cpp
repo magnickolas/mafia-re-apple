@@ -16,11 +16,9 @@
 #include "IGraph/IGraph.h"
 
 #include <string.h>
-#ifdef __APPLE__
 #include "sun.h"
 // A mirror's picture is being drawn (render.cpp)
 extern bool renderCB;
-#endif
 
 // The driver's bias for the shadows (RS_ZBIAS_SHADOW)
 extern int RsZBiasShadow;
@@ -48,13 +46,8 @@ I3D_shadow::I3D_shadow()
     frames = NULL;
     num_frames = 0;
     texture = NULL;
-#ifdef __APPLE__
     // The software rasterizer supersamples into a 256 x 256 mask.
     size_x = size_y = 128;
-#else
-    size_y = 64;
-    size_x = 64;
-#endif
     range = 8.0f;
     reverse_factor = 0.5f;
     light_matrix.Identity();
@@ -66,7 +59,6 @@ I3D_shadow::I3D_shadow()
     verts_count = -1;
     lights_count = -1;
     shd_flags = 0;
-#ifdef __APPLE__
     cast_light = NULL;
     cast_fade = 1.0f;
     cast_opacity = 0.0f;
@@ -75,7 +67,6 @@ I3D_shadow::I3D_shadow()
     shown = true;
     show_fade = view_fade = 1.0f;
     show_time = 0;
-#endif
     light_dir = S_vector(0.0f, 0.0f, 1.0f);
     visual = new ShadowVisual;
     if (!visual) {
@@ -277,9 +268,7 @@ static void FindParts(I3D_frame *frame)
 LS3D_RESULT I3D_shadow::LinkTo(I3D_frame *frame, uint flags)
 {
     SetTo(frame);
-#ifdef __APPLE__
     cast_light = NULL;
-#endif
     return I3D_frame::LinkTo(frame, flags);
 }
 
@@ -553,9 +542,7 @@ bool I3D_shadow::UpdateShadowBox()
                 I3D_light **lp = sector->lights.begin();
                 float best = 0.0f, second = 0.0f, sum = 0.0f;
                 I3D_light *light = NULL;
-#ifdef __APPLE__
                 float held = 0.0f;  // cast_light's strength now
-#endif
                 for (int i = sector->lights.size(); i--; lp++) {
                     if (!((*lp)->mode & I3DLIGHTMODE_DYNAMIC_SHADOW) || !((*lp)->m_FrmFlags & FRMFLAGS_ON))
                         continue;
@@ -612,10 +599,8 @@ bool I3D_shadow::UpdateShadowBox()
                         continue;
                     }
                     sum += f;
-#ifdef __APPLE__
                     if (*lp == cast_light)
                         held = f;
-#endif
                     if (second < f) {
                         if (best < f) {
                             second = best;
@@ -625,7 +610,6 @@ bool I3D_shadow::UpdateShadowBox()
                             second = f;
                     }
                 }
-#ifdef __APPLE__
                 // By day with --sun-rays it is always there, however much of the light it takes (sunShadows decides how
                 // dark it is where), and only turns as another light gets the strongest: from the sun to a tunnel's lamps.
                 if (g_sunRays && mafia::sunShining()) {
@@ -668,7 +652,6 @@ bool I3D_shadow::UpdateShadowBox()
                     goto placed;
                 }
                 cast_steady = false;
-#endif
                 if (sum < 1.0f / 256)
                     break;
                 if (!light) {
@@ -676,7 +659,6 @@ bool I3D_shadow::UpdateShadowBox()
                     shd_flags |= SHDF_NONE | SHDF_LIGHT_VALID | SHDF_OPACITY_CHANGED | SHDF_DIR_CHANGED;
                     return false;
                 }
-#ifdef __APPLE__
                 // The original fades the shadow only while the two strongest lights are within 5% of each other: for a
                 // car passing street lamps that's 3 or 4 frames, a flicker. Keep the light until another is clearly
                 // stronger, then fade out, turn to the new light and fade in, by time.
@@ -707,16 +689,6 @@ bool I3D_shadow::UpdateShadowBox()
                 if (cast_fade < 1.0f)
                     lights_count = -1;  // go on next frame, even if nothing moves
                 float o = best / sum * best / 3.0f * cast_fade * view_fade;
-#else
-                float o = best / sum * best / 3.0f;
-                // The second strongest light fades the shadow out from 95% of the strongest one's light on. The
-                // constant is a local float: VC6 folds 1 - edge_k from the float 0.95 (0x3d4cccd0), where
-                // 1.0f - .95f gives 0.05 itself, and a file's static const float stays a variable.
-                const float edge_k = .95f;
-                float edge = best * edge_k;
-                if (second > edge)
-                    o *= 1.0f - (second - edge) / (best * (1.0f - edge_k));
-#endif
                 if (o < 1.0f / 256) {
                     opacity = 0.0f;
                     shd_flags |= SHDF_NONE | SHDF_LIGHT_VALID | SHDF_OPACITY_CHANGED | SHDF_DIR_CHANGED;
@@ -744,9 +716,7 @@ bool I3D_shadow::UpdateShadowBox()
                 } else
                     shd_flags |= SHDF_LIGHT_VALID;
             }
-#ifdef __APPLE__
 placed:
-#endif
             if (shd_flags & SHDF_LIGHT_VALID && !(shd_flags & (SHDF_DIR_CHANGED | SHDF_VERTS_CHANGED)))
                 return shd_flags & SHDF_NONE ? false : true;
             S_vector pt = verts_w->RotateByMatrix(light_matrix);
@@ -853,7 +823,6 @@ void I3D_shadow::Prepare()
     S_vector d = GetWorldPos() - pCurrentCamera->GetWorldPos();
     if (d.Magnitude2() > r * r)
         goto hide;
-#ifdef __APPLE__
     {
         const float fade_ms = 400.0f;
         uint now = timeGetTime();
@@ -882,7 +851,6 @@ void I3D_shadow::Prepare()
             lights_count = -1;  // the opacity again, even if nothing moves
         }
     }
-#endif
     if (shadow_lock == I3DLOCK_RECEIVERS && shd_flags & SHDF_RECEIVERS_VALID)
         return;
     if (!scene) {
@@ -907,13 +875,11 @@ hide:
         visual->LinkTo(scene->omni_sector, 0);
 }
 
-#ifdef __APPLE__
 // Nothing of it to be seen any more: faded, or not drawn at all
 bool I3D_shadow::IsFadedOut() const
 {
     return !shown && (show_fade <= 0.0f || !visual || !visual->GetParent());
 }
-#endif
 
 // FUNCTION: LS3DF 0x10052c70
 // FUNCTION: LS3DF11 0x10050af0
@@ -1087,11 +1053,9 @@ void ShadowVisual::ProcessShadow()
         }
         if (own)
             continue;
-#ifdef __APPLE__
         // Face by face it would leave hard edges on people and cars, which the sun's shade is even on
         if (g_sunRays && mafia::sunShining() && mafia::isAlive(last))
             continue;
-#endif
         *rp++ = last;
         if (++num >= MAX_SHADOW_RECEIVERS) {
             dbgPrintf("!! Maximum shadow receivers reached:%d", MAX_SHADOW_RECEIVERS);
@@ -1297,9 +1261,7 @@ void ShadowVisual::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
     setNewZBias(RsZBiasShadow);
     m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-#ifdef __APPLE__
     m_pD3DDevice8->SetRenderState(D3DRS_SUNSHADE, !renderCB && mafia::sunShining());
-#endif
     if (shadow->shadow_lock == I3DLOCK_RECEIVERS) {
         SetVertexFormat(VF_LVERTEX);
         if (help->texture) {
@@ -1319,9 +1281,7 @@ void ShadowVisual::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
             pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_verts, faces + num_faces * 3, num_faces_t,
                 verts, LS3D_STREAM_LVERTEX);
     }
-#ifdef __APPLE__
     m_pD3DDevice8->SetRenderState(D3DRS_SUNSHADE, FALSE);
-#endif
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
     m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);

@@ -15,9 +15,7 @@
 #include "ui/g_loadsave.h"
 #include "ui/racing.h"
 
-#ifdef __APPLE__
 bool PortImmortal(const C_human *human);  // the port's --immortal, by C_human::Hit
-#endif
 #include "vehicles/C_car.h"
 
 #include "ai/C_person_traffic.h"
@@ -2348,10 +2346,8 @@ void C_human::ThrowFromCarTruck(S_vector dir, float damage)
     if (act_mission->GetGame()->GetPlayer() == this)
         act_mission->GetGame()->GetCamera().Link(NULL);
     AIManager.GetPolice().PanoveKokotPremistujePrdel(this, truck, false);
-#ifdef __APPLE__
     if (PortImmortal(this))
         damage = 0.0f;
-#endif
     if ((properties[HUMAN_PROPERTY_ENERGY] -= damage) < .01f) {
         act_mission->GetGame()->DeathHumanTalk(this);
         properties[HUMAN_PROPERTY_ENERGY] = 0.0f;
@@ -3755,7 +3751,6 @@ static int ff_hit;                      // 0x647404
 // GLOBAL: GAME 0x647400
 static int ff_fall;                     // 0x647400
 
-#ifdef __APPLE__
 // The port's --immortal (the Settings app's "Immortal Tommy, Paulie and Sam" on iOS): no damage for the player and
 // for the friends whose model is Paulie's or Sam's (Models\Paulie*.i3d, Models\Sam*.i3d); Sam as an enemy isn't
 // spared
@@ -3781,7 +3776,6 @@ bool PortImmortal(const C_human *human)
             base = p + 1;
     return !strnicmp(base, "paulie", 6) || !strnicmp(base, "sam", 3);
 }
-#endif
 
 // The human hit (PS2 name; the parameters' names are ours): false where the hit doesn't count. dir is the hit's
 // direction, pos where it hits, damage how much, act who hit, part the body part (HIT_PART_*). A hit on a human
@@ -3794,10 +3788,8 @@ bool C_human::Hit(int type, const S_vector &dir, const S_vector &pos, const S_ve
         return false;
     if (CRacing && !CRacing->IsDamage())
         return false;
-#ifdef __APPLE__
     if (PortImmortal(this))
         return false;
-#endif
     if (act_mission->GetGame()->GetCheats() & GAMEF_INVULNERABLE) {
         if (act_mission->GetGame()->GetPlayer() == this)
             return false;
@@ -5145,7 +5137,6 @@ void C_human::MovementIntern(uint time)
                     DYNCOLLF_DROPPED | DYNCOLLF_UPPER, COLF2_VEHICLE_ONLY);
             }
             gifCollision.SetStepActor(NULL);
-#ifdef __APPLE__
             // A ramp can end in a gap a few centimetres wide, whose steep side the line down hits. Taken for no ground,
             // it pushes a walker back each time he reaches it, for seconds. Where the ground just beyond is walkable
             // and about level with his feet, walk on over it; a slope or a wall is still too steep there.
@@ -5167,7 +5158,6 @@ void C_human::MovementIntern(uint time)
                     }
                 }
             }
-#endif
             if (coll && ground_normal.AngleTo(S_vector(0.0f, 1.0f, 0.0f)) > 1.0f)
                 coll = NULL;
         }
@@ -7322,10 +7312,8 @@ bool C_human::Do_Castrate(C_human *human)
 {
     if (!human)
         return false;
-#ifdef __APPLE__
     if (PortImmortal(human))
         return false;
-#endif
     if (!human->IsReady())
         return false;
     C_game *game = act_mission->GetGame();
@@ -7349,10 +7337,8 @@ bool C_human::Do_HardHead(C_human *human)
 {
     if (!human)
         return false;
-#ifdef __APPLE__
     if (PortImmortal(human))
         return false;
-#endif
     if (!human->IsReady())
         return false;
     C_game *game = act_mission->GetGame();
