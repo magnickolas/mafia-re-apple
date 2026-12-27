@@ -45,6 +45,13 @@
 #define SHADOW_MODEL_MAN 2
 #define SHADOW_MODEL_WOMAN 3
 
+// The square of the distance beyond which a pedestrian is taken out
+#ifdef __APPLE__
+#define MAX_DIST_2 (generator ? max_dist * generator->far_scale * max_dist * generator->far_scale : max_dist * max_dist)
+#else
+#define MAX_DIST_2 (max_dist * max_dist)
+#endif
+
 // GLOBAL: GAME 0x63d764
 std::vector<C_traffic_element *> C_traffic_generator::array;
 // GLOBAL: GAME 0x63d750
@@ -441,7 +448,11 @@ int C_traffic_generator::SaveGameGetSize()
 {
     int size = C_actor::SaveGameGetSize();
     size += sizeof(S_traffic_generator_savegame);
+#ifdef __APPLE__
+    return size + NumSaved() * sizeof(S_traffic_element_savegame);
+#else
     return size + num_active * sizeof(S_traffic_element_savegame);
+#endif
 }
 
 // The header, then a record for each pedestrian out
@@ -453,10 +464,18 @@ bool C_traffic_generator::SaveGameSave(void **buf)
     S_traffic_generator_savegame *g = (S_traffic_generator_savegame *)*buf;
     g->version = TRAFFIC_SAVEGAME_VERSION;
     g->active = active;
+#ifdef __APPLE__
+    g->num_active = NumSaved();
+#else
     g->num_active = num_active;
+#endif
     g->spawn_timer = spawn_timer;
     *(char **)buf += sizeof(*g);
+#ifdef __APPLE__
+    for (int i = 0; i < near_elements; i++)
+#else
     for (int i = 0; i < num_elements; i++)
+#endif
     {
         if (!elements[i].IsActive())
             continue;
@@ -582,6 +601,63 @@ bool C_traffic_generator::SaveGameLoad(void **buf)
     return true;
 }
 
+#ifdef __APPLE__
+bool g_farPeople = false;
+
+// The farthest the far pedestrians appear, and the most of a generator's
+#define FAR_PEOPLE_REACH 200.0f
+#define FAR_PEOPLE_MOST 60
+
+// As far as the camera sees, and more of them with the area, so that the streets nearby stay as busy as they were
+void C_traffic_generator::UpdateFarPeople()
+{
+    far_scale = 1.0f;
+    most_active = near_active;
+    if (!g_farPeople || activate_max <= 0.0f)
+        return;
+    float near_range, reach;
+    act_mission->GetScene()->GetActiveCamera()->GetRange(near_range, reach);
+    if (reach > FAR_PEOPLE_REACH)
+        reach = FAR_PEOPLE_REACH;
+    if (reach <= activate_max)
+        return;
+    far_scale = reach / activate_max;
+    most_active = (int)(near_active * far_scale * far_scale);
+    if (most_active > max_active)
+        most_active = max_active;
+    // After loading or a cut to another place the streets there are filled at once, as at the start
+    const S_vector cam = act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
+    if (active && (cam - last_cam).Magnitude2() > 100.0f * 100.0f)
+    {
+        const float gone = max_dist * far_scale;
+        for (int i = 0; i < num_elements; i++)
+            if (elements[i].IsActive() && (elements[i].GetPos() - cam).Magnitude2() > gone * gone)
+                elements[i].Deactivate();
+        first_frame = true;
+    }
+    last_cam = cam;
+}
+
+// From far away they take a while to come near
+bool C_traffic_generator::FewNearby() const
+{
+    int n = 0;
+    for (int i = array.size(); i--;)
+        if (array[i]->IsActive() && array[i]->dist < activate_max * activate_max)
+            n++;
+    return n * 2 < near_active;
+}
+
+int C_traffic_generator::NumSaved() const
+{
+    int n = 0;
+    for (int i = 0; i < num_elements && i < near_elements; i++)
+        if (elements[i].IsActive())
+            n++;
+    return n;
+}
+#endif
+
 // The pedestrians made: the models' counts as set, scaled by ratio_all, each in a random place of the array, the
 // policemen's share scaled by ratio_police
 // FUNCTION: GAME 0x44e500
@@ -591,6 +667,11 @@ void C_traffic_generator::GameInit()
     active = false;
     C_actor::GameInit();
     max_active_orig = max_active;
+#ifdef __APPLE__
+    far_scale = 1.0f;
+    near_elements = near_active = most_active = 0;
+    last_cam = S_vector(0.0f, 0.0f, 0.0f);
+#endif
     max_active = (int)(max_active * ratio_all + 0.5f);
     if (max_active < 1 && ratio_all > 0.05f)
         max_active = 1;
@@ -614,7 +695,22 @@ void C_traffic_generator::GameInit()
             order[a] = order[b];
             order[b] = t;
         }
+#ifdef __APPLE__
+        near_elements = num_elements;
+        near_active = max_active < num_elements ? max_active : num_elements;
+        int extra = 0;
+        if (g_farPeople && near_active && activate_max > 0.0f && activate_max < FAR_PEOPLE_REACH)
+        {
+            max_active = (int)(near_active * (FAR_PEOPLE_REACH / activate_max) * (FAR_PEOPLE_REACH / activate_max));
+            if (max_active > FAR_PEOPLE_MOST)
+                max_active = near_active > FAR_PEOPLE_MOST ? near_active : FAR_PEOPLE_MOST;
+            if (max_active > num_elements)
+                extra = max_active - num_elements;
+        }
+        elements = new C_traffic_element[num_elements + extra];
+#else
         elements = new C_traffic_element[num_elements];
+#endif
         num_elements = 0;
         for (int m = 0; m < num_models; m++)
         {
@@ -628,6 +724,21 @@ void C_traffic_generator::GameInit()
                 num_elements++;
             }
         }
+#ifdef __APPLE__
+        // The rest of the far ones: the same models over again, in the same mix
+        for (; extra; extra--, num_elements++)
+        {
+            int k = order[(num_elements - near_elements) % near_elements];
+            int m = 0;
+            while (k >= model_counts[m])
+                k -= model_counts[m++];
+            elements[num_elements].CreateModel(models[m], this);
+            elements[num_elements].max_dist = max_dist;
+            elements[num_elements].SetMadeHuman(false);
+            if (IS_POLICE_KIND(elements[num_elements].GetModelTypeChar(2)))
+                police++;
+        }
+#endif
         delete[] order;
     }
     police = (int)(police * ratio_police + 0.5f);
@@ -839,7 +950,12 @@ void C_traffic_generator::AI(uint time)
 {
     if (!all_visible)
         return;
+#ifdef __APPLE__
+    UpdateFarPeople();
+    if (active && num_active < most_active)
+#else
     if (active && num_active < max_active)
+#endif
     {
         if (first_frame)
         {
@@ -848,8 +964,13 @@ void C_traffic_generator::AI(uint time)
                 C_traffic_element *e = &elements[i];
                 if (e->IsActive() || !e->GetFrame() || !CanActivate(e, i, police_last) || e->IsMadeHuman())
                     continue;
+#ifdef __APPLE__
+                e->Activate(true, activate_min, activate_max * far_scale);
+                if (num_active >= most_active)
+#else
                 e->Activate(true, activate_min, activate_max);
                 if (num_active >= max_active)
+#endif
                     break;
             }
             first_frame = false;
@@ -861,11 +982,18 @@ void C_traffic_generator::AI(uint time)
             {
                 int i = next_try;
                 spawn_timer = 0;
+#ifdef __APPLE__
+                const float s = far_scale > 1.0f && FewNearby() ? 1.0f : far_scale;
+#endif
                 do
                 {
                     if (!elements[i].IsActive() && elements[i].GetFrame() && !elements[i].IsMadeHuman() &&
                         CanActivate(&elements[i], i, police_last) &&
+#ifdef __APPLE__
+                        elements[i].Activate(false, activate_min * s, activate_max * s))
+#else
                         elements[i].Activate(false, activate_min, activate_max))
+#endif
                         break;
                     i++;
                     if (i >= num_elements)
@@ -1932,7 +2060,7 @@ void C_traffic_element::MavaNaTaxi(uint time)
         Deactivate();
         C_traffic_generator::taxi_timer = 20000;
     }
-    else if (dist > max_dist * max_dist)
+    else if (dist > MAX_DIST_2)
         Deactivate();
 }
 
@@ -2012,7 +2140,7 @@ void C_traffic_element::Tick(uint time)
         // A dead one is taken out once it is out of its range
         if (dead)
         {
-            if (dist > max_dist * max_dist)
+            if (dist > MAX_DIST_2)
             {
                 Deactivate();
                 return;
@@ -2136,7 +2264,7 @@ void C_traffic_element::Tick(uint time)
                 anim_next = ANIM_TRAFFIC_PANIKA_LEH_NAHORU;
                 SetAnim();
             }
-            float r2 = max_dist * max_dist;
+            float r2 = MAX_DIST_2;
             if (dist > r2)
             {
                 Deactivate();
@@ -2222,7 +2350,7 @@ void C_traffic_element::Tick(uint time)
                 Deactivate();
                 return;
             }
-            if (alpha_dir >= 0 && !keep_alive && dist > max_dist * max_dist)
+            if (alpha_dir >= 0 && !keep_alive && dist > MAX_DIST_2)
             {
                 if (visible)
                     alpha_dir = -1;
@@ -3257,7 +3385,11 @@ bool C_traffic_element::ActivateFree(bool both_nets, bool look_ahead)
 // follows, a point on that way (the pedestrian's pos), and whether no pedestrian, no actor and, unless b, not the camera
 // is near it. One inline function: written in Activate, VC6 inlines the vector operations in it, which the original
 // leaves out of line.
+#ifdef __APPLE__
+static inline bool PlaceOk(C_traffic_element *e, bool b, float near_dist)
+#else
 static inline bool PlaceOk(C_traffic_element *e, bool b)
+#endif
 {
     C_web_path *web = act_mission->GetWebPath();
     int start = web->GetNearNode(e->GetPos(), -1.0f, e->GetWebFlags());
@@ -3318,8 +3450,17 @@ static inline bool PlaceOk(C_traffic_element *e, bool b)
         I3D_frame *cam = act_mission->GetScene()->GetActiveCamera();
         S_vector d = cam->GetWorldPos() - e->GetPos();
         d.y = 0.0f;
+#ifdef __APPLE__
+        if (d.Magnitude() < near_dist)
+            return false;
+        // The far pedestrians' generator puts some nearby too, but not before the camera
+        if (e->generator->far_scale > 1.0f && near_dist < kk * e->generator->activate_min * 1.01f &&
+            d.AngleTo(-cam->GetWorldDir()) < PI / 3)
+            return false;
+#else
         if (d.Magnitude() < kk * e->generator->activate_min)
             return false;
+#endif
     }
     return true;
 }
@@ -3366,7 +3507,11 @@ bool C_traffic_element::Activate(bool forced, float near_dist, float far_dist)
     umbrella = NULL;
     waving = false;
     dir = S_vector((float)cos(a), 0.0f, (float)sin(a));
+#ifdef __APPLE__
+    if (PlaceOk(this, forced, near_dist))
+#else
     if (PlaceOk(this, forced))
+#endif
     {
         active = true;
         keep_alive = 2;

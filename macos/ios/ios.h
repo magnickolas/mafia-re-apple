@@ -14,6 +14,7 @@ struct Options {
     bool steadyHeadlights = true;   // lit by the pixel, not by the vertex
     bool softHeadlights = false;  // without the streaks of the original's light
     bool farTraffic = false;      // cars up to 450 m away, and more of them
+    bool farPeople = false;       // pedestrians up to 200 m away, and more of them
     bool farView = false;         // the city drawn up to 600 m away
     bool water = false;           // open water ripples and takes the sky's colour
     bool carReflections = false;  // cars' paint and chrome reflect the map's sky

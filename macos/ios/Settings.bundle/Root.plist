@@ -84,6 +84,12 @@
 		</dict>
 		<dict>
 			<key>Type</key><string>PSToggleSwitchSpecifier</string>
+			<key>Title</key><string>Far pedestrians</string>
+			<key>Key</key><string>far_people</string>
+			<key>DefaultValue</key><false/>
+		</dict>
+		<dict>
+			<key>Type</key><string>PSToggleSwitchSpecifier</string>
 			<key>Title</key><string>Water effects</string>
 			<key>Key</key><string>water</string>
 			<key>DefaultValue</key><false/>

@@ -55,7 +55,7 @@ static NSUserDefaults *defaults() {
         NSUserDefaults *u = NSUserDefaults.standardUserDefaults;
         [u registerDefaults:@{
             @"resolution": @"screen", @"msaa": @4, @"fps": @60, @"movies": @YES,
-            @"airplay": @YES, @"midi_mouse": @YES, @"immortal": @NO, @"moving_eyes": @YES, @"scratches": @YES, @"mods": @YES, @"soft_headlights": @NO, @"steady_headlights": @YES, @"far_view": @NO, @"far_traffic": @NO, @"water": @NO, @"car_reflections": @NO, @"sun_rays": @NO, @"modern_camera_foot": @NO, @"modern_camera_car": @NO,
+            @"airplay": @YES, @"midi_mouse": @YES, @"immortal": @NO, @"moving_eyes": @YES, @"scratches": @YES, @"mods": @YES, @"soft_headlights": @NO, @"steady_headlights": @YES, @"far_view": @NO, @"far_traffic": @NO, @"far_people": @NO, @"water": @NO, @"car_reflections": @NO, @"sun_rays": @NO, @"modern_camera_foot": @NO, @"modern_camera_car": @NO,
             @"reverb": @YES, @"vibration": @YES, @"touch": @"auto",
         }];
         return u;
@@ -94,6 +94,7 @@ Options options() {
     o.steadyHeadlights = [defaults() boolForKey:@"steady_headlights"];
     o.farView = [defaults() boolForKey:@"far_view"];
     o.farTraffic = [defaults() boolForKey:@"far_traffic"];
+    o.farPeople = [defaults() boolForKey:@"far_people"];
     o.water = [defaults() boolForKey:@"water"];
     o.carReflections = [defaults() boolForKey:@"car_reflections"];
     o.sunRays = [defaults() boolForKey:@"sun_rays"];
