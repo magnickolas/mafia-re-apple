@@ -16,6 +16,11 @@
 #include "IGraph/IGraph.h"
 
 #include <string.h>
+#ifdef __APPLE__
+#include "sun.h"
+// A mirror's picture is being drawn (render.cpp)
+extern bool renderCB;
+#endif
 
 // The driver's bias for the shadows (RS_ZBIAS_SHADOW)
 extern int RsZBiasShadow;
@@ -64,6 +69,8 @@ I3D_shadow::I3D_shadow()
 #ifdef __APPLE__
     cast_light = NULL;
     cast_fade = 1.0f;
+    cast_opacity = 0.0f;
+    cast_steady = false;
     cast_time = 0;
     shown = true;
     show_fade = view_fade = 1.0f;
@@ -618,6 +625,50 @@ bool I3D_shadow::UpdateShadowBox()
                             second = f;
                     }
                 }
+#ifdef __APPLE__
+                // By day with --sun-rays it is always there, however much of the light it takes (sunShadows decides how
+                // dark it is where), and only turns as another light gets the strongest: from the sun to a tunnel's lamps.
+                if (g_sunRays && mafia::sunShining()) {
+                    S_vector to = light_dir;
+                    float o = .7f;
+                    if (light && best > sum / 256) {
+                        if (light->ltype == I3DLIGHT_DIRECTIONAL)
+                            to = light->GetWorldDir();
+                        else
+                            to.SetNormalized(wpos - light->GetWorldPos());
+                        const float share = best / sum * best / 3.0f;
+                        o = share < .7f ? .7f : share > 1.0f ? 1.0f : share;
+                    }
+                    const uint now = timeGetTime(), passed = now - cast_time;
+                    const bool fresh = passed > 500 || !cast_steady;
+                    cast_time = now;
+                    // Never flat, which would make it endless, nor straight down, which SetDir can't take
+                    if (to.y > -.6f)
+                        to.y = -.6f;
+                    if (fabs(to.x) + fabs(to.z) < .05f)
+                        to.x += .05f;
+                    to.Normalize();
+                    const float turn = fresh ? 1.0f : 1.0f - (float)exp(passed / -500.0f);
+                    to = light_dir + (to - light_dir) * turn;
+                    to.Normalize();
+                    cast_opacity = fresh ? o : cast_opacity + (o - cast_opacity) * turn;
+                    cast_steady = true;
+                    cast_light = light;
+                    cast_fade = 1.0f;
+                    lights_count = -1;
+                    opacity = cast_opacity * view_fade;
+                    shd_flags = (shd_flags & ~SHDF_NONE) | SHDF_LIGHT_VALID | SHDF_OPACITY_CHANGED;
+                    if (fabs(to.x - light_dir.x) + fabs(to.y - light_dir.y) + fabs(to.z - light_dir.z) > 1e-4f) {
+                        light_dir = to;
+                        S_matrix m;
+                        m.SetDir(light_dir, S_vector(0.0f, 1.0f, 0.0f));
+                        light_matrix.Inverse(m);
+                        shd_flags |= SHDF_DIR_CHANGED;
+                    }
+                    goto placed;
+                }
+                cast_steady = false;
+#endif
                 if (sum < 1.0f / 256)
                     break;
                 if (!light) {
@@ -693,6 +744,9 @@ bool I3D_shadow::UpdateShadowBox()
                 } else
                     shd_flags |= SHDF_LIGHT_VALID;
             }
+#ifdef __APPLE__
+placed:
+#endif
             if (shd_flags & SHDF_LIGHT_VALID && !(shd_flags & (SHDF_DIR_CHANGED | SHDF_VERTS_CHANGED)))
                 return shd_flags & SHDF_NONE ? false : true;
             S_vector pt = verts_w->RotateByMatrix(light_matrix);
@@ -1033,6 +1087,11 @@ void ShadowVisual::ProcessShadow()
         }
         if (own)
             continue;
+#ifdef __APPLE__
+        // Face by face it would leave hard edges on people and cars, which the sun's shade is even on
+        if (g_sunRays && mafia::sunShining() && mafia::isAlive(last))
+            continue;
+#endif
         *rp++ = last;
         if (++num >= MAX_SHADOW_RECEIVERS) {
             dbgPrintf("!! Maximum shadow receivers reached:%d", MAX_SHADOW_RECEIVERS);
@@ -1238,6 +1297,9 @@ void ShadowVisual::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
     setNewZBias(RsZBiasShadow);
     m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+#ifdef __APPLE__
+    m_pD3DDevice8->SetRenderState(D3DRS_SUNSHADE, !renderCB && mafia::sunShining());
+#endif
     if (shadow->shadow_lock == I3DLOCK_RECEIVERS) {
         SetVertexFormat(VF_LVERTEX);
         if (help->texture) {
@@ -1257,6 +1319,9 @@ void ShadowVisual::m_RenderFGroup(RENDER_FG_HELP_STRUCT *help)
             pGlobalIGraph->DrawIndexedPrimitiveList(PT_TRIANGLELIST, num_verts, faces + num_faces * 3, num_faces_t,
                 verts, LS3D_STREAM_LVERTEX);
     }
+#ifdef __APPLE__
+    m_pD3DDevice8->SetRenderState(D3DRS_SUNSHADE, FALSE);
+#endif
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
     m_pD3DDevice8->SetTextureStageState(0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
     m_pD3DDevice8->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);

@@ -12,7 +12,7 @@ struct Stage {
 };
 struct Uniforms {
     float transform[16];  // of the vertices relative to the eye (device.cpp's eyeTransform)
-    float eye[4];
+    float eye[4];           // w: what is solid leaves in the frame's alpha (--sun-rays)
     float viewport[4];
     uint32_t stride, first, screen, color, specular, uv, pairs, factor;
     Stage stage[2];
@@ -33,8 +33,13 @@ struct Sun {  // sun.metal's
     float sun[4];
     float light[4];
     float color[4];
+    float toMap[3][4];      // from the view to the shadows' map: across, down and towards the sun
+    float mapped[4];        // how much the map counts; a texel's size, its depth and width, in metres
 };
+struct SunVertex { float pos[3], uv[2]; };  // pos in the map: -1 to 1, -1 to 1, 0 to 1
+struct SunPart { void *texture; unsigned first, count; };  // with a texture, only what isn't transparent
 
+constexpr unsigned SunShade = 12;   // as srcBlend: only notes the shadow in the alpha
 struct State {
     Uniforms uniforms;
     void *textures[2];
@@ -61,6 +66,8 @@ void clear(bool color, uint32_t argb, bool depth, float z);
 void draw(const State &, Primitive, const void *vertices, unsigned vertexCount,
           const uint16_t *indices, unsigned count);
 void sunRays(const Sun &);
+int sunMapSize();
+void sunMap(const SunVertex *, unsigned count, const SunPart *, unsigned parts);  // before sunRays, which keep it
 void *texture(int width, int height, int levels);
 void upload(void *, int level, int width, int height, const void *bgra);
 void release(void *);

@@ -105,6 +105,9 @@ constant uint k13 [[function_constant(13)]];
 constant uint k14 [[function_constant(14)]];
 constant uint k15 [[function_constant(15)]];
 constant uint k16 [[function_constant(16)]];
+// With --sun-rays the frame's alpha is for sunShadows: 1 outdoors and 0.2 indoors, both less 0.1 in one of the original's
+// shadows, and from 0.6 to 0.3 for what moves from one to the other.
+constant uint mark [[function_constant(17)]];       // 1: solid, 2: one of those shadows
 // The texture stages, or only the first, and the alpha test; blur is added to the textures' level of detail
 float4 combined(constant Uniforms &u, float4 diffuse, float4 coords, texture2d<float> t0, texture2d<float> t1,
                 sampler s0, sampler s1, float blur, bool both = true) {
@@ -141,6 +144,8 @@ float4 fogged(constant Uniforms &u, float4 c, float position, float vertexFog) {
         if (fog == 3) f = (u.fogEnd - z) / max(u.fogEnd - u.fogStart, 0.00001f);
         c.rgb = mix(argb(u.fogColor).rgb, c.rgb, saturate(f));
     }
+    if (mark == 1) c.a = u.eye.w;
+    if (mark == 2) c.a *= 0.1;
     return c;
 }
 fragment float4 shade(Raster v [[stage_in]], constant Uniforms &u [[buffer(0)]],

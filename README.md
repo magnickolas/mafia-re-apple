@@ -136,7 +136,7 @@ Command–Return toggles fullscreen.
 | `--far-traffic` | Cars appear as far away as you can see, up to 450 m, instead of about 150, and there are more of them to fill the distance. Goes well with `--far-view`. Needs a faster processor. |
 | `--water` | Rivers, the harbour and other open water ripple, take the sky's colour at low angles and glint under the sun or the moon. |
 | `--car-reflections` | Cars' paint and chrome reflect the map's own sky, more at low angles, and shine under the sun and in your headlights. Under a roof they reflect the original's picture instead. Driving into or out of a tunnel changes a car's light gradually. |
-| `--sun-rays` | By day, beams of sunlight past roofs and through leaves when the sun is in view, and small shadows from people, posts, trees and walls. Only what is in the picture casts them. Dark clouds, night and rooms have neither. |
+| `--sun-rays` | By day, beams of sunlight past roofs and through leaves when the sun is in view, and shadows from buildings, trees and posts. Those of people and cars are as light, and only a trace in the shade, rooms and tunnels. Dark clouds, night and rooms have neither. |
 | `--modern-camera-foot` | On foot, the mouse moves the camera around Tommy while no crosshair is shown. |
 | `--modern-camera-car` | In a car, the mouse moves the camera around the car. |
 | `--no-reverb` | Play without room reverb. |

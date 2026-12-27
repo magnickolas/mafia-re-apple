@@ -164,6 +164,8 @@ private:
     I3D_light *cast_light;              // the light that casts it, only ever compared with the sector's
     float cast_fade;                    // 0 to 1, across a change of that light
     uint cast_time;
+    float cast_opacity;                 // with --sun-rays by day: before view_fade
+    bool cast_steady;                   // that is so
     bool shown;                         // FadeIn's true, FadeOut's false
     float show_fade;                    // 0 to 1, towards it
     float view_fade;                    // show_fade, less near the end of visible_range

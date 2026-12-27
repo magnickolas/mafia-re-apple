@@ -1,5 +1,6 @@
 #include "display.h"
 #include "shader.h"
+#include "sun.h"
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
 #import <ImageIO/ImageIO.h>
@@ -29,6 +30,9 @@ id<MTLDevice> gpu;
 id<MTLCommandQueue> queue;
 id<MTLLibrary> shaders;
 id<MTLTexture> color, depth, white, msColor, msDepth;
+id<MTLTexture> sunFar;  // the shadows' map
+id<MTLRenderPipelineState> sunCasters[2];
+id<MTLDepthStencilState> sunNearest;
 id<MTLTexture> sunShade, sunBeam;  // --sun-rays' own pictures, made with its first use
 id<MTLRenderPipelineState> sunPasses[3];
 int samples;
@@ -166,10 +170,11 @@ MTLBlendFactor blend(unsigned factor) {
     return factor < std::size(factors) ? factors[factor] : MTLBlendFactorOne;
 }
 // The pixel shader for these settings, or for any
-id<MTLFunction> shade(const Settings *settings, Kind kind) {
+id<MTLFunction> shade(const Settings *settings, Kind kind, uint32_t mark) {
     auto values = [MTLFunctionConstantValues new];
     const bool fixed = settings;
     [values setConstantValue:&fixed type:MTLDataTypeBool atIndex:0];
+    [values setConstantValue:&mark type:MTLDataTypeUInt atIndex:17];
     const Settings any{};
     [values setConstantValues:(settings ? *settings : any).data() + 1 type:MTLDataTypeUInt withRange:NSMakeRange(1, 16)];
     NSError *error = nil;
@@ -180,7 +185,7 @@ id<MTLFunction> shade(const Settings *settings, Kind kind) {
 MTLRenderPipelineDescriptor *describe(unsigned src, unsigned dst, bool display, const Settings *settings, Kind kind = Plain) {
     auto p = [MTLRenderPipelineDescriptor new];
     p.vertexFunction = [shaders newFunctionWithName:display ? @"fullscreen" : vertexShaders[kind]];
-    p.fragmentFunction = display ? [shaders newFunctionWithName:@"display"] : shade(settings, kind);
+    p.fragmentFunction = display ? [shaders newFunctionWithName:@"display"] : shade(settings, kind, !g_sunRays ? 0 : !src ? 1 : src == SunShade ? 2 : 0);
     p.colorAttachments[0].pixelFormat = format;
     if (!display) {
         p.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
@@ -191,6 +196,16 @@ MTLRenderPipelineDescriptor *describe(unsigned src, unsigned dst, bool display, 
         a.blendingEnabled = YES;
         a.sourceRGBBlendFactor = a.sourceAlphaBlendFactor = blend(src);
         a.destinationRGBBlendFactor = a.destinationAlphaBlendFactor = blend(dst);
+        // The frame's alpha (fixed.metal) stays that of what is behind. Shadows are taken from it.
+        if (g_sunRays) {
+            a.sourceAlphaBlendFactor = MTLBlendFactorZero;
+            a.destinationAlphaBlendFactor = MTLBlendFactorOne;
+            if (src == SunShade) {
+                a.writeMask = MTLColorWriteMaskAlpha;
+                a.alphaBlendOperation = MTLBlendOperationReverseSubtract;
+                a.sourceAlphaBlendFactor = a.destinationAlphaBlendFactor = MTLBlendFactorOne;
+            }
+        }
     }
     return p;
 }
@@ -352,7 +367,9 @@ void stop() {
         variants.clear();
         samplers.clear();
         depthStates.clear();
-        white = color = depth = msColor = msDepth = sunShade = sunBeam = nil;
+        white = color = depth = msColor = msDepth = sunShade = sunBeam = sunFar = nil;
+        sunCasters[0] = sunCasters[1] = nil;
+        sunNearest = nil;
         for (auto &p : sunPasses) p = nil;
         blit = nil;
 #if TARGET_OS_IPHONE
@@ -487,6 +504,49 @@ void draw(const State &s, Primitive primitive, const void *vertices, unsigned ve
         }
     }
 }
+int sunMapSize() { return TARGET_OS_IPHONE ? 2048 : 4096; }
+void sunMap(const SunVertex *vertices, unsigned count, const SunPart *parts, unsigned partCount) {
+    @autoreleasepool {
+        if (!sunFar) {
+            sunFar = makeTexture(sunMapSize(), sunMapSize(), 1, MTLPixelFormatDepth16Unorm,
+                                 MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
+            for (int i = 0; i < 2; ++i) {
+                auto p = [MTLRenderPipelineDescriptor new];
+                p.vertexFunction = [shaders newFunctionWithName:@"sunCaster"];
+                p.fragmentFunction = i ? [shaders newFunctionWithName:@"sunHoles"] : nil;
+                p.depthAttachmentPixelFormat = MTLPixelFormatDepth16Unorm;
+                NSError *error = nil;
+                sunCasters[i] = [gpu newRenderPipelineStateWithDescriptor:p error:&error];
+                if (!sunCasters[i]) throw std::runtime_error(error.localizedDescription.UTF8String);
+            }
+            auto d = [MTLDepthStencilDescriptor new];
+            d.depthCompareFunction = MTLCompareFunctionGreater;  // the nearest to the sun
+            d.depthWriteEnabled = YES;
+            sunNearest = [gpu newDepthStencilStateWithDescriptor:d];
+        }
+        begin();
+        endPass();
+        // Its own buffer, freed with the frame: it's seldom needed
+        id<MTLBuffer> buffer = count ? [gpu newBufferWithBytes:vertices length:count * sizeof(*vertices)
+                                                       options:MTLResourceStorageModeShared] : nil;
+        if (count && !buffer) throw std::bad_alloc();
+        auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
+        pass.depthAttachment.texture = sunFar;
+        pass.depthAttachment.loadAction = MTLLoadActionClear;
+        pass.depthAttachment.clearDepth = 0;
+        pass.depthAttachment.storeAction = MTLStoreActionStore;
+        auto e = [commands renderCommandEncoderWithDescriptor:pass];
+        [e setDepthStencilState:sunNearest];
+        [e setDepthClipMode:MTLDepthClipModeClamp];
+        [e setVertexBuffer:buffer offset:0 atIndex:0];
+        for (unsigned i = 0; i < partCount; ++i) {
+            [e setRenderPipelineState:sunCasters[parts[i].texture ? 1 : 0]];
+            if (parts[i].texture) [e setFragmentTexture:(__bridge id<MTLTexture>)parts[i].texture atIndex:0];
+            [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:parts[i].first vertexCount:parts[i].count];
+        }
+        [e endEncoding];
+    }
+}
 void sunRays(const Sun &s) {
     @autoreleasepool {
         if (!sunShade) {
@@ -531,6 +591,7 @@ void sunRays(const Sun &s) {
             [e setFragmentBytes:size length:sizeof(size) atIndex:1];
             [e setFragmentTexture:depth atIndex:0];
             [e setFragmentTexture:color atIndex:1];
+            [e setFragmentTexture:sunFar ?: depth atIndex:2];
             [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
             [e endEncoding];
         }

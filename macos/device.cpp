@@ -1,6 +1,7 @@
 #include <d3d8.h>
 #include "host.h"
 #include "display.h"
+#include "sun.h"
 #include "water.h"
 #include "cars.h"
 #include <algorithm>
@@ -351,6 +352,8 @@ struct IDirect3DDevice8::Context {
         metal::State s = {};
         auto &u = s.uniforms;
         eyeTransform(world, view, projection, u.eye, u.transform);
+        const float indoors = asFloat(r[D3DRS_INDOORS]);
+        u.eye[3] = indoors >= 2 ? .3f + .3f * (3 - indoors) : indoors >= 1 ? .2f : indoors > 0 ? .3f + .3f * (1 - indoors) : 1;
         u.viewport[0] = viewport.X;
         u.viewport[1] = viewport.Y;
         u.viewport[2] = viewport.Width;
@@ -389,6 +392,7 @@ struct IDirect3DDevice8::Context {
         if (r[D3DRS_ALPHABLENDENABLE]) {
             s.srcBlend = r[D3DRS_SRCBLEND];
             s.dstBlend = r[D3DRS_DESTBLEND];
+            if (r[D3DRS_SUNSHADE]) s.srcBlend = metal::SunShade;
         }
         s.depthTest = r[D3DRS_ZENABLE] ? r[D3DRS_ZFUNC] : DWORD(D3DCMP_ALWAYS);
         s.depthWrite = r[D3DRS_ZENABLE] && r[D3DRS_ZWRITEENABLE];
@@ -553,7 +557,8 @@ HRESULT IDirect3DDevice8::ApplyStateBlock(DWORD) {
     return S_OK;
 }
 HRESULT IDirect3DDevice8::DeleteStateBlock(DWORD) { return S_OK; }
-void IDirect3DDevice8::SunRays(const float sun[3], const float light[3], const float color[3], float strength) {
+void IDirect3DDevice8::SunRays(const float sun[3], const float light[3], const float color[3], float strength,
+                               const mafia::SunMap &map) {
     const auto &view = ctx->view.m, &projection = ctx->projection.m;
     const auto &v = ctx->viewport;
     metal::Sun s = {{float(v.X), float(v.Y), float(v.Width), float(v.Height)},
@@ -572,6 +577,39 @@ void IDirect3DDevice8::SunRays(const float sun[3], const float light[3], const f
     s.light[3] = seen(light, s.light);
     std::copy_n(color, 3, s.color);
     s.sun[3] = strength;
+    if (map.on) {
+        const float *axes[] = {map.across, map.down, map.towards};
+        const float scale[] = {.5f / map.reach, .5f / map.reach, .5f / map.deep};
+        for (int k=0; k<3; ++k) {
+            double from = .5;
+            for (int j=0; j<3; ++j) {
+                double axis = 0, middle = view[3][j];
+                for (int i=0; i<3; ++i) {
+                    axis += double(axes[k][i]) * view[i][j];
+                    middle += double(map.middle[i]) * view[i][j];
+                }
+                s.toMap[k][j] = float(axis * scale[k]);
+                from -= axis * middle * scale[k];
+            }
+            s.toMap[k][3] = float(from);
+        }
+        s.mapped[0] = 1;
+        s.mapped[1] = 2 * map.reach / metal::sunMapSize();
+        s.mapped[2] = 2 * map.deep;
+        s.mapped[3] = 2 * map.reach;
+    }
+    if (map.fresh) {
+        std::vector<metal::SunPart> parts;
+        std::vector<metal::SunVertex> vertices;
+        for (const auto &p : map.parts) {
+            if (p.vertices.empty()) continue;
+            parts.push_back({p.texture ? prepare(p.texture) : nullptr, unsigned(vertices.size()), unsigned(p.vertices.size())});
+            for (const auto &v : p.vertices)
+                vertices.push_back({{v.pos[0] / map.reach, -v.pos[1] / map.reach, .5f + .5f * v.pos[2] / map.deep},
+                                    {v.uv[0], v.uv[1]}});
+        }
+        metal::sunMap(vertices.data(), vertices.size(), parts.data(), parts.size());
+    }
     metal::sunRays(s);
 }
 HRESULT IDirect3DDevice8::BeginScene() { return S_OK; }

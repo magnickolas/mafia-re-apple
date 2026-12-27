@@ -955,6 +955,17 @@ static void RenderWater(RENDER_FG_HELP_STRUCT *rfg)
 }
 #endif
 
+#ifdef __APPLE__
+// For the sun's shadows (mafia::sunRays): whether what is drawn next is in a room or tunnel
+static void MarkIndoors(const RENDER_FG_HELP_STRUCT *rfg)
+{
+    if (!g_sunRays)
+        return;
+    const float in = rfg && !renderCB ? mafia::indoors(rfg->vis, rfg->sector) : 0.0f;
+    m_pD3DDevice8->SetRenderState(D3DRS_INDOORS, *(const DWORD *)&in);
+}
+#endif
+
 // Draws the queued face groups in their sorted order: the opaque ones first, then the weather, then the transparent
 // ones from the last back, then the weather again, each in its sector's fog (PS2 name; inlined everywhere)
 inline void I3D_driver::m_DrawAllSortedFG()
@@ -996,6 +1007,7 @@ inline void I3D_driver::m_DrawAllSortedFG()
         setNewZBias(rfg->vis->vis_flags & VISF_ZBIAS ? 2 : 0);
 #ifdef __APPLE__
         m_pD3DDevice8->SetRenderState(D3DRS_OBJECT_PART, PartOf(AddFGHlpStruct.sort[i]));
+        MarkIndoors(rfg);
         if (g_waterEffects && mafia::isWater(rfg->texture)) {
             RenderWater(rfg);
             continue;
@@ -1005,6 +1017,7 @@ inline void I3D_driver::m_DrawAllSortedFG()
     }
 #ifdef __APPLE__
     m_pD3DDevice8->SetRenderState(D3DRS_OBJECT_PART, 0);
+    MarkIndoors(NULL);
 #endif
     if (GlobalDrawWeather && !renderCB)
         pCurrentScene->m_RenderWeatherSystem();

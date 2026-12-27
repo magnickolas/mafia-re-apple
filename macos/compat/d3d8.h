@@ -51,6 +51,10 @@ constexpr D3DRENDERSTATETYPE D3DRS_WATER = D3DRENDERSTATETYPE(254);
 constexpr D3DRENDERSTATETYPE D3DRS_SPOTS = D3DRENDERSTATETYPE(253);
 // Another: what is drawn is a vehicle's paint or chrome, with mafia::spotNormals (--car-reflections)
 constexpr D3DRENDERSTATETYPE D3DRS_CAR = D3DRENDERSTATETYPE(252);
+// Another: what is drawn is a shadow, which is only noted for SunRays to lay on with the buildings' (--sun-rays)
+constexpr D3DRENDERSTATETYPE D3DRS_SUNSHADE = D3DRENDERSTATETYPE(251);
+// Another: how far what is drawn is out of the sun's reach, in a room or tunnel: 0 to 1, a float's bits (--sun-rays)
+constexpr D3DRENDERSTATETYPE D3DRS_INDOORS = D3DRENDERSTATETYPE(250);
 
 struct IDirect3DTexture8 : D3DResource {
     std::vector<IDirect3DSurface8 *> levels;
@@ -67,6 +71,7 @@ struct IDirect3DTexture8 : D3DResource {
 };
 using IDirect3DBaseTexture8 = IDirect3DTexture8;
 
+namespace mafia { struct SunMap; }
 struct IDirect3DDevice8 : D3DResource {
     struct Context;
     Context *ctx;
@@ -100,7 +105,7 @@ struct IDirect3DDevice8 : D3DResource {
     HRESULT Clear(DWORD, const D3DRECT *, DWORD, D3DCOLOR, float, DWORD);
     HRESULT Present(const RECT *, const RECT *, HWND, const void *);
     // Not Direct3D's: lays --sun-rays over what is drawn so far, seen with the current view and projection
-    void SunRays(const float sun[3], const float light[3], const float color[3], float strength);
+    void SunRays(const float sun[3], const float light[3], const float color[3], float strength, const mafia::SunMap &);
     HRESULT CopyRects(IDirect3DSurface8 *, const RECT *, UINT, IDirect3DSurface8 *, const POINT *);
     HRESULT UpdateTexture(IDirect3DTexture8 *, IDirect3DTexture8 *);
     HRESULT GetRenderTarget(IDirect3DSurface8 **);
