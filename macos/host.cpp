@@ -16,6 +16,7 @@
 #if TARGET_OS_IPHONE
 #include "ios/ios.h"
 #include "ios/touch.h"
+#include <CoreFoundation/CoreFoundation.h>
 #endif
 
 namespace mafia {
@@ -167,9 +168,34 @@ static void displayChanged() {
 
 void resetFrameClock() { tickNS = SDL_GetTicksNS(); }
 
-unsigned nextFrameTime(unsigned maximum) {
+#if TARGET_OS_IPHONE
+// iOS hands touches over while the main thread's run loop runs, and SDL runs it for a few microseconds a frame. That is
+// too little when the frames take all the time there is: touches then arrive late, or seconds later all at once. Give
+// it the frame's spare time instead of sleeping, and a little even when the frame is late.
+static void serveTouches(Uint64 until) {
+    until = std::max(until, SDL_GetTicksNS() + 2000000);
+    for (Uint64 now; (now = SDL_GetTicksNS()) + 500000 < until;) {
+        auto result = CFRunLoopRunInMode(kCFRunLoopDefaultMode, (until - now - 500000) / 1e9, true);
+        if (result == kCFRunLoopRunFinished || result == kCFRunLoopRunStopped) break;
+    }
+}
+// Touches that still come late, for airplay.txt: at most one line a second
+static void noteLateTouch(Uint64 happened) {
+    static Uint64 noted;
     const Uint64 now = SDL_GetTicksNS();
+    if (now < happened + 150000000 || now < noted + 1000000000) return;
+    noted = now;
+    char line[80];
+    snprintf(line, sizeof(line), "a touch arrived %u ms late", unsigned((now - happened) / 1000000));
+    ios::trace(line);
+}
+#endif
+unsigned nextFrameTime(unsigned maximum) {
     Uint64 next = tickNS + intervalNS;
+#if TARGET_OS_IPHONE
+    serveTouches(next);
+#endif
+    const Uint64 now = SDL_GetTicksNS();
     if (next > now)
         SDL_DelayPrecise(next - now);
     else
@@ -314,6 +340,7 @@ void events(unsigned &lastKey, unsigned &lastChar, unsigned *chars, unsigned siz
         case SDL_EVENT_FINGER_CANCELED: {
 #if TARGET_OS_IPHONE
             if (e.type == SDL_EVENT_FINGER_DOWN) tapFlag = true;
+            noteLateTouch(e.tfinger.timestamp);
             if (!window) break;
             int w = 0, h = 0;
             SDL_GetWindowSize(window, &w, &h);

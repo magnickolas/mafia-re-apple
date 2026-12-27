@@ -417,6 +417,7 @@ void finger(Phase phase, uintptr_t id, float x, float y, float w, float h, CGRec
     if (controller && touchpadActive()) { padFinger(phase, id, CGPointMake(x, y), w); return; }
     if (mafia::cutscenePlaying) {
         if (phase == down) skipTapped = true;
+        if (phase == up && fingers.erase(id)) dirty = true;  // held since before it
         return;
     }
     ensureLayout(w, h, safe, controller);
