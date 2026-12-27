@@ -5,6 +5,8 @@ comment gives its range, its order and what is open in it. Addresses are in `tar
 LS3DF` reads the table's Range and File columns and reports, file by file, what is left before the file matches the
 original.
 
+The `tools/` and `target/` named here are the [decompilation](https://github.com/Marvisak/mafia-re)'s: this repository has neither.
+
 ## Method
 
 - **The initializer table.** `.CRT$XCU` (`0x100a6004–0x100a61bc`) lists every dynamic initializer (`$E`) in link

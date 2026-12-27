@@ -1,5 +1,3 @@
-# The Windows targets preserve the original compiler and linker layout. Native
-# builds share their sources, but have no PE post-link steps or SDK dependencies.
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_OBJCXX_STANDARD 17)
 set(CMAKE_CXX_EXTENSIONS OFF)

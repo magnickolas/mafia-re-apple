@@ -1,24 +1,4 @@
-[submodule "3rdparty/msvc600_sp5_vcpp"]
-	path = 3rdparty/msvc600_sp5_vcpp
-	url = https://github.com/archaic-msvc/msvc600_sp5_vcpp.git
-	shallow = true
-[submodule "3rdparty/msvc600"]
-	path = 3rdparty/msvc600
-	url = https://github.com/archaic-msvc/msvc600.git
-	shallow = true
-[submodule "3rdparty/dx8sdk"]
-	path = 3rdparty/dx8sdk
-	url = https://github.com/Marvisak/dx8sdk.git
-	shallow = true
 [submodule "3rdparty/dx81sdk"]
 	path = 3rdparty/dx81sdk
 	url = https://github.com/Marvisak/dx81sdk.git
-	shallow = true
-[submodule "3rdparty/msvc900_sp1"]
-	path = 3rdparty/msvc900_sp1
-	url = https://github.com/Marvisak/msvc900_sp1.git
-	shallow = true
-[submodule "3rdparty/msvc600_sp5"]
-	path = 3rdparty/msvc600_sp5
-	url = https://github.com/archaic-msvc/msvc600_sp5.git
 	shallow = true

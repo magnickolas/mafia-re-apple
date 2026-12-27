@@ -5,6 +5,8 @@ its order and what is left in it. Addresses are in `target/Game.orig.exe`. The t
 folders; `game/CMakeLists.txt` lists them in this order. `tools/filestatus.py GAME` reads the table's Range and File
 columns and reports, file by file, what is left before the file matches the original.
 
+The `tools/` and `target/` named here are the [decompilation](https://github.com/Marvisak/mafia-re)'s: this repository has neither.
+
 ## Method
 
 - **The marker.** Every game file includes `<string>`, which gives it a guarded initializer of the template static

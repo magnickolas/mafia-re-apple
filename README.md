@@ -88,7 +88,7 @@ for macOS 11 and later, with its own LGPL FFmpeg that has only the decoders the 
 ```sh
 SDK=macosx macos/ios/deps.sh                     # once: libraries into build/macos-deps
 cmake -S . -B build/macos-dist -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
-  -DMAFIA_DEPS_PREFIX=$PWD/build/macos-deps/prefix -DBUILD_TESTING=OFF
+  -DMAFIA_DEPS_PREFIX=$PWD/build/macos-deps/prefix
 cmake --build build/macos-dist --target app      # build/macos-dist/Mafia.app
 ```
 
@@ -172,7 +172,7 @@ OpenAL Soft and a trimmed FFmpeg for the device.
 ```sh
 ./macos/ios/deps.sh
 cmake -S . -B build/ios -G Ninja -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_ARCHITECTURES=arm64 \
-  -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_BUILD_TYPE=Release
 cmake --build build/ios --target ipa
 ```
 

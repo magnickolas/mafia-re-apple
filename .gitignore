@@ -1,12 +1,6 @@
 build/
 /assets/
-target/
-.vs/
-out/
-CMakeSettings.json
 .venv/
-reccmp-user.yml
-reccmp-build.yml
 __pycache__/
 CLAUDE.md
 opencode.jsonc
