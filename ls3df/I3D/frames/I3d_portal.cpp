@@ -184,10 +184,17 @@ inline const float &I3D_camera::GetNCP() const
     return ncp;
 }
 
+#ifdef __APPLE__
+inline float I3D_camera::GetFCP() const
+{
+    return GetDrawFCP();
+}
+#else
 inline const float &I3D_camera::GetFCP() const
 {
     return fcp;
 }
+#endif
 
 // The frames of the sector's hierarchy against the view: their spheres against the near and far distances and the
 // side planes, then the boxes of those that cross a side plane against it. A visual in the view goes onto the sector's

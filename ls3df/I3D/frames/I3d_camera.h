@@ -3,6 +3,11 @@
 #include "I3D/I3d_common.h"
 #include "I3D/frames/I3d_frame.h"
 
+#ifdef __APPLE__
+extern bool g_farView;                  // game/mission/Mission.cpp
+#define FAR_VIEW_RANGE 600.0f           // what the camera sees in the city with it
+#endif
+
 // A camera (PS2 I3D_camera, 0x4f4 bytes on PC; I3d_camera.cpp). Besides the view it projects the scene's backdrop (with
 // the scene's backdrop range) and things near the viewer (the near field of view and range, PS2's SetNearFOV and
 // SetNearRange). Names are Insanity3D's where it has the member (fov_a, ncp, fcp, ortho_scale, m_view, m_proj; the
@@ -43,7 +48,11 @@ public:
     float GetAspectRatio() const;
     // H&D Deluxe's names: the clipping planes, read by the portal walk's occluder test (defined in I3d_portal.cpp)
     const float &GetNCP() const;
+#ifdef __APPLE__
+    float GetFCP() const;               // GetDrawFCP's
+#else
     const float &GetFCP() const;
+#endif
     // The game's (Insanity3D's name): C_game::CheatKey's, whose push of near1 goes through the FPU as an inline
     // function's result does
     void GetRange(float &near1, float &far1) const
@@ -54,6 +63,11 @@ public:
 
     float fov_a;                        // 0x140, the field of view
     float ncp, fcp;                     // 0x144, the clipping planes
+#ifdef __APPLE__
+    // Where the drawing ends. The plane turns with the camera and cuts buildings in the fog, which show against the sky:
+    // with --far-view it is behind the farthest of the city's blocks, and only the fog ends at fcp.
+    float GetDrawFCP() const { return g_farView && fcp == FAR_VIEW_RANGE ? fcp * 2.0f : fcp; }
+#endif
     float near_fov_a;                   // 0x14c, the near projection's
     float near_ncp, near_fcp;           // 0x150
     float aspect_ratio;                 // 0x158, the screen's width / height

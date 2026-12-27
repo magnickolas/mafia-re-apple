@@ -127,6 +127,9 @@ void I3D_camera::UpdateProjMatrix()
         float h = w * aspect_ratio;
         m_proj(0, 0) = w;
         m_proj(1, 1) = h;
+#ifdef __APPLE__
+        const float fcp = GetDrawFCP();
+#endif
         float q = fcp / (fcp - ncp);
         m_proj(2, 2) = q;
         m_proj(2, 3) = 1.0f;

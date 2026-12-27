@@ -1762,8 +1762,8 @@ void C_mission::UpdateSettings()
         {
             float near_range, far_range;
             cam->GetRange(near_range, far_range);
-            if (far_range < 600.0f)
-                cam->SetRange(near_range, 600.0f);
+            if (far_range < FAR_VIEW_RANGE)
+                cam->SetRange(near_range, FAR_VIEW_RANGE);
         }
 #endif
         cam->Update();
