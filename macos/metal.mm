@@ -19,6 +19,7 @@
 #include <memory>
 #include <mutex>
 #include <stdexcept>
+#include <deque>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -136,6 +137,11 @@ struct Frame {
 };
 std::array<Frame, 3> frames;
 size_t current;
+uint64_t submitted;
+// Small textures given back, such as the shadows', which are drawn anew each frame: for the next of the same size once
+// no frame in flight can still read them.
+struct Spare { id<MTLTexture> texture; uint64_t since; };
+std::deque<Spare> spares;
 Frame &frame() { return frames[current]; }
 void begin() {
     if (commands) return;
@@ -155,6 +161,7 @@ void submit() {
     frame().pending = commands;
     commands = nil;
     current = (current + 1) % frames.size();
+    ++submitted;
 }
 void sync() {
     submit();
@@ -363,6 +370,7 @@ void stop() {
     @autoreleasepool {
         sync();
         for (auto &f : frames) f.chunks.clear();
+        spares.clear();
         pipelines.clear();
         variants.clear();
         samplers.clear();
@@ -388,6 +396,13 @@ void stop() {
 }
 void *texture(int w, int h, int levels) {
     @autoreleasepool {
+        // begin has waited for the frame before the last ones, whose number is submitted - frames.size()
+        for (auto s = spares.begin(); s != spares.end() && s->since + frames.size() < submitted; ++s)
+            if (int(s->texture.width) == w && int(s->texture.height) == h && int(s->texture.mipmapLevelCount) == levels) {
+                auto t = s->texture;
+                spares.erase(s);
+                return (__bridge_retained void *)t;
+            }
         return (__bridge_retained void *)makeTexture(w, h, levels, format, MTLTextureUsageShaderRead);
     }
 }
@@ -395,7 +410,15 @@ void upload(void *handle, int level, int w, int h, const void *bgra) {
     auto t = (__bridge id<MTLTexture>)handle;
     [t replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:level withBytes:bgra bytesPerRow:w*4];
 }
-void release(void *handle) { if (handle) CFRelease(handle); }
+void release(void *handle) {
+    if (!handle) return;
+    @autoreleasepool {
+        auto t = (__bridge_transfer id<MTLTexture>)handle;
+        if (!gpu || t.width > 128 || t.height > 128) return;
+        spares.push_back({t, submitted});
+        if (spares.size() > 512) spares.pop_front();
+    }
+}
 void gamma(const uint16_t *r, const uint16_t *g, const uint16_t *b) {
     for (int i = 0; i < 256; ++i) {
         curve[i] = r[i] / 65535.f;

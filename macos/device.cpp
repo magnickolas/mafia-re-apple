@@ -99,7 +99,14 @@ void *prepare(IDirect3DTexture8 *t) {
         const BYTE *data = s->bytes.data();
         if (d.Format != D3DFMT_A8R8G8B8) {
             pixels.resize(d.Width*d.Height);
-            for (size_t i = 0; i < pixels.size(); ++i) pixels[i] = argb(d.Format, data, i);
+            if (d.Format == D3DFMT_A4R4G4B4) {  // the shadows', new each frame
+                auto *in = reinterpret_cast<const uint16_t *>(data);
+                for (size_t i = 0; i < pixels.size(); ++i) {
+                    const uint32_t v = in[i];
+                    pixels[i] = ((v & 0xf000) << 12 | (v & 0xf00) << 8 | (v & 0xf0) << 4 | (v & 15)) * 17;
+                }
+            } else
+                for (size_t i = 0; i < pixels.size(); ++i) pixels[i] = argb(d.Format, data, i);
             data = reinterpret_cast<const BYTE *>(pixels.data());
         }
         if (!t->soft)
