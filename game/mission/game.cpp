@@ -58,6 +58,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 
 #include "I3D/I3D.h"
 #include "IGraph/IGraph.h"
@@ -150,13 +153,21 @@ inline void C_game::TickShadows(uint time)
     }
     qsort(&(*list)[0], list->size(), sizeof(S_shadow_item),
         (int (__cdecl *)(const void *, const void *))CompareShadows);
+#ifdef __APPLE__
+    int count = act_mission->GetOptions().GetShadowCount();
+#if !TARGET_OS_IPHONE
+    // The highest setting's 15 are too few for the streets --far-traffic and --far-people fill
+    if (count == 15 && (humans ? g_farPeople : g_farTraffic))
+        count = 40;
+#endif
+#endif
     for (i = list->size(); i--;)
     {
 #ifdef __APPLE__
         // The original compares with the menu's choice, 0 to 5, where the options keep the count meant for it, up to 15;
         // and its shadows come and go at once. One with a frame to replace still does.
         S_shadow_item &it = (*list)[i];
-        bool wanted = i < act_mission->GetOptions().GetShadowCount();
+        bool wanted = i < count;
         if (!it.replaced_frame)
         {
             if (wanted)
