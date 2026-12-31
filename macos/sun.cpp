@@ -14,6 +14,7 @@ bool g_sunRays = false;
 namespace mafia {
 namespace {
 SunMap map;
+bool turning;       // sunCasterTurned since the map was drawn
 float shining;      // how strong the sun was in the last picture, 0 without --sun-rays
 
 // What moves has the game's own shadows: people, who have joints, vehicles, which have wheels,
@@ -98,7 +99,8 @@ void collect(I3D_frame *frame, bool top) {
         if (frame->GetType() != FRAME_SECTOR) collect(frame->m_pChild, false);
     }
 }
-// Drawn again as the camera gets away from its middle, and now and then for what was opened, loaded or broken since
+// Drawn again as the camera gets away from its middle, and now and then for what was opened, loaded or broken since.
+// Sooner while a bridge's leaf turns, or it would lie in the shadow of where it was.
 void updateMap(I3D_scene *scene, const float light[3]) {
     static I3D_scene *last;
     static int time;
@@ -109,9 +111,10 @@ void updateMap(I3D_scene *scene, const float light[3]) {
     const S_vector eye = scene->current_camera->GetWorldPos(), towards(light[0], light[1], light[2]);
     const bool turned = towards.Dot(S_vector(map.towards[0], map.towards[1], map.towards[2])) < .99999f;
     const int passed = driverTickTime - time;
-    if (last == scene && !turned && passed >= 0 && passed < 2000 && (eye - at).Magnitude() < 20) return;
+    if (last == scene && !turned && passed >= 0 && passed < (turning ? 100 : 2000) && (eye - at).Magnitude() < 20) return;
     last = scene;
     time = driverTickTime;
+    turning = false;
     at = eye;
     S_vector across = towards.Cross(std::fabs(towards.y) < .99f ? S_vector(0.0f, 1.0f, 0.0f) : S_vector(1.0f, 0.0f, 0.0f));
     across.Normalize();
@@ -162,6 +165,10 @@ float indoors(I3D_frame *part, I3D_sector *sector) {
 }
 
 bool sunShining() { return shining > 0; }
+void sunCasterTurned(I3D_frame *frame) {
+    const S_vector away = frame->GetWorldPos() - S_vector(map.middle[0], map.middle[1], map.middle[2]);
+    if (map.on && away.Magnitude() < 1.5f * map.reach) turning = true;
+}
 
 void sunRays(I3D_scene *scene) {
     shining = 0;

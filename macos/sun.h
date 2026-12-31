@@ -25,5 +25,6 @@ struct SunMap {
 float indoors(I3D_frame *, I3D_sector *);
 bool isAlive(I3D_frame *);  // a person's or vehicle's, by the last picture
 bool sunShining();          // sunRays are to lay the game's own shadows on, one with the buildings'
+void sunCasterTurned(I3D_frame *);   // a bridge's leaf, which moves without being a model: the map has to keep up with it
 void sunRays(I3D_scene *);      // after the scene, before what is drawn over it
 }

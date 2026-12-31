@@ -12,6 +12,7 @@
 #include "I3D_cache.h"
 #include "mission/Mission.h"
 #include "rw_data.h"
+#include "sun.h"
 #include "tools.h"
 #include "vehicles/C_trf_c.h"
 
@@ -251,6 +252,8 @@ void C_bridge::AI(uint time)
         }
         frame->Update();
         other_frame->Update();
+        mafia::sunCasterTurned(frame);
+        mafia::sunCasterTurned(other_frame);
         last_angle = angle;
     }
 }
