@@ -48,6 +48,7 @@
 #include "ui/g_loadsave.h"
 #include "ui/g_m_func.h"
 #include "ui/g_indicators.h"
+#include "ui/gps_radar.h"
 #include "ui/Load_progress.h"
 #include "C_chunk.h"
 #include "C_fstr.h"
@@ -532,6 +533,7 @@ void C_mission::Close()
         web_path->ClearNode();
     if (roads)
         roads->Clear();
+    gps_radar::Reset();
     DelActors();
     anim_models.clear();
     base_cache.Close();

@@ -14,6 +14,7 @@
 #include "mission/game.h"
 #include "ui/g_loadsave.h"
 #include "ui/g_textdb.h"
+#include "ui/gps_radar.h"
 #include "vehicles/C_car.h"
 
 #include <stdio.h>
@@ -59,6 +60,9 @@ static bool InCountry()
 // DXS_ZFUNC's values (the names are ours)
 #define ZFUNC_ALWAYS 0
 #define ZFUNC_LESS_EQUAL 1
+
+// The height of the distance under the port's GPS radar
+#define GPS_RADAR_TEXT 16.0f
 
 // race_start_flag and race_start_flag_last when no light shows (the name is ours)
 #define RACE_START_HIDDEN 0xff
@@ -2993,7 +2997,7 @@ void G_IndicatorsClass::DrawAll()
             y += mission_help.size() * h * .5f;
             // Tall blocks of help text can otherwise start behind the radar.
             if (show_flags & INDF_RADAR) {
-                float belowRadar = screen_scale.y * (29 + 144 + 6);
+                float belowRadar = screen_scale.y * (29 + 144 + 6 + (g_gpsRadar && gps_radar::Distance() >= 0 ? GPS_RADAR_TEXT : 0));
                 y = min(screen_size.y - h, max(y, belowRadar + (mission_help.size() - 1) * h));
             }
             for (G_MISubtitleStruct *s = VectorEnd(mission_help); s > VectorData(mission_help);)
@@ -3013,7 +3017,9 @@ void G_IndicatorsClass::DrawAll()
     if (!(show_flags & (INDF_MENU | INDF_CUTSCENE)))
     {
         // The radar: the cars, the things and the road's edges around the player's car (or the camera), turned with the
-        // camera, inside radarclp.bmp's frame
+        // camera, inside radarclp.bmp's frame.
+        // The port's GPS radar draws the streets and the way under them, in a round frame of its own.
+        const bool gps = g_gpsRadar && show_flags & INDF_RADAR && radar_player_car;
         if (show_flags & INDF_RADAR)
         {
             LS3D_VIEWPORT vp = *igraph->GetViewPort();
@@ -3022,67 +3028,80 @@ void G_IndicatorsClass::DrawAll()
             igraph->SetState(DXS_ZFUNC, ZFUNC_ALWAYS);
             S_vector2 pos = levyOkraj + screen_scale * 29.0f;
             S_vector2 size = screen_scale * 144.0f;
-            verts[0].x = pos.x;
-            verts[0].y = pos.y;
-            verts[0].z = .5f;
-            verts[0].rhw = .2f;
-            verts[0].color = 0xbfffffff;
-            verts[0].u = 1 / 256.0f;
-            verts[0].v = 148 / 256.0f;
-            verts[1].x = pos.x + size.x;
-            verts[1].y = pos.y;
-            verts[1].z = .5f;
-            verts[1].rhw = .2f;
-            verts[1].color = 0xbfffffff;
-            verts[1].u = 109 / 256.0f;
-            verts[1].v = 148 / 256.0f;
-            verts[2].x = pos.x;
-            verts[2].y = pos.y + size.y;
-            verts[2].z = .5f;
-            verts[2].rhw = .2f;
-            verts[2].color = 0xbfffffff;
-            verts[2].u = 1 / 256.0f;
-            verts[2].v = 255 / 256.0f;
-            verts[3].x = pos.x + size.x;
-            verts[3].y = pos.y + size.y;
-            verts[3].z = .5f;
-            verts[3].rhw = .2f;
-            verts[3].color = 0xbfffffff;
-            verts[3].u = 109 / 256.0f;
-            verts[3].v = 255 / 256.0f;
-            igraph->SetTexture(texture_int2);
-            igraph->DrawPrimitiveList(PT_TRIANGLESTRIP, 2, verts, LS3D_STREAM_TLVERTEX);
-            // The frame, at the front of the z-buffer: what is drawn behind it doesn't show
-            verts[0].x = pos.x;
-            verts[0].y = pos.y;
-            verts[0].z = 0.0f;
-            verts[0].rhw = 1.0f;
-            verts[0].color = 0x1000000;
-            verts[0].u = 0.0f;
-            verts[0].v = 0.0f;
-            verts[1].x = pos.x + size.x;
-            verts[1].y = pos.y;
-            verts[1].z = 0.0f;
-            verts[1].rhw = 1.0f;
-            verts[1].color = 0x1000000;
-            verts[1].u = 1.0f;
-            verts[1].v = 0.0f;
-            verts[2].x = pos.x;
-            verts[2].y = pos.y + size.y;
-            verts[2].z = 0.0f;
-            verts[2].rhw = 1.0f;
-            verts[2].color = 0x1000000;
-            verts[2].u = 0.0f;
-            verts[2].v = 1.0f;
-            verts[3].x = pos.x + size.x;
-            verts[3].y = pos.y + size.y;
-            verts[3].z = 0.0f;
-            verts[3].rhw = 1.0f;
-            verts[3].color = 0x1000000;
-            verts[3].u = 1.0f;
-            verts[3].v = 1.0f;
-            igraph->SetTexture(textureRadarClip);
-            igraph->DrawPrimitiveList(PT_TRIANGLESTRIP, 2, verts, LS3D_STREAM_TLVERTEX);
+            gps_radar::View view;
+            float scale = radar_scale;
+            if (gps)
+            {
+                view.centre = pos + size * .5f;
+                view.radius = size.x * .5f - 2.0f;
+                view.unit = screen_scale.x;
+                scale = view.scale = view.radius / gps_radar::Range();
+                gps_radar::DrawGround(view);
+            }
+            else
+            {
+                verts[0].x = pos.x;
+                verts[0].y = pos.y;
+                verts[0].z = .5f;
+                verts[0].rhw = .2f;
+                verts[0].color = 0xbfffffff;
+                verts[0].u = 1 / 256.0f;
+                verts[0].v = 148 / 256.0f;
+                verts[1].x = pos.x + size.x;
+                verts[1].y = pos.y;
+                verts[1].z = .5f;
+                verts[1].rhw = .2f;
+                verts[1].color = 0xbfffffff;
+                verts[1].u = 109 / 256.0f;
+                verts[1].v = 148 / 256.0f;
+                verts[2].x = pos.x;
+                verts[2].y = pos.y + size.y;
+                verts[2].z = .5f;
+                verts[2].rhw = .2f;
+                verts[2].color = 0xbfffffff;
+                verts[2].u = 1 / 256.0f;
+                verts[2].v = 255 / 256.0f;
+                verts[3].x = pos.x + size.x;
+                verts[3].y = pos.y + size.y;
+                verts[3].z = .5f;
+                verts[3].rhw = .2f;
+                verts[3].color = 0xbfffffff;
+                verts[3].u = 109 / 256.0f;
+                verts[3].v = 255 / 256.0f;
+                igraph->SetTexture(texture_int2);
+                igraph->DrawPrimitiveList(PT_TRIANGLESTRIP, 2, verts, LS3D_STREAM_TLVERTEX);
+                // The frame, at the front of the z-buffer: what is drawn behind it doesn't show
+                verts[0].x = pos.x;
+                verts[0].y = pos.y;
+                verts[0].z = 0.0f;
+                verts[0].rhw = 1.0f;
+                verts[0].color = 0x1000000;
+                verts[0].u = 0.0f;
+                verts[0].v = 0.0f;
+                verts[1].x = pos.x + size.x;
+                verts[1].y = pos.y;
+                verts[1].z = 0.0f;
+                verts[1].rhw = 1.0f;
+                verts[1].color = 0x1000000;
+                verts[1].u = 1.0f;
+                verts[1].v = 0.0f;
+                verts[2].x = pos.x;
+                verts[2].y = pos.y + size.y;
+                verts[2].z = 0.0f;
+                verts[2].rhw = 1.0f;
+                verts[2].color = 0x1000000;
+                verts[2].u = 0.0f;
+                verts[2].v = 1.0f;
+                verts[3].x = pos.x + size.x;
+                verts[3].y = pos.y + size.y;
+                verts[3].z = 0.0f;
+                verts[3].rhw = 1.0f;
+                verts[3].color = 0x1000000;
+                verts[3].u = 1.0f;
+                verts[3].v = 1.0f;
+                igraph->SetTexture(textureRadarClip);
+                igraph->DrawPrimitiveList(PT_TRIANGLESTRIP, 2, verts, LS3D_STREAM_TLVERTEX);
+            }
             LS3D_VIEWPORT radar_vp;
             radar_vp.x = (int)(pos.x + 2.0f);
             radar_vp.y = (int)(pos.y + 2.0f);
@@ -3103,13 +3122,29 @@ void G_IndicatorsClass::DrawAll()
             S_vector center(pos.x + size.x * .5, 0.0f, pos.y + size.y * .5);
             igraph->SetTexture(NULL);
             igraph->SetState(DXS_ZFUNC, ZFUNC_LESS_EQUAL);
+            S_vector destination;
+            const S_vector *to = NULL;
+            if (gps)
+            {
+                if (show_flags & INDF_COMPASS && compass_destination)
+                {
+                    destination = compass_destination->GetWorldPos();
+                    to = &destination;
+                }
+                view.matrix = m;
+                gps_radar::Update(act_mission->GetRoads(), radar_player_car->GetWorldPos(), show_flags & INDF_RACE ? NULL : to,
+                    radar_player_car->GetVelocity().Magnitude());
+                gps_radar::DrawStreets(view);
+            }
             S_matrix mat;
             S_vector corners[8];
+            // Larger than they are on the GPS radar, whose streets would hide them
+            const float car_size = gps ? 1.7f : 1.0f;
             // Each car's box from above: the player's, and the others while their frames are on
             for (G_RadarCar *rc = VectorData(radar_cars); rc < VectorEnd(radar_cars); rc++)
             {
                 uint color = rc->color;
-                if (radar_player_car == rc->car || rc->car->frame->IsOn())
+                if (radar_player_car == rc->car ? !gps : rc->car->frame->IsOn())
                 {
                     mat = rc->car->frame->GetLocalMatrix() * m;
                     S_vector min = -rc->car->GetVehiclePivotPos(false);
@@ -3130,7 +3165,7 @@ void G_IndicatorsClass::DrawAll()
                         }
                     }
                     for (int k = 0; k < 8; k++)
-                        corners[k] = center - (corners[k] * mat) * S_vector(-radar_scale, 0.0f, radar_scale);
+                        corners[k] = center - (corners[k] * car_size * mat) * S_vector(-scale, 0.0f, scale);
                     verts[0].x = corners[0].x;
                     verts[0].y = corners[0].z;
                     verts[0].z = .2f;
@@ -3185,7 +3220,7 @@ void G_IndicatorsClass::DrawAll()
                     }
                 }
                 for (int k = 0; k < 8; k++)
-                    corners[k] = center - (corners[k] * mat) * S_vector(-radar_scale, 0.0f, radar_scale);
+                    corners[k] = center - (corners[k] * mat) * S_vector(-scale, 0.0f, scale);
                 verts[0].x = corners[0].x;
                 verts[0].y = corners[0].z;
                 verts[0].z = .2f;
@@ -3218,12 +3253,12 @@ void G_IndicatorsClass::DrawAll()
             }
             // The compass destination's red cross. The original transforms the last thing's corners once more first,
             // for nothing.
-            if (show_flags & INDF_COMPASS && compass_destination)
+            if (!gps && show_flags & INDF_COMPASS && compass_destination)
             {
                 for (int k = 0; k < 8; k++)
-                    corners[k] = center - (corners[k] * mat) * S_vector(-radar_scale, 0.0f, radar_scale);
+                    corners[k] = center - (corners[k] * mat) * S_vector(-scale, 0.0f, scale);
                 S_vector p = center - (compass_destination->GetWorldPos() * m) *
-                    S_vector(-radar_scale, 0.0f, radar_scale);
+                    S_vector(-scale, 0.0f, scale);
                 verts[0].x = p.x - screen_scale.x * 5.0f;
                 verts[0].y = p.z;
                 verts[0].z = .2f;
@@ -3260,24 +3295,37 @@ void G_IndicatorsClass::DrawAll()
                 uint i;
                 for (i = 0; i < _VtxNumOfLeftEdge; i++)
                 {
-                    S_vector p = center - (_LeftEdge[i] * m) * S_vector(-radar_scale, 0.0f, radar_scale);
+                    S_vector p = center - (_LeftEdge[i] * m) * S_vector(-scale, 0.0f, scale);
                     _VtxLeftEdge[i].x = p.x;
                     _VtxLeftEdge[i].y = p.z;
                 }
                 igraph->DrawPrimitiveList(PT_LINESTRIP, _VtxNumOfLeftEdge - 1, _VtxLeftEdge, LS3D_STREAM_TLVERTEX);
                 for (i = 0; i < _VtxNumOfRightEdge; i++)
                 {
-                    S_vector p = center - (_RightEdge[i] * m) * S_vector(-radar_scale, 0.0f, radar_scale);
+                    S_vector p = center - (_RightEdge[i] * m) * S_vector(-scale, 0.0f, scale);
                     _VtxRightEdge[i].x = p.x;
                     _VtxRightEdge[i].y = p.z;
                 }
                 igraph->DrawPrimitiveList(PT_LINESTRIP, _VtxNumOfRightEdge - 1, _VtxRightEdge, LS3D_STREAM_TLVERTEX);
             }
+            if (gps)
+                gps_radar::DrawMarks(view, radar_player_car->GetWorldPos(), radar_player_car->GetWorldDir(), to);
             igraph->SetViewPort(&vp);
             driver->SetState(RS_USEZB, use_zb);
+            const float distance = gps ? gps_radar::Distance() : -1.0f;
+            if (distance >= 0.0f)
+            {
+                char text[32];
+                if (distance < 1000.0f)
+                    snprintf(text, sizeof(text), "%d m", (int)(distance / 10.0f + .5f) * 10);
+                else
+                    snprintf(text, sizeof(text), "%.1f km", distance / 1000.0f);
+                OutText(text, pos.x, pos.y + size.y + screen_scale.y * 3.0f, size.x, screen_scale.y * GPS_RADAR_TEXT,
+                    0xffffffff, OUTTEXT_CENTER, 0, NULL);
+            }
         }
         // The compass: a dial with a needle pointing to compass_destination, as seen in the camera's direction
-        if (show_flags & INDF_COMPASS && compass_destination)
+        if (!gps && show_flags & INDF_COMPASS && compass_destination)
         {
             S_vector dir;
             dir = compass_destination->GetWorldPos() - act_mission->GetScene()->GetActiveCamera()->GetWorldPos();
@@ -4203,6 +4251,7 @@ static inline void SetIntervalVertices(const S_vector2 &center, const S_vector2 
 void G_IndicatorsClass::Tick(uint time)
 {
     play_time += time;
+    gps_radar::Tick(time);
     float dt = time * .001f;
     if (!map_enabled && InCountry() && CountryMap())
         MapEnable(true);

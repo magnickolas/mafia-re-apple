@@ -30,7 +30,7 @@ void SaveOptions();
 // The Settings app's (options.cpp has the rest's places)
 extern bool g_immortalHeroes, g_restoreEyes, g_restoreScratches, g_softHeadlights, g_steadyHeadlights;
 extern bool g_farView, g_farTraffic, g_farPeople, g_waterEffects, g_carReflections, g_sunRays;
-extern bool g_modernCameraFoot, g_modernCameraCar;
+extern bool g_modernCameraFoot, g_modernCameraCar, g_gpsRadar;
 #endif
 
 static bool positive(const char *arg, int &n) {
@@ -112,6 +112,7 @@ int main(int argc, char **argv) {
     g_sunRays = device.sunRays;
     g_modernCameraFoot = device.modernCameraFoot;
     g_modernCameraCar = device.modernCameraCar;
+    g_gpsRadar = device.gpsRadar;
     launch.reverb = device.reverb;
     mafia::vibration = device.vibration;
     mafia::touch::start(device.touch == 0 ? mafia::touch::Mode::off
@@ -171,7 +172,7 @@ int main(int argc, char **argv) {
             const std::string usage = "Usage: Mafia [--assets DIR] [--profile DIR] [--resolution WIDTHxHEIGHT] [--fullscreen|--windowed]"
                 " [--fps N|off] [--msaa 1|2|4] [--far-view [METRES]] [--far-traffic [METRES]] [--far-people [METRES]] [--shadows N]"
                 " [--water] [--car-reflections] [--sun-rays] [--soft-headlights] [--no-steady-headlights] [--no-scratches] [--static-eyes]"
-                " [--modern-camera-foot] [--modern-camera-car] [--immortal] [--no-mods] [--no-movies] [--no-sound] [--no-reverb] [--no-vibration]"
+                " [--modern-camera-foot] [--modern-camera-car] [--gps-radar] [--immortal] [--no-mods] [--no-movies] [--no-sound] [--no-reverb] [--no-vibration]"
                 " [--tutorial] [--headless] [--stats] [--trace] [--frames N] [--capture FILE.png] [--replay FILE] [--step-ms N]\n"
                 "--no-NAME turns a switch off that options.txt in the profile turns on.";
             if (flag == "--help") { printf("%s\n", usage.c_str()); return 0; }

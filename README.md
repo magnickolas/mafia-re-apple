@@ -155,6 +155,7 @@ for one run what the file turns on. Lines the game can't use are noted in `log.t
 | `--sun-rays` | By day, beams of sunlight past roofs and through leaves when the sun is in view, and shadows from buildings, trees and posts. Those of people and cars are as light, and only a trace in the shade, rooms and tunnels. Dark clouds, night and rooms have neither. |
 | `--modern-camera-foot` | On foot, the mouse moves the camera around Tommy while no crosshair is shown. |
 | `--modern-camera-car` | In a car, the mouse moves the camera around the car. |
+| `--gps-radar` | In a car, a round map of the streets replaces the radar and shows the way to the destination, when there is one. |
 | `--no-reverb` | Play without room reverb. |
 | `--no-vibration` | Play without controller vibration. |
 | `--immortal` | Tommy, Paulie and Sam take no damage from shots, fists or cars. |
@@ -201,7 +202,7 @@ pedestrians don't raise the number of shadows here: `shadows 40` does.
 | Antialiasing | Off, 2×, 4× (default) |
 | Frame limit | 30, 40, 60 (original, default), 120, Off |
 | Movies, Moving eyes, Car scratches, Steady headlights, Mods, Room reverb, Vibration | on by default |
-| Soft headlights, Far view, Far traffic, Far pedestrians, Water effects, Car reflections, Sun rays, Immortal Tommy, Paulie and Sam | off by default |
+| Soft headlights, Far view, Far traffic, Far pedestrians, Water effects, Car reflections, Sun rays, GPS radar, Immortal Tommy, Paulie and Sam | off by default |
 | Game on AirPlay display | on: the external display becomes the game's screen; off: it mirrors the device |
 | MIDI mouse adapter | on by default |
 | Touch controls | Automatic (default: hidden while a controller, keyboard, mouse or MIDI mouse is in use), On, Off |

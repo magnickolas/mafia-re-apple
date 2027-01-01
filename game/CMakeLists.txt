@@ -114,6 +114,7 @@ set(game_sources
     ui/g_dabing.cpp
     ui/g_indicators.cpp
     ui/g_loadsave.cpp
+    ui/gps_radar.cpp
     g_material.cpp
     ui/unnamed_114.cpp
     ui/unnamed_115.cpp

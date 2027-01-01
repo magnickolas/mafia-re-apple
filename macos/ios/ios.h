@@ -21,6 +21,7 @@ struct Options {
     bool sunRays = false;         // beams of sunlight and small traced shadows
     bool modernCameraFoot = false;  // looking around moves the camera round the player
     bool modernCameraCar = false;   // and round the car
+    bool gpsRadar = false;          // streets and the way in place of the radar
     bool vibration = true;  // the game's force feedback on the phone or a controller
     bool reverb = true;  // EAX room reverb through OpenAL Soft
     int touch = 1;       // on-screen controls: 0 off, 1 automatic (without a controller), 2 on

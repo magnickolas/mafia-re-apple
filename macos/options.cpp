@@ -22,6 +22,7 @@ extern int g_shadowCount;        // game/mission/game.cpp
 extern bool g_waterEffects;      // macos/water.cpp
 extern bool g_carReflections;    // macos/cars.cpp
 extern bool g_sunRays;           // macos/sun.cpp
+extern bool g_gpsRadar;          // game/ui/gps_radar.cpp
 extern bool g_modernCameraFoot, g_modernCameraCar;  // game/camera/g_camera.cpp
 
 namespace mafia {
@@ -48,6 +49,7 @@ const Switch switches[] = {
     {"moving-eyes", &g_restoreEyes},
     {"modern-camera-foot", &g_modernCameraFoot},
     {"modern-camera-car", &g_modernCameraCar},
+    {"gps-radar", &g_gpsRadar},
     {"immortal", &g_immortalHeroes},
     {"mods", &launch.mods},
     {"movies", &options.noMovies, true},
@@ -200,6 +202,7 @@ void writeOptionsTemplate(const std::filesystem::path &file) {
         "# Game\n"
         "#modern-camera-foot on\n"
         "#modern-camera-car on\n"
+        "#gps-radar on          # streets and the way to your destination in place of the radar\n"
         "#immortal on\n"
         "#mods off\n"
         "#movies off\n"
