@@ -5577,6 +5577,12 @@ void C_program::Process(uint time)
                 {
                     ((C_car *)actor_regs[p[0]])->SetSpecialDynamicColls(true);
                     ((C_car *)actor_regs[p[0]])->LockVehicle(true);
+                    // The scripts lock a car a few frames after it arrives. Above 40 fps it may still be rolling, and a
+                    // locked car keeps its speed: its doors couldn't be used and its wheels could go on turning.
+                    ((C_car *)actor_regs[p[0]])->SetVelocity(S_vector(0.0f, 0.0f, 0.0f));
+                    ((C_car *)actor_regs[p[0]])->SetAngularVelocity(S_vector(0.0f, 0.0f, 0.0f));
+                    for (int i = ((C_car *)actor_regs[p[0]])->GetNumWheels(); i--;)
+                        ((C_car *)actor_regs[p[0]])->GetWheels()[i]->flags &= ~(WHEELF_SPINNING | WHEELF_SKIDDING);
                     act_mission->GetGame()->BoxRecompileBoxForCar((C_car *)actor_regs[p[0]], true);
                 }
             }
