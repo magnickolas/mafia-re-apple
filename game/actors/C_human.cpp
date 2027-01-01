@@ -6395,6 +6395,7 @@ bool C_human::Can_DropOutFromCar_Free(C_car *c, int s)
     off.y = 0.0f;
     next_coll_owners.clear();
     next_coll_owners.push_back(&c->GetDynColl());
+    next_coll_owners.insert(next_coll_owners.end(), c->GetSpecialColls().begin(), c->GetSpecialColls().end());
     gifCollision.DynSetNextCollOwnerMult(&next_coll_owners[0], next_coll_owners.size(), NULL);
     S_vector pos = c->GetVSeats()[s].pos * c->GetFrame()->GetMatrix();
     S_vector hit;
@@ -6442,6 +6443,7 @@ bool C_human::Can_DropOutFromCar(int s)
     for (int i = num_colls; i--; )
         next_coll_owners.push_back(colls[i]);
     next_coll_owners.push_back(&c->GetDynColl());
+    next_coll_owners.insert(next_coll_owners.end(), c->GetSpecialColls().begin(), c->GetSpecialColls().end());
     gifCollision.DynSetNextCollOwnerMult(&next_coll_owners[0], next_coll_owners.size(), NULL);
     S_vector pos = frame->GetWorldPos();
     S_vector hit;
@@ -6488,6 +6490,7 @@ bool C_human::Can_EnterToCar(C_car *c, int s, bool test_line)
     for (int i = num_colls; i--; )
         next_coll_owners.push_back(colls[i]);
     next_coll_owners.push_back(&c->GetDynColl());
+    next_coll_owners.insert(next_coll_owners.end(), c->GetSpecialColls().begin(), c->GetSpecialColls().end());
     gifCollision.DynSetNextCollOwnerMult(&next_coll_owners[0], next_coll_owners.size(), NULL);
     S_vector hit;
     if (gifCollision.TestLineV(pos + off + S_vector(0.0f, 1.0f, 0.0f), S_vector(0.0f, -2.0f, 0.0f), &hit, NULL,

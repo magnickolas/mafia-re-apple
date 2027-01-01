@@ -2066,6 +2066,11 @@ public:
     {
         handbrake_lock = b;
     }
+    // The collisions that stand in for GetDynColl's while SetSpecialDynamicColls is on
+    const std::vector<tDynamicCollObject *> &GetSpecialColls() const
+    {
+        return special_coll_ptrs;
+    }
     tDynamicCollObject &GetDynColl()
     {
         return dyn_coll;
