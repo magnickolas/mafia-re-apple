@@ -469,6 +469,15 @@ static inline uint GetTextureFlags(const uint &flags)
     ((tflags & ~(ITC_KEEP_PIXELS | ITC_DITHER | ITC_MANAGED | ITC_COLORKEY | ITC_USE_ALPHA | ITC_ALPHA)) |           \
         ITC_MANAGED_DXT | (renderState[RS_LOADMIPMAP] ? ITC_MIPMAP : 0))
 
+// Some mods' models lost their materials' MATF_ENVMAP_BLEND, which none of the game's own lack: the environment map was
+// then blended as the object drawn before happened to be, another one as the camera turned. These get the blend that
+// uses env_alpha if that is set, otherwise the one that most of them had.
+static void CompleteEnvBlend(uint &flags, float env_alpha)
+{
+    if (!(flags & MATF_ENVMAP_BLEND))
+        flags |= env_alpha < 1.0f ? MATF_ENVBLEND_FACTOR : MATF_ENVBLEND_MODULATE2X;
+}
+
 // The colors (env_alpha too with an environment map), then each texture's name: a length byte and the characters.
 // A color-keyed or additive material, or one whose image has alpha, has no alpha image name.
 // FUNCTION: LS3DF 0x1002bd50
@@ -481,6 +490,7 @@ void I3D_material::LoadImage()
         flags |= MATF_TXT_ALPHA;
     if (flags & MATF_ENVMAP) {
         dtaRead(LoadImageHandle, &ambient, MATERIAL_FILE_COLORS_ENV);
+        CompleteEnvBlend(flags, env_alpha);
         int len = 0;
         dtaRead(LoadImageHandle, &len, 1);
         if (len) {
@@ -529,6 +539,7 @@ void I3D_anim_material::LoadImage()
     char alpha_name[256], name[256], env_name[256];
     if (flags & MATF_ENVMAP) {
         dtaRead(LoadImageHandle, &ambient, MATERIAL_FILE_COLORS_ENV);
+        CompleteEnvBlend(flags, env_alpha);
         int len = 0;
         dtaRead(LoadImageHandle, &len, 1);
         if (len)
