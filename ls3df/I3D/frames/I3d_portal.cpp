@@ -558,6 +558,11 @@ void ParsePortalsInSector(I3D_sector *sct, I3D_portal *p);
 // name is a guess)
 #define PORTAL_CLIP_EDGE 1.01f
 
+// How far a portal's corners are moved away from its center before it is seen through, in metres. Some portals in the
+// maps are a centimetre or so narrower than the opening they stand in: when only that last centimetre of an opening was
+// in view, the room behind it wasn't drawn and left a black strip, which came and went as the camera turned.
+#define PORTAL_MARGIN 0.1f
+
 // The portal's box on the screen, cut down to the parent's clip box, then the walk on through it into the sector it
 // leads to (out of, for a portal into the sector the walk is in). A portal partly behind the camera reaches the
 // screen's edges on the sides where its edges cross behind it; one all behind is skipped; one through the camera's
@@ -585,7 +590,12 @@ void ParsePortal(I3D_portal *parent, I3D_portal *p, bool in)
     p->parse_flags |= PORTALPF_ALL_BEHIND;
     while (n--) {
         const S_matrix &m = *pViewProjMatrix;
-        float w = m.m[0][3] * v->x + m.m[1][3] * v->y + m.m[2][3] * v->z + m.m[3][3];
+        S_vector pos = *v++;
+        S_vector out = pos - p->center;
+        float len = out.Magnitude();
+        if (len > 0.0f)
+            pos += out * (PORTAL_MARGIN / len);
+        float w = m.m[0][3] * pos.x + m.m[1][3] * pos.y + m.m[2][3] * pos.z + m.m[3][3];
         if (w == 0.0f) {
             p->clip_min = S_vector(-PORTAL_CLIP_EDGE, -PORTAL_CLIP_EDGE, 0.0f);
             p->clip_max = S_vector(PORTAL_CLIP_EDGE, PORTAL_CLIP_EDGE, 0.0f);
@@ -597,7 +607,7 @@ void ParsePortal(I3D_portal *parent, I3D_portal *p, bool in)
         else if (p->parse_flags & PORTALPF_ALL_BEHIND)
             p->parse_flags ^= PORTALPF_ALL_BEHIND;
         float rw = 1.0f / w;
-        *pp = (*v++ * *pViewProjMatrix) * rw;
+        *pp = (pos * *pViewProjMatrix) * rw;
         pp->z = w;
         pp++;
     }
