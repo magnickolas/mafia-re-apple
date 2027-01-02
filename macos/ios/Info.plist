@@ -12,11 +12,12 @@
 	<key>CFBundleShortVersionString</key><string>0.2.31</string>
 	<key>CFBundleVersion</key><string>33</string>
 	<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
-	<key>MinimumOSVersion</key><string>15.0</string>
+	<key>MinimumOSVersion</key><string>12.0</string>
 	<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
 	<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string><string>metal</string></array>
 	<key>LSRequiresIPhoneOS</key><true/>
 	<key>UILaunchScreen</key><dict/>
+	<key>UILaunchStoryboardName</key><string>Launch</string>  <!-- before iOS 14: without it an iPhone letterboxes the app -->
 	<!-- The device's scene is SDL's; an AirPlay or cabled display gets a scene of
 	     its own (airplay.mm) instead of a mirror. iOS 27 connects that scene
 	     only with multiple scenes supported and a registered scene accessory. -->

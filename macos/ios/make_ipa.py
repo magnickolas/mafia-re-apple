@@ -50,6 +50,10 @@ with tempfile.TemporaryDirectory() as tmp:
                     "--output-partial-info-plist", str(partial), "--errors", "--warnings"],
                    check=True, capture_output=True)
 
+    subprocess.run(["xcrun", "ibtool", str(here / "Launch.storyboard"), "--compile", str(app / "Launch.storyboardc"),
+                    "--target-device", "iphone", "--target-device", "ipad", "--minimum-deployment-target", "12.0"],
+                   check=True, capture_output=True)
+
     info = plistlib.loads((here / "Info.plist").read_bytes())
     info.update(plistlib.loads(partial.read_bytes()))
     sdk_version = xcrun("--sdk", "iphoneos", "--show-sdk-version")
@@ -66,7 +70,8 @@ with tempfile.TemporaryDirectory() as tmp:
 
     allowed = {"Mafia", "Info.plist", "PkgInfo", "Assets.car", "Settings.bundle", "Settings.bundle/Root.plist"}
     present = {str(p.relative_to(app)) for p in app.rglob("*")}
-    present = {p for p in present if not (p.startswith("AppIcon") and p.endswith(".png"))}
+    present = {p for p in present if not (p.startswith("AppIcon") and p.endswith(".png"))
+               and not p.startswith("Launch.storyboardc")}
     if present - allowed:
         raise SystemExit(f"Unexpected files in the bundle: {sorted(present - allowed)}")
 

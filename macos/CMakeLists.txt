@@ -6,6 +6,21 @@ include_directories(compat . ../rw_data ../game ../ls3df ../ijoy)
 add_compile_options(-fms-extensions -fno-strict-aliasing
     -Wno-ignored-attributes -Wno-ignored-pragmas -Wno-deprecated-declarations)
 
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    # macos/ios/deps.sh builds the device's static libraries into this prefix.
+    set(MAFIA_IOS_PREFIX "${CMAKE_SOURCE_DIR}/build/ios-deps/prefix" CACHE PATH "iOS libraries")
+    if(EXISTS "${MAFIA_IOS_PREFIX}/lib/libc++.a")   # not the Simulator's
+        # iOS 12's own has no std::filesystem
+        add_compile_options("$<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-nostdinc++>"
+            "$<$<COMPILE_LANGUAGE:CXX,OBJCXX>:SHELL:-isystem ${MAFIA_IOS_PREFIX}/include/c++/v1>")
+        link_libraries(-nostdlib++ "${MAFIA_IOS_PREFIX}/lib/libc++.a" -lc++abi)
+        # SDL and FFmpeg name CoreMedia without using it, and the SDK links a Swift library of iOS 15 in its place
+        add_link_options(-Wl,-dead_strip_dylibs)
+    elseif(CMAKE_OSX_DEPLOYMENT_TARGET VERSION_LESS 13)
+        message(FATAL_ERROR "Run macos/ios/deps.sh again: the libraries are for iOS 15")
+    endif()
+endif()
+
 add_library(platform STATIC files.cpp)
 add_library(rw_data STATIC ../rw_data/rw_data.cpp)
 target_link_libraries(rw_data PUBLIC platform)
@@ -36,8 +51,6 @@ file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/font_data.h"
 
 if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     set(IOS TRUE)
-    # macos/ios/deps.sh builds the device's static libraries into this prefix.
-    set(MAFIA_IOS_PREFIX "${CMAKE_SOURCE_DIR}/build/ios-deps/prefix" CACHE PATH "iOS libraries")
     list(APPEND CMAKE_FIND_ROOT_PATH "${MAFIA_IOS_PREFIX}")
     list(APPEND CMAKE_PREFIX_PATH "${MAFIA_IOS_PREFIX}")
     set(ENV{PKG_CONFIG_LIBDIR} "${MAFIA_IOS_PREFIX}/lib/pkgconfig")
@@ -94,7 +107,7 @@ if(IOS)
     target_sources(Mafia PRIVATE ios/ios.mm ios/airplay.mm ios/touch.mm ios/haptics.mm ios/midi_mouse/midi_mouse_coremidi.c)
     set_source_files_properties(ios/ios.mm ios/airplay.mm ios/touch.mm ios/haptics.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     target_link_libraries(Mafia PRIVATE "-framework UIKit" "-framework CoreMIDI" "-framework CoreFoundation"
-        "-framework AVFoundation" "-framework CoreText" "-framework CoreHaptics")
+        "-framework AVFoundation" "-framework CoreText" "-weak_framework CoreHaptics")
 elseif(NOT MAFIA_DEPS_PREFIX)
     target_link_libraries(Mafia PRIVATE PkgConfig::FFMPEG)
 endif()
@@ -109,7 +122,7 @@ if(IOS)
     add_custom_target(ipa
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/ios/make_ipa.py"
             "$<TARGET_FILE:Mafia>" "${CMAKE_BINARY_DIR}/Mafia.ipa"
-        DEPENDS Mafia ios/make_ipa.py ios/Info.plist ios/icon1024.png ios/Settings.bundle/Root.plist
+        DEPENDS Mafia ios/make_ipa.py ios/Info.plist ios/Launch.storyboard ios/icon1024.png ios/Settings.bundle/Root.plist
         COMMENT "Packaging Mafia.ipa")
     return()
 endif()

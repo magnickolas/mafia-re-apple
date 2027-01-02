@@ -341,6 +341,8 @@ BOOL g_available = NO;
 // UIApplicationMain, that answer is changed for the external display's
 // role only.
 + (void)load {
+  // Before iOS 13 there are no scenes: the display mirrors the device.
+  if (@available(iOS 13.0, *)) {} else return;
   // Off in the Settings app: SDL keeps the display, which then mirrors the device.
   id on = [NSUserDefaults.standardUserDefaults objectForKey:@"airplay"];
   if (on && ![on boolValue]) {
@@ -425,6 +427,7 @@ BOOL g_available = NO;
 
 // main.cpp: before the game opens its window, on the main thread. Update waits for the window.
 void mafia::ios::startAirPlay() {
+  if (@available(iOS 13.0, *)) {} else return;
   g_started = true;
   Trace(@"game started; %lu scenes connected", (unsigned long)UIApplication.sharedApplication.connectedScenes.count);
   for (UIScene* sc in UIApplication.sharedApplication.connectedScenes)

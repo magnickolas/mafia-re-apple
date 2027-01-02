@@ -311,6 +311,12 @@ bool start(SDL_Window *window, int w, int h, bool vsync, bool stats, int request
             return false;
         }
         samples = [gpu supportsTextureSampleCount:requestedSamples] ? requestedSamples : 1;
+#if TARGET_OS_IPHONE && !TARGET_OS_SIMULATOR
+        // Before the A9 the GPU neither resolves depth nor keeps the samples it has resolved (clear needs both)
+        if (![gpu supportsFeatureSet:MTLFeatureSet_iOS_GPUFamily3_v1]) samples = 1;
+#endif
+        // The shadows' map is 16-bit depth, new in iOS 13
+        if (@available(iOS 13.0, *)) {} else g_sunRays = false;
         queue = [gpu newCommandQueue];
 #if TARGET_OS_IPHONE
         SDL_AddEventWatch(lifecycle, nullptr);
@@ -334,7 +340,8 @@ bool start(SDL_Window *window, int w, int h, bool vsync, bool stats, int request
         }
         NSError *error = nil;
         auto compile = [MTLCompileOptions new];
-        compile.preserveInvariance = YES;
+        if (@available(iOS 14.0, *)) compile.preserveInvariance = YES;
+        else compile.languageVersion = MTLLanguageVersion2_1;  // the first with [[invariant]], which needs no option there
         shaders = [gpu newLibraryWithSource:[NSString stringWithUTF8String:shaderSource] options:compile error:&error];
         if (!shaders) {
             fprintf(stderr, "Shader error: %s\n", error.localizedDescription.UTF8String);

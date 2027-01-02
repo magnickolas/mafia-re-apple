@@ -32,7 +32,10 @@ static bool makePlayer() {
 }
 
 void vibrate(float low, float high) {
-    static const bool supported = CHHapticEngine.capabilitiesForHardware.supportsHaptics;
+    static const bool supported = [] {
+        if (@available(iOS 13.0, *)) return bool(CHHapticEngine.capabilitiesForHardware.supportsHaptics);
+        return false;
+    }();
     static bool failed, playing;
     static float sentStrength, sentSharpness;
     if (!supported || failed) return;

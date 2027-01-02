@@ -7,13 +7,15 @@
 #   SDL3 3.4.22, libogg 1.3.6, libvorbis 1.3.7, and FFmpeg 9.1 with only what Mafia's
 #   movies need (Bink and AVI with Indeo, MS ADPCM and PCM audio) plus swscale and swresample,
 #   and OpenAL Soft 1.25.2 (the game's sound and its EAX reverb) on Core Audio.
+# The device's are for iOS 12 and later, with LLVM's libc++ 22.1.6 as a static library for the app: iOS 12's own has no
+# std::filesystem, and the SDK's headers don't say so.
 # Needs Xcode, CMake, Ninja and curl.
 set -euo pipefail
 here=${0:A:h:h:h}
 sdkname=${SDK:-iphoneos}
 if [[ $sdkname == macosx ]]; then w=${1:-$here/build/macos-deps}; else w=${1:-$here/build/ios-deps}; fi
 src=$w/src
-mac= system=(-DCMAKE_SYSTEM_NAME=iOS) target=15.0 arch=arm64 ffarch=aarch64 asm=
+mac= device= system=(-DCMAKE_SYSTEM_NAME=iOS) target=15.0 arch=arm64 ffarch=aarch64 asm=
 if [[ $sdkname == macosx ]]; then
   mac=1 system=() target=11.0
   prefix=$w/prefix tag= minflag=-mmacosx-version-min=11.0
@@ -24,7 +26,10 @@ if [[ $sdkname == macosx ]]; then
 elif [[ $sdkname == iphonesimulator ]]; then
   prefix=$w/prefix-sim tag=-sim minflag=-mios-simulator-version-min=15.0
 else
-  prefix=$w/prefix tag= minflag=-miphoneos-version-min=15.0
+  device=1 target=12.0
+  prefix=$w/prefix tag= minflag=-miphoneos-version-min=$target
+  # Libraries from before this script built libc++ are for iOS 15: all anew
+  [[ -f $prefix/lib/libc++.a ]] || rm -rf $prefix $w/build-{sdl3,ogg,vorbis,openal,ffmpeg}
 fi
 mkdir -p $src
 cd $src
@@ -39,6 +44,15 @@ fetch https://openal-soft.org/openal-releases/openal-soft-1.25.2.tar.bz2 openal-
 sed -i '' 's/^#if defined(MAC_OS_X_VERSION_MIN_REQUIRED) && MAC_OS_X_VERSION_MIN_REQUIRED < 101300$/#if 0  \/\/ deps.sh: not on iOS/' \
   openal-soft-1.25.2/common/almalloc.cpp
 
+if [[ -n $device && ! -d llvm-project-22.1.6.src ]]; then
+  curl -fsSL https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.6/llvm-project-22.1.6.src.tar.xz |
+    tar xJ --include '*/libcxx/*' --include '*/libcxxabi/*' --include '*/runtimes/*' --include '*/cmake/*' \
+      --include '*/libc/*' --exclude '*/test/*' --exclude '*/llvm/lib/*'
+fi
+# The system's libc++abi, which stays in use, has it from iOS 18
+[[ -z $device ]] || sed -i '' 's/^\(#define _LIBCPP_AVAILABILITY_HAS_INIT_PRIMARY_EXCEPTION\) .*/\1 0/' \
+  llvm-project-22.1.6.src/libcxx/include/__configuration/availability.h
+
 sdk=$(xcrun --sdk $sdkname --show-sdk-path)
 cmake_common=(-G Ninja $system -DCMAKE_OSX_ARCHITECTURES=$arch
               -DCMAKE_OSX_DEPLOYMENT_TARGET=$target -DCMAKE_BUILD_TYPE=Release
@@ -51,6 +65,18 @@ build() {  # name source-dir cmake-args...
   cmake --build $w/build-$name$tag >> $w/$name$tag.log
   cmake --install $w/build-$name$tag >> $w/$name$tag.log
 }
+if [[ -n $device ]]; then
+  # In a namespace of its own, so that nothing of it is mixed with the system's, which the frameworks use
+  [[ -f $prefix/lib/libc++.a ]] || build libcxx llvm-project-22.1.6.src/runtimes -DLLVM_ENABLE_RUNTIMES=libcxx \
+    -DLIBCXX_CXX_ABI=system-libcxxabi -DLIBCXX_CXX_ABI_INCLUDE_PATHS=$sdk/usr/include/c++/v1 \
+    -DLIBCXX_ENABLE_SHARED=OFF -DLIBCXX_ENABLE_STATIC=ON \
+    -DLIBCXX_HERMETIC_STATIC_LIBRARY=ON -DLIBCXX_ABI_NAMESPACE=__mafia -DLIBCXX_ENABLE_NEW_DELETE_DEFINITIONS=OFF \
+    -DLIBCXX_ENABLE_TIME_ZONE_DATABASE=OFF -DLIBCXX_INCLUDE_TESTS=OFF -DLIBCXX_INCLUDE_BENCHMARKS=OFF \
+    -DLIBCXX_INSTALL_MODULES=OFF -DLLVM_INCLUDE_TESTS=OFF -Wno-dev
+  cmake_common+=("-DCMAKE_CXX_FLAGS=-nostdinc++ -isystem $prefix/include/c++/v1"
+                 "-DCMAKE_EXE_LINKER_FLAGS=-nostdlib++ $prefix/lib/libc++.a -lc++abi"
+                 -DSDL_CAMERA=OFF)  # its CoreMedia becomes a Swift library that iOS 12 doesn't have
+fi
 [[ -f $prefix/lib/libSDL3.a ]] || build sdl3 SDL3-3.4.22 -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF -DSDL_EXAMPLES=OFF
 [[ -f $prefix/lib/libogg.a ]] || build ogg libogg-1.3.6 -DBUILD_SHARED_LIBS=OFF -DINSTALL_DOCS=OFF -DBUILD_TESTING=OFF
 build vorbis libvorbis-1.3.7 -DBUILD_SHARED_LIBS=OFF -DOGG_INCLUDE_DIR=$prefix/include -DOGG_LIBRARY=$prefix/lib/libogg.a
@@ -83,4 +109,5 @@ cp libogg-1.3.6/COPYING $lic/libogg-1.3.6.txt
 cp libvorbis-1.3.7/COPYING $lic/libvorbis-1.3.7.txt
 cp openal-soft-1.25.2/COPYING $lic/openal-soft-1.25.2.txt
 cp ffmpeg-9.1/COPYING.LGPLv2.1 $lic/ffmpeg-9.1.txt
+[[ -z $device ]] || cp llvm-project-22.1.6.src/libcxx/LICENSE.TXT $lic/libcxx-22.1.6.txt
 echo "== done: $prefix"
