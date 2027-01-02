@@ -4,6 +4,7 @@
 // The same layout is drawn over the game, or full screen on the phone while the game plays on AirPlay.
 #include <CoreGraphics/CoreGraphics.h>
 #include <cstdint>
+#include <vector>
 
 namespace mafia { struct Pad; }
 
@@ -40,4 +41,7 @@ bool touchpad(int width, int &dx, int &dy, bool &button);           // the layou
 // Drawing: changed since the last draw, and the drawing itself into a context w x h points (y down)
 bool changed();
 void draw(CGContextRef ctx, float w, float h, CGRect safe, bool controller);
+// The parts, in whole points, whose picture over the game isn't as at the last call: to clear and draw again, each
+// clipped to. Drawing the whole screen took an iPad Air more time than the game did.
+std::vector<CGRect> damage(float w, float h, CGRect safe);
 } }

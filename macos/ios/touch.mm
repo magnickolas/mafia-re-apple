@@ -72,6 +72,7 @@ std::vector<Pulse> pulses;  // taps the game must see for a few frames
 
 std::map<std::string, Change> changes;  // by layout and label, "car/GAS"
 bool changesLoaded;
+unsigned builds;            // how many times the layout was made
 // The pinch: two fingers, the control they resize, its scale and their distance when the second landed
 int pinchElement = -1;
 float pinchStartScale = 1, pinchStartDistance = 1;
@@ -116,6 +117,7 @@ CGRect applyChange(const Element &e, const CGRect &r) {
 // The layout for a surface; k scales sizes (the phone as a controller gets bigger ones)
 void build(float w, float h, CGRect safe, bool car, bool controller) {
     loadChanges();
+    ++builds;
     layout.clear();
     layoutCar = car; layoutController = controller;
     const float k = controller ? 1.2f : 1.0f;
@@ -663,7 +665,72 @@ void shape(CGContextRef ctx, const Element &e, bool held, float pressure, float 
         text(ctx, e.label, c, std::strlen(e.label) > 7 && e.round ? size * 0.85f : size, 0.95f);
     }
 }
+constexpr float stickRadius = 62, knobRadius = 26;
+
+// What a control looks like: where it's drawn, and what its picture depends on
+struct Look {
+    CGRect area;
+    float a, b, c;
+    bool operator==(const Look &o) const { return CGRectEqualToRect(area, o.area) && a == o.a && b == o.b && c == o.c; }
+};
+std::vector<Look> looks;
+int looksScreen = -1;
+unsigned looksBuild;
 }  // namespace
+
+std::vector<CGRect> damage(float w, float h, CGRect safe) {
+    enum { back, cutscene, editor, controls };
+    ensureLayout(w, h, safe, false);
+    const int screen = menuBackShown() ? back : mafia::cutscenePlaying ? cutscene : editing ? editor : controls;
+    std::vector<Look> now;
+    if (screen == controls) {
+        const Finger *left = nullptr, *steering = nullptr;
+        for (auto &[_, f] : fingers) {
+            if (f.kind == Finger::stick) left = &f;
+            if (f.kind == Finger::steer) steering = &f;
+        }
+        if (!layoutCar) {
+            const CGPoint c = left ? left->start : CGPointMake(CGRectGetMinX(safe) + 40 + stickRadius, CGRectGetMaxY(safe) - 40 - stickRadius);
+            // The knob's centre stays inside the stick
+            now.push_back({circleAt(c.x, c.y, stickRadius + knobRadius), float(left != nullptr),
+                           left ? float(left->last.x) : 0, left ? float(left->last.y) : 0});
+        }
+        for (size_t i = 0; i < layout.size(); ++i) {
+            const Element &e = layout[i];
+            Look l{e.frame, 0, 0, 0};
+            if (e.special == steerTrack) {
+                l.area = CGRectInset(e.frame, 0, -e.frame.size.height * 0.1f);  // the knob is higher than its track
+                if (steering) { l.a = 1; l.b = steering->last.x; }
+            }
+            for (auto &[_, f] : fingers)
+                if (f.kind == Finger::button && f.element == int(i)) {
+                    l.a = 1;
+                    if (e.pedal) l.c = pedalValue(e, f.last);
+                }
+            now.push_back(l);
+        }
+    }
+    std::vector<CGRect> parts;
+    const bool anew = screen != looksScreen || builds != looksBuild || now.size() != looks.size();
+    if (anew || screen != controls) {
+        if (anew || dirty) parts.push_back(CGRectMake(0, 0, w, h));
+    } else {
+        auto add = [&](const CGRect &r) {
+            const CGRect part = CGRectIntersection(CGRectIntegral(CGRectInset(r, -2, -2)), CGRectMake(0, 0, w, h));
+            if (!CGRectIsEmpty(part)) parts.push_back(part);  // the editor can move a control off the screen
+        };
+        for (size_t i = 0; i < now.size(); ++i)
+            if (!(now[i] == looks[i])) {
+                add(looks[i].area);
+                if (!CGRectEqualToRect(now[i].area, looks[i].area)) add(now[i].area);
+            }
+    }
+    looks = std::move(now);
+    looksScreen = screen;
+    looksBuild = builds;
+    dirty = false;
+    return parts;
+}
 
 void draw(CGContextRef ctx, float w, float h, CGRect safe, bool controller) {
     if (!controller && menuBackShown()) {
@@ -710,7 +777,8 @@ void draw(CGContextRef ctx, float w, float h, CGRect safe, bool controller) {
                  CGPointMake(w / 2, h / 2 - 9), 12, 0.85f);
             text(ctx, "Tap × to hide a control, + to show it again.", CGPointMake(w / 2, h / 2 + 9), 12, 0.85f);
         }
-        float stickR = 62 * (controller ? 1.2f : 1.0f);
+        float stickR = stickRadius * (controller ? 1.2f : 1.0f);
+        const CGRect visible = CGContextGetClipBoundingBox(ctx);
         // The floating stick, where the thumb landed, or a hint where it appears
         const Finger *left = nullptr;
         float steerAt = -1;
@@ -741,6 +809,7 @@ void draw(CGContextRef ctx, float w, float h, CGRect safe, bool controller) {
                 }
             const Element &e = layout[i];
             if (e.hidden && !editing) continue;
+            if (!CGRectIntersectsRect(CGRectInset(e.frame, -24, -24), visible)) continue;
             CGContextSaveGState(ctx);
             if (e.hidden) CGContextSetAlpha(ctx, 0.35f);
             if (e.special == steerTrack) {

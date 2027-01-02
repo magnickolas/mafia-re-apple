@@ -50,6 +50,7 @@ id<MTLRenderPipelineState> overlayPipeline;
 id<MTLTexture> overlays[3];
 int overlayCurrent = -1;
 std::vector<uint8_t> overlayPixels;
+std::vector<CGRect> overlayStale[3];  // in points: what each texture lacks of overlayPixels
 #endif
 std::unordered_map<unsigned, id<MTLRenderPipelineState>> pipelines;
 // The same, compiled for one combination of texture stages, alpha test and fog; the last is the Kind
@@ -664,25 +665,52 @@ id<MTLTexture> overlayTexture() {
     const float scale = 2;  // pixels per point: sharp enough, and a quarter of a 3x screen to draw and upload
     const int pw = int(w * scale), ph = int(h * scale);
     id<MTLTexture> last = overlayCurrent >= 0 ? overlays[overlayCurrent] : nil;
-    bool sized = last && int(last.width) == pw && int(last.height) == ph;
-    if (sized && !mafia::touch::changed()) return last;
+    const bool sized = overlayPixels.size() == size_t(pw) * ph * 4;
+    if (last && sized && !mafia::touch::changed()) return last;
     SDL_Rect safe{0, 0, w, h};
     SDL_GetWindowSafeArea(sdlWindow, &safe);
-    overlayPixels.assign(size_t(pw) * ph * 4, 0);
-    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    CGContextRef ctx = CGBitmapContextCreate(overlayPixels.data(), pw, ph, 8, pw * 4, space,
-                                             kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
-    CGColorSpaceRelease(space);
-    if (!ctx) return nil;
-    // Points, y down
-    CGContextTranslateCTM(ctx, 0, ph);
-    CGContextScaleCTM(ctx, scale, -scale);
-    mafia::touch::draw(ctx, w, h, CGRectMake(safe.x, safe.y, safe.w, safe.h), false);
-    CGContextRelease(ctx);
+    const CGRect inside = CGRectMake(safe.x, safe.y, safe.w, safe.h);
+    auto parts = mafia::touch::damage(w, h, inside);
+    if (!sized) {
+        overlayPixels.assign(size_t(pw) * ph * 4, 0);
+        parts.assign(1, CGRectMake(0, 0, w, h));
+        for (auto &t : overlays) t = nil;
+    }
+    if (last && parts.empty()) return last;
+    auto pixels = [&](int x, int y) { return overlayPixels.data() + (size_t(y) * pw + x) * 4; };
+    for (const CGRect &r : parts) {
+        const int x = int(r.origin.x * scale), y = int(r.origin.y * scale);
+        const int rw = int(r.size.width * scale), rh = int(r.size.height * scale);
+        for (int row = 0; row < rh; ++row) memset(pixels(x, y + row), 0, size_t(rw) * 4);
+    }
+    if (!parts.empty()) {
+        static CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+        CGContextRef ctx = CGBitmapContextCreate(overlayPixels.data(), pw, ph, 8, pw * 4, space,
+                                                 kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+        if (!ctx) return nil;
+        // Points, y down
+        CGContextTranslateCTM(ctx, 0, ph);
+        CGContextScaleCTM(ctx, scale, -scale);
+        CGContextClipToRects(ctx, parts.data(), parts.size());
+        mafia::touch::draw(ctx, w, h, inside, false);
+        CGContextRelease(ctx);
+    }
+    // Each of the textures misses what was drawn since its own last turn
+    for (auto &s : overlayStale) s.insert(s.end(), parts.begin(), parts.end());
     overlayCurrent = (overlayCurrent + 1) % 3;
     __strong id<MTLTexture> &t = overlays[overlayCurrent];
-    if (!t || int(t.width) != pw || int(t.height) != ph) t = makeTexture(pw, ph, 1, format, MTLTextureUsageShaderRead);
-    [t replaceRegion:MTLRegionMake2D(0, 0, pw, ph) mipmapLevel:0 withBytes:overlayPixels.data() bytesPerRow:pw * 4];
+    auto &stale = overlayStale[overlayCurrent];
+    if (!t) {
+        t = makeTexture(pw, ph, 1, format, MTLTextureUsageShaderRead);
+        stale.assign(1, CGRectMake(0, 0, w, h));
+    }
+    for (const CGRect &r : stale) {
+        const int x = int(r.origin.x * scale), y = int(r.origin.y * scale);
+        const int rw = int(r.size.width * scale), rh = int(r.size.height * scale);
+        if (rw > 0 && rh > 0)
+            [t replaceRegion:MTLRegionMake2D(x, y, rw, rh) mipmapLevel:0 withBytes:pixels(x, y) bytesPerRow:pw * 4];
+    }
+    stale.clear();
     return t;
 }
 #endif
